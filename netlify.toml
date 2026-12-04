@@ -1,0 +1,5 @@
+[build]
+  # Install dependencies first if the build environment hasn't already
+  # (Netlify CI normally does; skipped when node_modules is present).
+  command = "(test -x node_modules/.bin/tsc || npm ci) && npm run build"
+  publish = "dist"
