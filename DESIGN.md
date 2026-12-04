@@ -1,0 +1,181 @@
+# Road to SF — Design System
+
+A cozy, pastel, rounded look: warm neutral background, white pillowy cards, a single teal accent, and a pastel color per workout type. Friendly, calm, never loud — Kayla is balancing exam prep with marathon training, so the UI should feel like encouragement, not a spreadsheet.
+
+Everything lives in `src/design-system/`. Import UI from `src/design-system/index.ts` only.
+
+---
+
+## 1. Principles
+
+1. **Today first.** The first screen answers "what do I do today?" Upcoming work is second. The full 33-week plan is one tap away, never in the way.
+2. **One accent.** Teal (`--accent`) marks the primary action, the selected state and progress. Don't introduce a second accent.
+3. **Color = workout type.** Category colors carry meaning everywhere (calendar cells, check circles, tags, legend). Never use them decoratively.
+4. **Soft, not flat.** Cards are white with a light shadow on the neutral background; nested panels use `--surface-2` without shadow.
+5. **Round everything.** Pills for buttons/chips/tabs, 16–32px radii for cards, circles for checks and rating dots.
+6. **Tokens only.** No raw hex values outside `tokens.css`. If a value is missing, add a token.
+
+## 2. Color tokens (`tokens.css`)
+
+| Role | Token | Light | Use |
+|---|---|---|---|
+| App background | `--bg` | `#f5f5f4` warm neutral | Page background |
+| Hover on bg | `--bg-tint` | `#ebebe9` | Hover for things sitting on `--bg` |
+| Card | `--surface` | `#ffffff` | Cards, sheet panels, tab bar |
+| Nested panel | `--surface-2` | `#f3fbfb` | Panels inside cards, stats tiles, tables |
+| Inputs / tracks | `--surface-3` | `#e9f5f5` | Inputs, chips, progress tracks |
+| Hairline | `--line` | `#e1eeee` | Dividers |
+| Text | `--fg` / `--fg-2` / `--muted` | | Primary / secondary / captions |
+| Accent | `--accent` | `#36c5cf` | Primary button, selected day, logged miles, progress |
+| Accent text | `--accent-strong` | `#19a8b3` | Links, big mileage numbers |
+| Selected bg | `--accent-soft` + `--accent-ink` | | Active tab, soft buttons, "today" row |
+| Missed | `--miss` / `--miss-soft` | coral red | Missed sessions, destructive actions |
+
+Dark mode (`:root[data-theme="dark"]`) is a deep-teal "night" palette with the same token names. Components never branch on theme.
+
+### Workout categories
+
+Each category has three tokens: `--cat-<x>` (dot / solid), `--cat-<x>-soft` (fill), `--cat-<x>-ink` (text on fill). Use them through `CATEGORY` in `category.ts`.
+
+| Category | Color | Examples from the plan |
+|---|---|---|
+| `easy` | green | Easy Run, Easy + Strides |
+| `long` | lavender | Long Base Run, Long Hill Run, Half Marathon Sim, 20-mile peak |
+| `quality` | pink | Hill Repeats, Tempo, MP Intervals, Sharpening |
+| `recovery` | sky blue | Recovery Run, Active Recovery, Shakeout |
+| `pilates` | butter yellow | Full-Body / Runner-Focused Pilates & Calisthenics |
+| `rest` | gray | Rest / Mobility, Rest / Recovery, Carb-load rest |
+| `race` | orange | The San Francisco Marathon |
+
+Mapping from the CSV "Workout Type" column happens in `scripts/build-plan.mjs → category()`.
+
+### Phases & zones
+
+- Phases: `--ph1` … `--ph5` (Base → Hills → Build → Peak → Taper), via `PHASE_COLOR[n]`.
+- Pace zones: `--z1` … `--z5` (sky → green → yellow → orange → red), via `ZONE_COLOR[n]`.
+- Check-in scales: `--mood` (orange), `--energy` (yellow).
+
+## 3. Typography
+
+| Token | Size | Use |
+|---|---|---|
+| `--font-display` | **Fredoka** 600 | Headings, workout titles, big numbers |
+| `--font-body` | **Nunito** 400–800 | Everything else |
+| `--fs-hero` | 40–68px | Today's workout title |
+| `--fs-num` | 56–104px | Today's mileage |
+| `--fs-3xl` | 34–46px | Section titles (`SectionHeader`) |
+| `--fs-2xl` | 30px | Card titles, stat values |
+| `--fs-xl` | 22px | Sub-card titles, accordion titles |
+| `--fs-lg` / `--fs-md` / `--fs-sm` / `--fs-xs` | 17 / 15 / 13 / 11px | Body, secondary, captions |
+
+Helpers in `base.css`: `.t-display`, `.t-eyebrow` (11px, 800, uppercase, tracked, muted), `.t-muted`, `.t-secondary`, `.t-strike`.
+
+Numbers use `font-variant-numeric: tabular-nums` globally.
+
+## 4. Shape, depth, spacing, motion
+
+- Radius: `--r-sm` 10 · `--r-md` 16 · `--r-lg` 24 · `--r-xl` 32 · `--r-pill`.
+- Shadow: `--shadow-sm` (cards), `--shadow-md` (floating tab bar), `--shadow-lg` (sheet).
+- Spacing: 4px scale `--sp-1` … `--sp-12`. Card padding `--sp-5`; large cards `--sp-6`; gap between cards `--sp-5`.
+- Motion: `--dur-fast` 140ms for hovers, `--dur` 220ms for sheets, `--ease` for everything. Pressed elements scale to ~0.96. `prefers-reduced-motion` disables all transitions.
+
+## 5. Components (`src/design-system/components/`)
+
+| Component | Props (key) | Use it for |
+|---|---|---|
+| `Card` | `variant: raised \| flat \| tint`, `size: sm \| md \| lg` | Every block of content |
+| `Button` | `variant: primary \| secondary \| soft \| ghost \| danger`, `size`, `block`, `icon` | Actions. Max one `primary` per card |
+| `IconButton` | `label` (required), `plain` | Prev/next, close, theme toggle |
+| `Chip` | `dot`, `onClick`, `selected` | Labels (zone, terrain); filter toggles when clickable |
+| `CategoryTag` | `cat` | Workout type pill in its category colors |
+| `StatusPill` | `status: complete \| progress \| missed \| upcoming` | Week status |
+| `ProgressBar` | `value` 0–1, `color` | Week/phase mileage progress |
+| `Stat` | `value`, `unit`, `label` | KPI tiles |
+| `SectionHeader` | `eyebrow`, `title`, `meta` | Top of each major section |
+| `Legend` | `items` | Explaining colors in charts/calendar |
+| `KeyValueGrid` | `items: {k, v, p}` | Profile facts, KPIs |
+| `Callout` | `icon` | Info banners (pre-start, race done) |
+| `DataTable` | `header`, `rows`, `numeric`, `currentRow` | Rollups and reference tables (scrolls horizontally) |
+| `CheckCircle` | `state: done \| todo \| miss`, `color`, `onToggle` | Completing a workout inline |
+| `RatingScale` | `value`, `onChange`, `tone`, `mode: cumulative \| single` | Mood/energy (cumulative), RPE (single) |
+| `TextField` / `TextArea` | `label` + native props | Log form |
+| `DayRow` | `day`, `state`, `isToday`, `miles`, `onOpen`, `onToggle` | Any list of workouts |
+| `Accordion` | `title`, `subtitle`, `defaultOpen` | Long reference content, day-by-day weeks |
+| `Sheet` | `open`, `onClose`, `eyebrow`, `actions` | Day detail (side on desktop, bottom on phone) |
+| `TabBar` | `items`, `current` | Main nav (top pills on desktop, floating bottom bar ≤760px) |
+| `Flower` | `species`, `state`, `size`, `fresh`, `title` | Doodle flower for a garden plot; also the mini flower in Log it and the week strip |
+| `NotebookPage` | `--cell` CSS var (default 44px) | Grid-notebook paper container (Garden tab) |
+| `Hand` | `as: span \| h2 \| h3 \| p` | Handwritten text (Caveat) — only on notebook paper |
+| `BouquetWrapArt` | `kind: bouquet \| gold`, `layer: back \| front` | SVG `<g>` paper cone + ribbon bow (160×150, stems gather at `WRAP_GATHER`); shared by the margin sticker and the celebration |
+
+All component CSS is in `components.css`, classes prefixed `ds-`. App/view layout CSS is in `src/app.css` (no `ds-` prefix).
+
+## 6. Patterns
+
+- **Greeting card** — gradient from `--accent-soft` to `--surface`, illustration on the right, 7-day strip below. Selected day = solid teal tile.
+- **Day status** — `done` = filled check in teal/category color + strikethrough title; `miss` = red ring + dot; past rest days are never "missed".
+- **Calendar cell** — fill with `--cat-*-soft`, text in `--cat-*-ink`; today = inset 3px `--accent-strong` ring; race = solid `--cat-race`.
+- **Timeline bar** — `--surface-3` track sized by planned miles, `--accent` fill for logged miles, 5px phase-color cap.
+- **Fuel** — yellow icon bubble (`--cat-pilates-soft`), macros line on `--surface-2`, bulleted list.
+
+### Garden (notebook page)
+
+The Garden tab is a playful habit tracker: every workout day is one square on a grid-notebook page, and completing workouts grows a hand-drawn flower in it.
+
+**Look.** Cream paper (`--paper`) with light gray grid squares (`--paper-line`), a lavender bound spine on the left (`--paper-spine`), a pink margin rule (`--paper-margin`) and a soft folded corner. Washi-tape labels use `--tape`. All text on the paper is handwritten (`--font-hand`, Caveat). The paper stays cream in dark mode, like a real notebook on a dark desk, so ink stays dark.
+
+**Doodle style.** Black ink outlines (`--ink`, 1.6px round strokes) over a pastel fill offset by ~1.5px, like the fill was colored in by hand. Fills use only `--petal-pink`, `--petal-yellow` and `--leaf`; soil and seeds use `--soil`; faint marks use `--pencil`. Drawn on a 48×48 grid with the stem rooted at the bottom.
+
+**States** (`lib/garden.ts → bloomState`):
+
+| State | Rule | Drawing |
+|---|---|---|
+| `empty` | future session | faint pencil dot |
+| `today` | today, not done | dashed teal circle + seed, gentle bob |
+| `seed` | past session not done | seed in a soil line (no sprout) |
+| `sprout` | done, logged miles below plan | stem + two leaves |
+| `bloom` | done, full planned mileage (or no miles entered; Pilates done) | full flower |
+| `rainbow` | logged ≥ plan + min(0.5 mi, 10%), or "✨ Went above & beyond" | flower whose fill cycles the category palette, with twinkling stars |
+| `rest` / `clover` | rest day / rest day checked off | tiny leaf / three-leaf clover |
+
+**Species by category** (`SPECIES`): easy = buttercup, long = rose (cupped bloom with a spiral heart, sepals, a thorn and one leaf), quality = tulip, recovery = sprig (baby's breath), pilates = daisy pair, race = big star bloom (drawn larger than its square).
+
+**Layout.** The garden is the centerpiece: the page holds only the title, two handwritten tabs and the bed. Everything aligns to the `--cell` grid — the page is 10 cells wide on desktop (pad · week · 7 days · pad, cells up to 72px, centered) and 9 on phones (week · 7 days · pad, so the squares stay big). Bed = 33 rows × 7 columns (Mon–Sun) under a `wk M T W T F S S` header row; the 1-cell week column shows the week number, plus a small bouquet sticker when every session that week has grown (gold wrapping when all are full bloom or better). No other labels sit in the bed.
+
+**Tabs.** `garden` (the bed) and `notes & key` (tally + progress, today's plot, the state legend and the species legend). The selected tab is a strip of `--tape`. Keep supporting info on the notes tab so the bed stays big.
+
+**Celebration.** States seen on the last visit are stored; flowers that grew since then play the grow/pop animation (`ds-flower--fresh`) and a taped banner says how many are new. All garden motion stops under `prefers-reduced-motion`.
+
+**Bouquet celebration** (`components/BouquetCelebration.tsx`). Plays once when a week newly earns a bouquet (or upgrades to gold), the next time the Garden tab is in front and the day sheet is closed; tapping a week's sticker replays it. The flower drawings are never altered: the animation only moves, rotates and scales `Flower` clones.
+
+| t (ms) | Beat | Principle |
+|---|---|---|
+| 0 | Scrim (ink 38% + 3px blur) fades in; the week's row is lifted above it on a paper strip | staging |
+| 250+ | Each session flower squashes (1.1 / 0.82), hops, then arcs to center, growing to 96px and rotating into its fan slot (±20–38°, center flowers lifted and on top). Outer days leave first, 60ms apart; plots ghost to 18% | anticipation, arcs, overlap |
+| ~1100 | The lifted row fades and settles back into the dimmed page | staging |
+| 1280 | Paper wrap (back flap, then cone) slides up with an overshoot | follow-through |
+| 1720 | Ribbon bow draws in (`stroke-dashoffset`), fill fades in; whole bouquet squashes on landing (1.07 / 0.92 → 0.97 / 1.04) | squash & stretch |
+| 1880 | 16 petal confetti burst and fall with gravity; twinkles; gold adds a warm glow | secondary action |
+| 2250 | Notebook-paper popup springs in (tape, handwritten title, sessions · miles, next week, "Keep growing 🌱") | |
+| close | Popup drops, bouquet arcs and shrinks into the week's margin square, sticker pops (`ds-grow`) | |
+
+Close with ✕, Esc, the scrim or the button; during the flight a click or Esc skips straight to the popup. Focus goes to ✕ and returns afterwards; page scroll is locked while it plays. Under `prefers-reduced-motion` the bouquet appears already assembled with the popup, no flight or confetti.
+
+## 7. Responsive
+
+- ≤ 980px: phase grid 2-up, stats 3-up.
+- ≤ 900px: Today becomes one column (hero → log → check-in → fuel).
+- ≤ 760px: bottom tab bar, bottom sheet, compressed calendar and timeline (every 4th week label), garden `--cell` scales to fit 9 cells across.
+- ≤ 480px: stats 2-up, log fields stacked.
+
+## 8. Do / Don't
+
+- ✅ Add a token before using a new color. ✅ Reuse `DayRow` for any workout list. ✅ Give icon-only buttons a `label`.
+- ❌ No raw hex in TSX or `app.css`. ❌ No second accent color. ❌ No category color used for non-category meaning. ❌ Don't copy third-party mascots or brand art — illustrations are original (`BridgeArt`, `Flower`).
+- ✅ Garden doodles: ink outline + offset pastel fill, garden tokens only. ❌ Don't use the handwritten font or paper styling outside the Garden (except the small garden note in Log it).
+
+## 9. Adding a component
+
+1. Create it in `src/design-system/components/`, styles in `components.css` under a `/* ---- Name ---- */` block with `ds-` classes.
+2. Export it from `src/design-system/index.ts`.
+3. Add a row to the table in section 5.

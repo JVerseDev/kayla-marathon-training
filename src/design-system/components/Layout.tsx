@@ -1,0 +1,91 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import { Icon } from "../icons";
+import { IconButton } from "./Button";
+
+export function Accordion({ title, subtitle, defaultOpen, children, id }: { title: ReactNode; subtitle?: ReactNode; defaultOpen?: boolean; children: ReactNode; id?: string }) {
+  return (
+    <details className="ds-acc" open={defaultOpen} id={id}>
+      <summary>
+        <span className="ds-acc__title">
+          <b>{title}</b>
+          {subtitle && <span>{subtitle}</span>}
+        </span>
+        <span className="ds-acc__chev">
+          <Icon.Chevron />
+        </span>
+      </summary>
+      <div className="ds-acc__body">{children}</div>
+    </details>
+  );
+}
+
+export interface SheetProps {
+  open: boolean;
+  onClose: () => void;
+  eyebrow: ReactNode;
+  /** Extra header buttons (e.g. prev/next) placed before Close. */
+  actions?: ReactNode;
+  children: ReactNode;
+  label: string;
+}
+
+/** Side sheet on desktop, bottom sheet under 760px. Escape and scrim close it. */
+export function Sheet({ open, onClose, eyebrow, actions, children, label }: SheetProps) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const last = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+      if (last && document.contains(last)) last.focus({ preventScroll: true });
+    };
+  }, [open, onClose]);
+  useEffect(() => {
+    bodyRef.current?.scrollTo(0, 0);
+  }, [eyebrow]);
+  if (!open) return null;
+  return (
+    <>
+      <div className="ds-scrim" onClick={onClose} />
+      <aside className="ds-sheet" role="dialog" aria-modal="true" aria-label={label}>
+        <div className="ds-sheet__grab" />
+        <div className="ds-sheet__top">
+          <span className="t-eyebrow">{eyebrow}</span>
+          {actions}
+          <IconButton label="Close" onClick={onClose} ref={closeRef}>
+            <Icon.Close />
+          </IconButton>
+        </div>
+        <div className="ds-sheet__body" ref={bodyRef}>
+          {children}
+        </div>
+      </aside>
+    </>
+  );
+}
+
+export interface TabItem {
+  id: string;
+  label: string;
+  icon: ReactNode;
+}
+
+/** Top pill nav on desktop; floating bottom bar on phones. Uses hash links. */
+export function TabBar({ items, current }: { items: TabItem[]; current: string }) {
+  return (
+    <nav className="ds-tabs" aria-label="Sections">
+      {items.map((t) => (
+        <a key={t.id} href={`#${t.id}`} aria-current={t.id === current ? "page" : undefined}>
+          {t.icon}
+          {t.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
