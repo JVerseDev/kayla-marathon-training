@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BouquetWrapArt, CATEGORY, Flower, WRAP_GATHER, Hand, NotebookPage, ProgressBar, cx, type BloomState } from "../design-system";
 import { useApp } from "../components/AppContext";
-import { bouquetSeenStore, gardenSeenStore, useLog } from "../state/log";
+import { profileStore, setProfile, useLog } from "../state/log";
 import { BouquetCelebration } from "../components/BouquetCelebration";
 import { fmtDate, fmtMi } from "../lib/dates";
 import { DAYS, N_WEEKS, WEEKS, clampIdx, currentWeek, dateOf } from "../lib/plan";
@@ -54,7 +54,7 @@ export function GardenView() {
   const states = DAYS.map((d) => bloomState(log, d, todayIdx));
 
   // Celebrate flowers that grew since the last visit (computed once on mount).
-  const [seenAtMount] = useState(() => gardenSeenStore.get());
+  const [seenAtMount] = useState(() => profileStore.get().gardenSeen);
   const [newCount] = useState(() => DAYS.filter((d, i) => isGrown(states[i]) && seenAtMount[d.date] !== states[i]).length);
   const prev = useRef<Record<string, string>>(seenAtMount);
   const fresh = (date: string, s: string) => isGrown(s) && prev.current[date] !== s;
@@ -62,7 +62,7 @@ export function GardenView() {
     const now: Record<string, string> = {};
     DAYS.forEach((d, i) => (now[d.date] = states[i]));
     prev.current = now;
-    gardenSeenStore.set(now);
+    setProfile({ gardenSeen: now }); // no-op (no write) when nothing changed
   });
 
   // Week bouquets: celebrate each newly earned (or newly golden) one once.
@@ -70,11 +70,11 @@ export function GardenView() {
   const [party, setParty] = useState<{ week: number; extra: number } | null>(null);
   useEffect(() => {
     if (party || sheetOpen || page !== "garden") return;
-    const seen = bouquetSeenStore.get();
+    const seen = profileStore.get().bouquetsSeen;
     const record = (weeks: number[]) => {
       const next = { ...(seen || {}) };
       weeks.forEach((n) => (next[n] = weekBouquet(log, n, todayIdx)));
-      bouquetSeenStore.set(next);
+      setProfile({ bouquetsSeen: next });
     };
     if (seen === null) {
       // First visit with this feature: remember existing bouquets without a flood of celebrations.

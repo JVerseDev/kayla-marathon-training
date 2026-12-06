@@ -84,7 +84,7 @@ Numbers use `font-variant-numeric: tabular-nums` globally.
 | Component | Props (key) | Use it for |
 |---|---|---|
 | `Card` | `variant: raised \| flat \| tint`, `size: sm \| md \| lg` | Every block of content |
-| `Button` | `variant: primary \| secondary \| soft \| ghost \| danger`, `size`, `block`, `icon` | Actions. Max one `primary` per card |
+| `Button` | `variant: primary \| secondary \| soft \| ghost \| danger`, `size`, `block`, `icon`, `loading` | Actions. Max one `primary` per card. `loading` swaps the icon for a `Spinner`, disables, sets `aria-busy` |
 | `IconButton` | `label` (required), `plain` | Prev/next, close, theme toggle |
 | `Chip` | `dot`, `onClick`, `selected` | Labels (zone, terrain); filter toggles when clickable |
 | `CategoryTag` | `cat` | Workout type pill in its category colors |
@@ -94,12 +94,14 @@ Numbers use `font-variant-numeric: tabular-nums` globally.
 | `SectionHeader` | `eyebrow`, `title`, `meta` | Top of each major section |
 | `Legend` | `items` | Explaining colors in charts/calendar |
 | `KeyValueGrid` | `items: {k, v, p}` | Profile facts, KPIs |
-| `Callout` | `icon` | Info banners (pre-start, race done) |
+| `Callout` | `icon`, `tone: info \| error` | Info banners (pre-start, race done); `error` (miss colors, `role=alert`) for failed loads/sign-in/restore |
+| `Spinner` | `size`, `label` | Indeterminate loader in `currentColor`. Pulses instead of spinning under reduced motion |
+| `SaveStatus` | `state: idle \| saving \| saved \| offline \| error`, `savedAt`, `idleText`, `onRetry` | The line under any auto-saving form (Log it, check-in) |
 | `DataTable` | `header`, `rows`, `numeric`, `currentRow` | Rollups and reference tables (scrolls horizontally) |
 | `CheckCircle` | `state: done \| todo \| miss`, `color`, `onToggle` | Completing a workout inline |
 | `RatingScale` | `value`, `onChange`, `tone`, `mode: cumulative \| single` | Mood/energy (cumulative), RPE (single) |
 | `TextField` / `TextArea` | `label` + native props | Log form |
-| `DayRow` | `day`, `state`, `isToday`, `miles`, `onOpen`, `onToggle` | Any list of workouts |
+| `DayRow` | `day`, `state`, `isToday`, `miles`, `onOpen`, `onToggle`, `unsaved` | Any list of workouts. `unsaved` = red edge + NOT SAVED tag |
 | `Accordion` | `title`, `subtitle`, `defaultOpen` | Long reference content, day-by-day weeks |
 | `Sheet` | `open`, `onClose`, `eyebrow`, `actions` | Day detail (side on desktop, bottom on phone) |
 | `TabBar` | `items`, `current` | Main nav (top pills on desktop, floating bottom bar ≤760px) |
@@ -112,7 +114,9 @@ All component CSS is in `components.css`, classes prefixed `ds-`. App/view layou
 
 ## 6. Patterns
 
-- **Greeting card** — gradient from `--accent-soft` to `--surface`, illustration on the right, 7-day strip below. Selected day = solid teal tile.
+- **Loading & sync** — First load: `SplashScreen` (logo inside a 124px accent `Spinner` ring, "Loading your plan…", min 450 ms). Edits are optimistic: never block input on the network. Status lives next to the thing that changed (`SaveStatus`, `DayRow unsaved`); everything else rolls up into the header `SyncIndicator` pill (Saving… → Offline → Not saved · Retry), hidden when all is saved. Errors always say what happened and offer Retry.
+
+- **Greeting card** — gradient from `--accent-soft` to `--surface`, illustration on the right, 7-day strip below. Selected day = solid teal tile. Under the countdown, one weather line (`48°F Cloudy · San Francisco`); `BridgeArt weather night` swaps only the sky (sun/moon, clouds, rain, storm, snow, high fog) — weather marks sit right of the right tower so they never hide behind it. Loading = small spinner + "Checking the weather…"; failure = "Weather unavailable · Retry", and the art falls back to a sunny morning.
 - **Day status** — `done` = filled check in teal/category color + strikethrough title; `miss` = red ring + dot; past rest days are never "missed".
 - **Calendar cell** — fill with `--cat-*-soft`, text in `--cat-*-ink`; today = inset 3px `--accent-strong` ring; race = solid `--cat-race`.
 - **Timeline bar** — `--surface-3` track sized by planned miles, `--accent` fill for logged miles, 5px phase-color cap.

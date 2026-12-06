@@ -1,6 +1,6 @@
 # Road to SF — Kayla's SF Marathon 2027 tracker
 
-React + TypeScript (Vite) app that shows Kayla Zamora's 33-week SF Marathon plan (Dec 7 2026 → Jul 25 2027): today's workout first, the next 7 days second, and the full plan/calendar a tab away. Progress is saved in the browser's localStorage. A React port of `~/Desktop/napa-tracker/index.html`.
+React + TypeScript (Vite) app that shows Kayla Zamora's 33-week SF Marathon plan (Dec 7 2026 → Jul 25 2027): today's workout first, the next 7 days second, and the full plan/calendar a tab away. Progress is saved to Supabase (magic-link sign-in, syncs across devices). A React port of `~/Desktop/napa-tracker/index.html`.
 
 ## Commands
 
@@ -9,6 +9,8 @@ npm run dev     # http://localhost:5183
 npm run data    # regenerate src/data/plan.generated.ts from data/*.csv
 npm run build   # type-check + production build to dist/
 ```
+
+Supabase env: copy `.env.example` → `.env.local` and fill in `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (restart `npm run dev` after). Without them the app shows a setup screen.
 
 `npm install` goes through the Workday Artifactory registry; if the token is expired, `npm install --offline` works from the local cache.
 
@@ -25,25 +27,36 @@ npm run build   # type-check + production build to dist/
 src/
   design-system/   tokens.css, base.css, components.css, icons.tsx, category.ts, components/*, index.ts
   data/            types.ts, plan.generated.ts
-  lib/             dates.ts (local-date helpers), plan.ts (status/weekStats/totals/streak, ZONES, parseCircuit), fuel.ts, garden.ts (bloomState, SPECIES, gardenStats, weekBouquet, weekBouquetSummary, newBouquets)
-  state/           store.ts (localStorage store), log.ts (log + check-ins + backup), useTheme.ts, useToday.ts
-  components/      App-specific composites: GreetingCard, WorkoutDetail, LogCard, CheckInCard, FuelCard, DayList, DaySheet, BridgeArt, BouquetCelebration, AppContext
-  views/           TodayView, WeekView, CalendarView, PlanView, GardenView, KaylaView
+  lib/             supabase.ts (client + configError), dates.ts (local-date helpers), plan.ts (status/weekStats/totals/streak, ZONES, parseCircuit), fuel.ts, weather.ts (Open-Meteo current conditions, WMO code → kind/label, geolocation), garden.ts (bloomState, SPECIES, gardenStats, weekBouquet, weekBouquetSummary, newBouquets)
+  state/           store.ts (in-memory store), session.ts (auth), sync.ts (write queue + save status), log.ts (load/write log, check-ins, profile, backup), useTheme.ts, useToday.ts, useWeather.ts (in-memory, refreshes every 30 min on focus; device location, falls back to SF)
+  components/      App-specific composites: Boot (splash/sign-in/load gate), SyncIndicator, GreetingCard, WorkoutDetail, LogCard, CheckInCard, FuelCard, DayList, DaySheet, BridgeArt, BouquetCelebration, AppContext
+  views/           SignInView, TodayView, WeekView, CalendarView, PlanView, GardenView, KaylaView
   App.tsx          header, hash router (#today #week #calendar #plan #garden #kayla), day sheet
   app.css          layout + view styles
   assets/logo.png  header logo (capybara head crop)
+supabase/          migrations/*.sql — run in the Supabase SQL editor
 public/            favicon-32/64, apple-touch-icon (180, iPhone "Add to Home Screen"), icon-192/512, manifest.webmanifest
 art/               capybara-runner.jpg — source art for every icon. Re-crop with `sips` (full body for app icons, head for favicon/header).
 ```
 
-## Storage
+## Supabase setup (one time)
 
-- `sfm27.log.v1` — `{ [isoDate]: { done, miles, hr, rpe, notes, bonus, updatedAt } }` (`bonus` = "went above & beyond", grows a rainbow flower)
-- `sfm27.checkin.v1` — `{ [isoDate]: { mood, energy } }`
-- `sfm27.garden.seen.v1` — `{ [isoDate]: bloomState }` as of the last Garden visit; drives the new-flower celebration. Not part of backups (it rebuilds itself); cleared by Reset.
-- `sfm27.garden.bouquets.v1` — `{ [week]: "bouquet" | "gold" }` already celebrated (`null` until the first Garden visit, which records existing bouquets silently). Not in backups; cleared by Reset.
-- `sfm27.theme` — `"light" | "dark"`
-- Backup/restore/reset lives in the Kayla tab (`exportAll` / `importAll` / `resetAll` in `state/log.ts`). Keep these keys stable; bump the `.vN` suffix and migrate if the shape changes.
+1. Create a project at supabase.com; copy the Project URL and anon public key into `.env.local`.
+2. SQL editor → run `supabase/migrations/0001_init.sql` (tables, `updated_at` triggers, profile-on-signup trigger, RLS "own rows" policies).
+3. Authentication → URL Configuration: Site URL + Redirect URLs = `http://localhost:5183` and the deployed URL.
+4. Optional: Authentication → Email Templates → Magic Link: add `{{ .Token }}` so the email also carries a 6-digit code (needed for the iPhone home-screen app, where links open in Safari).
+5. Optional: after Kayla's first sign-in, turn off "Allow new users to sign up".
+
+## Storage (Supabase)
+
+All rows are keyed by `user_id` (= `auth.uid()`, RLS-protected).
+
+- `workout_logs` — `(user_id, date)` → `done, miles, hr, rpe, notes, bonus, created_at, updated_at`. `bonus` = "went above & beyond", grows a rainbow flower.
+- `checkins` — `(user_id, date)` → `mood, energy` (1–10).
+- `profiles` — `user_id` → `theme` (`light|dark|null` = system), `garden_seen` (`{ [isoDate]: bloomState }` as of the last Garden visit; drives the new-flower celebration), `bouquets_seen` (`{ [week]: "bouquet"|"gold" }`, `null` until the first Garden visit, which records existing bouquets silently).
+- Only the Supabase auth session lives in localStorage (managed by supabase-js).
+- Flow: `Boot` (components/Boot.tsx) waits for the session, then `loadAll()` fills the in-memory stores (`state/log.ts`); writes are optimistic and go through the queue in `state/sync.ts` (coalesced per row key `log:<date>` / `checkin:<date>` / `profile`, retried with backoff and on reconnect). Show per-row status with `useSaveStatus(key)` + `SaveStatus`; the header `SyncIndicator` covers the rest. Data refreshes on tab refocus when nothing is pending.
+- Backup/restore/reset lives in the Kayla tab (`exportAll` / `importAll` / `resetAll`, async). Backup text format is unchanged (`{ app, version: 1, log, checkins }`). Schema changes go in a new `supabase/migrations/000N_*.sql`.
 
 ## Rules
 
@@ -54,5 +67,6 @@ art/               capybara-runner.jpg — source art for every icon. Re-crop wi
 - Past rest days are never "missed"; streaks skip rest days.
 - **Garden:** flower state is derived from the log only (`bloomState` in `lib/garden.ts`) — never store flower state as data. Keep thresholds there (sprout < plan, rainbow ≥ plan + min(0.5 mi, 10%) or `bonus`). See DESIGN.md §6 Garden for drawing rules; new doodles go in `design-system/components/Flower.tsx`.
 - **Bouquet celebration** plays once per week and kind (`newBouquets`), only on the Garden tab with the day sheet closed. Animate with the Web Animations API, keep timings in DESIGN.md §6 in sync, and never change `Flower` drawings for it — move/scale clones only.
-- Keep it dependency-light: React only, no UI or router libraries.
+- Keep it dependency-light: React + `@supabase/supabase-js` only, no UI or router libraries.
+- Every data write goes through `state/log.ts` → `state/sync.ts`; never call `supabase.from(...)` from components. Anything that waits on the network needs a loading state (`Button loading`, `Spinner`) and an error state with a way to retry.
 - Icon-only buttons need a `label`; keep touch targets ≥ 40px.

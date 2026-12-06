@@ -2,12 +2,14 @@ import { DayRow } from "../design-system";
 import type { PlanDay } from "../data/types";
 import { DOW, fmtShort } from "../lib/dates";
 import { actual, checkState, dateOf, isDone, status } from "../lib/plan";
-import { toggleDone, useLog } from "../state/log";
+import { logKey, toggleDone, useLog } from "../state/log";
+import { useSaveStatuses } from "../state/sync";
 import { useApp } from "./AppContext";
 
 /** A list of DayRows wired to the log and the detail sheet. */
 export function DayList({ days }: { days: PlanDay[] }) {
   const log = useLog();
+  const saves = useSaveStatuses();
   const { todayIdx, openDay } = useApp();
   return (
     <div className="rows">
@@ -23,6 +25,7 @@ export function DayList({ days }: { days: PlanDay[] }) {
             dateLabel={{ dow: DOW[dt.getDay()], date: fmtShort(dt) }}
             onOpen={() => openDay(d.i)}
             onToggle={() => toggleDone(d)}
+            unsaved={saves[logKey(d.date)]?.state === "error"}
           />
         );
       })}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ComponentType } from "r
 import { Icon, IconButton, TabBar, type TabItem } from "./design-system";
 import { AppContext } from "./components/AppContext";
 import { DaySheet } from "./components/DaySheet";
+import { SyncIndicator } from "./components/SyncIndicator";
 import { TodayView } from "./views/TodayView";
 import { WeekView } from "./views/WeekView";
 import { CalendarView } from "./views/CalendarView";
@@ -66,6 +67,7 @@ export default function App() {
             </span>
           </a>
           <TabBar items={TABS} current={route} />
+          <SyncIndicator />
           <IconButton label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={toggle}>
             {theme === "dark" ? <Icon.Sun /> : <Icon.Moon />}
           </IconButton>

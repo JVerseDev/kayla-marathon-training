@@ -1,4 +1,7 @@
 import { createStore } from "./store";
+import { clearQueue, markSaved, queueWrite } from "./sync";
+import { currentUserId } from "./session";
+import { supabase } from "../lib/supabase";
 import type { PlanDay } from "../data/types";
 
 export interface LogEntry {
@@ -15,55 +18,194 @@ export interface CheckIn {
   mood?: number;
   energy?: number;
 }
+export type Theme = "light" | "dark";
+export interface Profile {
+  theme: Theme | null;
+  /** Garden flower states seen on the last Garden visit, keyed by ISO date — drives the new-bloom celebration. */
+  gardenSeen: Record<string, string>;
+  /** Week bouquets already celebrated: { [week]: "bouquet" | "gold" }. `null` until first Garden visit (then seeded silently). */
+  bouquetsSeen: Record<string, string> | null;
+}
 
-/** Workout log keyed by ISO date. */
-export const logStore = createStore<Record<string, LogEntry>>("sfm27.log.v1", {});
-/** Daily mood & energy keyed by ISO date. */
-export const checkinStore = createStore<Record<string, CheckIn>>("sfm27.checkin.v1", {});
-
-/** Garden flower states seen on the last Garden visit, keyed by ISO date — drives the new-bloom celebration. */
-export const gardenSeenStore = createStore<Record<string, string>>("sfm27.garden.seen.v1", {});
-
-/** Week bouquets already celebrated: { [week]: "bouquet" | "gold" }. `null` until first Garden visit (then seeded silently). */
-export const bouquetSeenStore = createStore<Record<string, string> | null>("sfm27.garden.bouquets.v1", null);
+/** Workout log keyed by ISO date — table `workout_logs`. */
+export const logStore = createStore<Record<string, LogEntry>>({});
+/** Daily mood & energy keyed by ISO date — table `checkins`. */
+export const checkinStore = createStore<Record<string, CheckIn>>({});
+/** Theme + garden memory — table `profiles`. */
+export const profileStore = createStore<Profile>({ theme: null, gardenSeen: {}, bouquetsSeen: null });
 
 export const useLog = () => logStore.use();
 export const useCheckins = () => checkinStore.use();
+export const useProfile = () => profileStore.use();
+
+/** Sync-queue keys, also used by components to show save status. */
+export const logKey = (date: string) => "log:" + date;
+export const checkinKey = (date: string) => "checkin:" + date;
+export const PROFILE_KEY = "profile";
+
+/* ---------- rows ⇄ entries ---------- */
+
+type Row = Record<string, unknown>;
+const num = (v: unknown) => (v === null || v === undefined ? undefined : Number(v));
+const clean = <T extends object>(o: T): T => {
+  (Object.keys(o) as Array<keyof T>).forEach((k) => o[k] === undefined && delete o[k]);
+  return o;
+};
+
+const logToRow = (userId: string, date: string, e: LogEntry): Row => ({
+  user_id: userId,
+  date,
+  done: e.done ?? null,
+  miles: e.miles ?? null,
+  hr: e.hr ?? null,
+  rpe: e.rpe ?? null,
+  notes: e.notes ?? null,
+  bonus: e.bonus ?? null,
+});
+const rowToLog = (r: Row): LogEntry =>
+  clean({
+    done: (r.done as boolean | null) ?? undefined,
+    miles: num(r.miles),
+    hr: num(r.hr),
+    rpe: num(r.rpe),
+    notes: (r.notes as string | null) ?? undefined,
+    bonus: (r.bonus as boolean | null) ?? undefined,
+    updatedAt: (r.updated_at as string | null) ?? undefined,
+  });
+const checkinToRow = (userId: string, date: string, c: CheckIn): Row => ({ user_id: userId, date, mood: c.mood ?? null, energy: c.energy ?? null });
+const rowToCheckin = (r: Row): CheckIn => clean({ mood: num(r.mood), energy: num(r.energy) });
+const profileToRow = (userId: string, p: Profile): Row => ({
+  user_id: userId,
+  theme: p.theme,
+  garden_seen: p.gardenSeen,
+  bouquets_seen: p.bouquetsSeen,
+});
+
+/* ---------- load ---------- */
+
+/** Fetch everything for the signed-in user and fill the stores. Throws on failure. */
+export async function loadAll(): Promise<void> {
+  const [l, c, p] = await Promise.all([
+    supabase.from("workout_logs").select("*"),
+    supabase.from("checkins").select("*"),
+    supabase.from("profiles").select("*").maybeSingle(),
+  ]);
+  const err = l.error || c.error || p.error;
+  if (err) throw new Error(err.message);
+  const log: Record<string, LogEntry> = {};
+  (l.data as Row[]).forEach((r) => (log[r.date as string] = rowToLog(r)));
+  const checkins: Record<string, CheckIn> = {};
+  (c.data as Row[]).forEach((r) => (checkins[r.date as string] = rowToCheckin(r)));
+  const pr = p.data as Row | null;
+  logStore.set(log);
+  checkinStore.set(checkins);
+  profileStore.set({
+    theme: pr?.theme === "light" || pr?.theme === "dark" ? pr.theme : null,
+    gardenSeen: (pr?.garden_seen as Record<string, string>) ?? {},
+    bouquetsSeen: (pr?.bouquets_seen as Record<string, string> | null) ?? null,
+  });
+}
+
+/** Forget the in-memory data (sign-out). */
+export function clearLocal() {
+  clearQueue();
+  logStore.reset();
+  checkinStore.reset();
+  profileStore.reset();
+}
+
+/* ---------- writes (optimistic, queued) ---------- */
 
 export function entry(log: Record<string, LogEntry>, d: PlanDay): LogEntry {
   return log[d.date] || {};
 }
 
-export function setEntry(d: PlanDay, patch: Partial<LogEntry>): boolean {
+export function setEntry(d: PlanDay, patch: Partial<LogEntry>) {
   const log = logStore.get();
-  const next: LogEntry = { ...(log[d.date] || {}), ...patch, updatedAt: new Date().toISOString() };
-  (Object.keys(next) as Array<keyof LogEntry>).forEach((k) => next[k] === undefined && delete next[k]);
-  return logStore.set({ ...log, [d.date]: next });
+  const next = clean<LogEntry>({ ...(log[d.date] || {}), ...patch, updatedAt: new Date().toISOString() });
+  logStore.set({ ...log, [d.date]: next });
+  queueWrite(logKey(d.date), (uid) => ({
+    table: "workout_logs",
+    row: logToRow(uid, d.date, logStore.get()[d.date] || {}),
+    onConflict: "user_id,date",
+  }));
 }
 
-export function toggleDone(d: PlanDay): boolean {
-  return setEntry(d, { done: !logStore.get()[d.date]?.done });
+export function toggleDone(d: PlanDay) {
+  setEntry(d, { done: !logStore.get()[d.date]?.done });
 }
 
-export function setCheckIn(date: string, patch: Partial<CheckIn>): boolean {
+export function setCheckIn(date: string, patch: Partial<CheckIn>) {
   const all = checkinStore.get();
-  return checkinStore.set({ ...all, [date]: { ...(all[date] || {}), ...patch } });
+  checkinStore.set({ ...all, [date]: { ...(all[date] || {}), ...patch } });
+  queueWrite(checkinKey(date), (uid) => ({
+    table: "checkins",
+    row: checkinToRow(uid, date, checkinStore.get()[date] || {}),
+    onConflict: "user_id,date",
+  }));
 }
 
-/** Everything saved, for backup. */
+/** Update the profile row. Skips the write when nothing actually changed. */
+export function setProfile(patch: Partial<Profile>) {
+  const cur = profileStore.get();
+  const next = { ...cur, ...patch };
+  if (JSON.stringify(next) === JSON.stringify(cur)) return;
+  profileStore.set(next);
+  queueWrite(PROFILE_KEY, (uid) => ({ table: "profiles", row: profileToRow(uid, profileStore.get()), onConflict: "user_id" }));
+}
+
+/* ---------- backup / restore / reset ---------- */
+
+/** Everything logged, as backup text (same format as the localStorage era). */
 export function exportAll(): string {
   return JSON.stringify({ app: "sfm27", version: 1, log: logStore.get(), checkins: checkinStore.get() });
 }
-export function importAll(text: string): { ok: boolean; days: number; persisted: boolean } {
-  const o = JSON.parse(text);
-  if (!o || typeof o !== "object" || Array.isArray(o) || typeof o.log !== "object") throw new Error("bad backup");
-  const p1 = logStore.set(o.log || {});
-  const p2 = checkinStore.set(o.checkins || {});
-  return { ok: true, days: Object.keys(o.log || {}).length, persisted: p1 && p2 };
+
+function requireUser(): string {
+  const uid = currentUserId();
+  if (!uid) throw new Error("You're signed out. Sign in and try again.");
+  return uid;
 }
-export function resetAll() {
+
+/** Upload a backup to Supabase (merges over existing days). Throws "bad backup" for unreadable text. */
+export async function importAll(text: string): Promise<{ days: number }> {
+  let o: { log?: Record<string, LogEntry>; checkins?: Record<string, CheckIn> };
+  try {
+    o = JSON.parse(text);
+  } catch {
+    throw new Error("bad backup");
+  }
+  if (!o || typeof o !== "object" || Array.isArray(o) || typeof o.log !== "object") throw new Error("bad backup");
+  const uid = requireUser();
+  const isDate = (k: string) => /^\d{4}-\d{2}-\d{2}$/.test(k);
+  const log = Object.entries(o.log || {}).filter(([k]) => isDate(k));
+  const checkins = Object.entries(o.checkins || {}).filter(([k]) => isDate(k));
+  const [a, b] = await Promise.all([
+    log.length ? supabase.from("workout_logs").upsert(log.map(([k, e]) => logToRow(uid, k, e)), { onConflict: "user_id,date" }) : { error: null },
+    checkins.length ? supabase.from("checkins").upsert(checkins.map(([k, c]) => checkinToRow(uid, k, c)), { onConflict: "user_id,date" }) : { error: null },
+  ]);
+  const err = a.error || b.error;
+  if (err) throw new Error(err.message);
+  await loadAll();
+  markSaved([...log.map(([k]) => logKey(k)), ...checkins.map(([k]) => checkinKey(k))]);
+  return { days: log.length };
+}
+
+/** Erase every logged day, check-in and garden memory for this account (keeps the theme). */
+export async function resetAll(): Promise<void> {
+  const uid = requireUser();
+  clearQueue();
+  const [a, b, c] = await Promise.all([
+    supabase.from("workout_logs").delete().eq("user_id", uid),
+    supabase.from("checkins").delete().eq("user_id", uid),
+    supabase.from("profiles").upsert(profileToRow(uid, { ...profileStore.get(), gardenSeen: {}, bouquetsSeen: {} }), { onConflict: "user_id" }),
+  ]);
+  const err = a.error || b.error || c.error;
+  if (err) {
+    await loadAll().catch(() => {}); // show what's really left
+    throw new Error(err.message);
+  }
   logStore.set({});
   checkinStore.set({});
-  gardenSeenStore.set({});
-  bouquetSeenStore.set({});
+  profileStore.set({ ...profileStore.get(), gardenSeen: {}, bouquetsSeen: {} });
 }

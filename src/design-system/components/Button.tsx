@@ -1,22 +1,27 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { cx } from "./cx";
+import { Spinner } from "./Status";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "soft" | "ghost" | "danger";
   size?: "sm" | "md" | "lg";
   block?: boolean;
   icon?: ReactNode;
+  /** Shows a spinner in place of the icon and disables the button while an action runs. */
+  loading?: boolean;
 }
 
 /** Pill button. One `primary` per card at most. */
-export function Button({ variant = "secondary", size = "md", block, icon, className, children, type = "button", ...rest }: ButtonProps) {
+export function Button({ variant = "secondary", size = "md", block, icon, loading, className, children, type = "button", disabled, ...rest }: ButtonProps) {
   return (
     <button
       type={type}
-      className={cx("ds-btn", `ds-btn--${variant}`, size !== "md" && `ds-btn--${size}`, block && "ds-btn--block", className)}
+      className={cx("ds-btn", `ds-btn--${variant}`, size !== "md" && `ds-btn--${size}`, block && "ds-btn--block", loading && "ds-btn--loading", className)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...rest}
     >
-      {icon}
+      {loading ? <Spinner size={size === "sm" ? 14 : 18} /> : icon}
       {children}
     </button>
   );

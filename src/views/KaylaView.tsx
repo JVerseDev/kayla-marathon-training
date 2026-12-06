@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import { Accordion, Button, Callout, DataTable, Icon, KeyValueGrid, SectionHeader, ZONE_COLOR } from "../design-system";
 import { CONTENT, DAYS, ZONES, parseCircuit } from "../lib/plan";
 import { exportAll, importAll, resetAll } from "../state/log";
+import { signOut, useSession } from "../state/session";
+import { friendlyError } from "../lib/supabase";
 
 const toSec = (p: string) => {
   const [m, s] = p.split(":").map(Number);
@@ -29,40 +31,85 @@ function Splits() {
   );
 }
 
+function Account() {
+  const session = useSession();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  if (session.status !== "signedIn") return null;
+  return (
+    <>
+      <p className="t-secondary">
+        Signed in as <b>{session.email}</b>. Your log, check-ins, garden and theme are saved to this account and sync across devices.
+      </p>
+      {err && (
+        <Callout tone="error" icon={<Icon.Info />}>
+          {err}
+        </Callout>
+      )}
+      <div className="chips">
+        <Button
+          variant="soft"
+          loading={busy}
+          onClick={() => {
+            setBusy(true);
+            setErr("");
+            signOut().catch((e: unknown) => {
+              setBusy(false);
+              setErr("Couldn't sign out. " + friendlyError(e));
+            });
+          }}
+        >
+          {busy ? "Signing out…" : "Sign out"}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+type Msg = { tone: "ok" | "error"; text: string } | null;
+
 function Backup() {
   const [text, setText] = useState("");
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState<Msg>(null);
   const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState<"restore" | "reset" | null>(null);
   const file = useRef<HTMLInputElement>(null);
-  const restore = (t: string) => {
+  const fail = (e: unknown) => setMsg({ tone: "error", text: friendlyError(e) });
+  const restore = async (t: string) => {
+    setBusy("restore");
+    setMsg(null);
     try {
-      const r = importAll(t);
-      setMsg((r.persisted ? "Restored " : "Restored for this visit only (storage blocked): ") + r.days + " logged days.");
-    } catch {
-      setMsg("That doesn't look like a backup. Paste the full text from Copy backup.");
+      const r = await importAll(t);
+      setMsg({ tone: "ok", text: `Restored ${r.days} logged days to your account.` });
+    } catch (e) {
+      if (e instanceof Error && e.message === "bad backup") setMsg({ tone: "error", text: "That doesn't look like a backup. Paste the full text from Copy backup." });
+      else fail(e);
+    } finally {
+      setBusy(null);
     }
   };
   return (
     <>
-      <p className="t-secondary">Progress is saved in this browser only. To move it to another device, copy the backup here and paste it into the same box there, then choose Restore.</p>
+      <p className="t-secondary">Progress is saved to your account and syncs across devices. A backup is a copy you can keep, or use to restore days you erased.</p>
       <div className="chips">
         <Button
           variant="primary"
+          disabled={busy !== null}
           onClick={() => {
             const t = exportAll();
             setText(t);
             navigator.clipboard?.writeText(t).then(
-              () => setMsg("Backup copied to clipboard."),
-              () => setMsg("Backup is in the box below. Copy it with ⌘C or Ctrl+C."),
+              () => setMsg({ tone: "ok", text: "Backup copied to clipboard." }),
+              () => setMsg({ tone: "ok", text: "Backup is in the box below. Copy it with ⌘C or Ctrl+C." }),
             );
           }}
         >
           Copy backup
         </Button>
-        <Button variant="soft" onClick={() => restore(text)}>
-          Restore from box
+        <Button variant="soft" loading={busy === "restore"} disabled={busy !== null || !text.trim()} onClick={() => restore(text)}>
+          {busy === "restore" ? "Restoring…" : "Restore from box"}
         </Button>
-        <Button variant="soft" onClick={() => file.current?.click()}>
+        <Button variant="soft" disabled={busy !== null} onClick={() => file.current?.click()}>
           Restore from file
         </Button>
         <input
@@ -72,6 +119,7 @@ function Backup() {
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
+            e.target.value = "";
             if (!f) return;
             f.text().then((t) => {
               setText(t);
@@ -81,26 +129,42 @@ function Backup() {
         />
         <Button
           variant="danger"
-          onClick={() => {
+          loading={busy === "reset"}
+          disabled={busy !== null}
+          onClick={async () => {
             if (!armed) {
               setArmed(true);
-              setMsg("This erases every logged day and check-in on this device.");
+              setMsg({ tone: "error", text: "This erases every logged day, check-in and garden flower from your account, on every device." });
               setTimeout(() => setArmed(false), 4000);
               return;
             }
-            resetAll();
             setArmed(false);
-            setText("");
-            setMsg("Progress erased.");
+            setBusy("reset");
+            setMsg(null);
+            try {
+              await resetAll();
+              setText("");
+              setMsg({ tone: "ok", text: "Progress erased." });
+            } catch (e) {
+              fail(e);
+            } finally {
+              setBusy(null);
+            }
           }}
         >
-          {armed ? "Tap again to erase all" : "Reset progress"}
+          {busy === "reset" ? "Erasing…" : armed ? "Tap again to erase all" : "Reset progress"}
         </Button>
       </div>
       <textarea className="ds-field__input mono" aria-label="Backup data" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} placeholder="Backup text appears here" />
-      <span aria-live="polite" style={{ fontWeight: 700, fontSize: "var(--fs-sm)" }}>
-        {msg}
-      </span>
+      {msg?.tone === "error" ? (
+        <Callout tone="error" icon={<Icon.Info />}>
+          {msg.text}
+        </Callout>
+      ) : (
+        <span aria-live="polite" style={{ fontWeight: 700, fontSize: "var(--fs-sm)" }}>
+          {msg?.text}
+        </span>
+      )}
     </>
   );
 }
@@ -237,7 +301,11 @@ export function KaylaView() {
           </div>
         </Accordion>
 
-        <Accordion title="Backup & restore" subtitle="Move progress between devices">
+        <Accordion title="Account" subtitle="Sign-in & sync">
+          <Account />
+        </Accordion>
+
+        <Accordion title="Backup & restore" subtitle="Keep a copy of your progress">
           <Backup />
         </Accordion>
       </div>

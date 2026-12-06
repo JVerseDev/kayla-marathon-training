@@ -8,6 +8,7 @@ export { CATEGORY, CATEGORY_ORDER, PHASE_COLOR, ZONE_COLOR } from "./category";
 export { cx } from "./components/cx";
 export { Card } from "./components/Card";
 export { Button, IconButton } from "./components/Button";
+export { Spinner, SaveStatus, type SaveState } from "./components/Status";
 export { Chip, CategoryTag, StatusPill, type Status } from "./components/Chip";
 export { ProgressBar, Stat, SectionHeader, Legend, KeyValueGrid, Callout, DataTable } from "./components/Display";
 export { CheckCircle, RatingScale, TextField, TextArea, type CheckState } from "./components/Inputs";

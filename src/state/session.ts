@@ -1,0 +1,53 @@
+import { configError, supabase } from "../lib/supabase";
+import { createStore } from "./store";
+
+export type SessionState =
+  | { status: "loading" }
+  | { status: "signedOut" }
+  | { status: "signedIn"; userId: string; email: string };
+
+const sessionStore = createStore<SessionState>({ status: configError ? "signedOut" : "loading" });
+
+let started = false;
+/** Listen to Supabase auth once. Fires INITIAL_SESSION on start (also after a magic-link redirect). */
+export function startAuth() {
+  if (started || configError) return;
+  started = true;
+  supabase.auth.onAuthStateChange((_event, s) => {
+    const cur = sessionStore.get();
+    if (!s?.user) {
+      if (cur.status !== "signedOut") sessionStore.set({ status: "signedOut" });
+      return;
+    }
+    // Token refreshes keep the same user — don't churn state (that would reload data).
+    if (cur.status === "signedIn" && cur.userId === s.user.id) return;
+    sessionStore.set({ status: "signedIn", userId: s.user.id, email: s.user.email ?? "" });
+  });
+}
+
+export const useSession = () => sessionStore.use();
+
+export function currentUserId(): string | null {
+  const s = sessionStore.get();
+  return s.status === "signedIn" ? s.userId : null;
+}
+
+/** Sends the magic-link email (it also carries a 6-digit code if the email template includes {{ .Token }}). */
+export async function signInWithEmail(email: string) {
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: location.origin + location.pathname },
+  });
+  if (error) throw error;
+}
+
+/** Signs in with the 6-digit code from the email — handy in the home-screen app, where links open in Safari. */
+export async function verifyEmailCode(email: string, token: string) {
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error) throw error;
+}
+
+export async function signOut() {
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
+}
