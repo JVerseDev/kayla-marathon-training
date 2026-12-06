@@ -1,6 +1,6 @@
 # Road to SF — Kayla's SF Marathon 2027 tracker
 
-React + TypeScript (Vite) app that shows Kayla Zamora's 33-week SF Marathon plan (Dec 7 2026 → Jul 25 2027): today's workout first, the next 7 days second, and the full plan/calendar a tab away. Progress is saved to Supabase (magic-link sign-in, syncs across devices). A React port of `~/Desktop/napa-tracker/index.html`.
+React + TypeScript (Vite) app that shows Kayla Zamora's 33-week SF Marathon plan (Dec 7 2026 → Jul 25 2027): today's workout first, the next 7 days second, and the full plan/calendar a tab away. Progress is saved to Supabase (email + password sign-in with an emailed-link fallback, syncs across devices). A React port of `~/Desktop/napa-tracker/index.html`.
 
 ## Commands
 
@@ -28,7 +28,7 @@ src/
   design-system/   tokens.css, base.css, components.css, icons.tsx, category.ts, components/*, index.ts
   data/            types.ts, plan.generated.ts, updates.ts (developer notes, newest first)
   lib/             supabase.ts (client + configError), dates.ts (local-date helpers), plan.ts (status/weekStats/totals/streak, ZONES, parseCircuit), fuel.ts, weather.ts (Open-Meteo current conditions, WMO code → kind/label, geolocation), garden.ts (bloomState, SPECIES, gardenStats, weekBouquet, weekBouquetSummary, newBouquets)
-  state/           store.ts (in-memory store), session.ts (auth), sync.ts (write queue + save status), log.ts (load/write log, check-ins, profile, backup), useTheme.ts, useToday.ts, useWeather.ts (in-memory, refreshes every 30 min on focus; device location, falls back to SF)
+  state/           store.ts (in-memory store), session.ts (auth: password sign-in, set password, email link/code fallback), sync.ts (write queue + save status), log.ts (load/write log, check-ins, profile, backup), useTheme.ts, useToday.ts, useWeather.ts (in-memory, refreshes every 30 min on focus; device location, falls back to SF)
   components/      App-specific composites: Boot (splash/sign-in/load gate), SyncIndicator, UpdatesDialog (+ UpdateNote), GreetingCard, WorkoutDetail, LogCard, CheckInCard, FuelCard, DayList, DaySheet, BridgeArt, BouquetCelebration, AppContext
   views/           SignInView, TodayView, WeekView, CalendarView, PlanView, GardenView, KaylaView
   App.tsx          header, hash router (#today #week #calendar #plan #garden #kayla), day sheet
@@ -44,8 +44,9 @@ art/               capybara-runner.jpg — source art for every icon. Re-crop wi
 1. Create a project at supabase.com; copy the Project URL and anon public key into `.env.local`.
 2. SQL editor → run every file in `supabase/migrations/` in order: `0001_init.sql` (tables, `updated_at` triggers, profile-on-signup trigger, RLS "own rows" policies), `0002_updates_seen.sql` (`profiles.updates_seen`).
 3. Authentication → URL Configuration: Site URL + Redirect URLs = `http://localhost:5183` and the deployed URL.
-4. Optional: Authentication → Email Templates → Magic Link: add `{{ .Token }}` so the email also carries a 6-digit code (needed for the iPhone home-screen app, where links open in Safari).
-5. Optional: after Kayla's first sign-in, turn off "Allow new users to sign up".
+4. Authentication → Sign In / Providers → Email: keep Email enabled and turn **off "Confirm email"** (so no email is needed to start an account).
+5. Authentication → Users → **Add user**: Kayla's email + a starting password, "Auto confirm user" ticked. Then turn off "Allow new users to sign up". Accounts first made with a sign-in link have no password: sign in with a link once, then use Kayla tab → Account → "Set a new password".
+6. Optional (needs custom SMTP on the free plan): Email Templates → Magic Link: add `{{ .Token }}` so the fallback email also carries a 6-digit code. The built-in sender only reaches project team members, 2 emails/hour for the whole project.
 
 ## Storage (Supabase)
 

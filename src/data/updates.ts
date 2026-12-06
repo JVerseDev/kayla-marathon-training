@@ -13,6 +13,16 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: "2026-12-05-password-sign-in",
+    date: "2026-12-05",
+    title: "Sign in with a password",
+    points: [
+      "You can now sign in with your email and a password. No more waiting for an email to arrive.",
+      "Want to change your password? Open the Kayla tab, then Account, and set a new one.",
+      "Forgot it? Tap “Forgot password? Email me a sign-in link” on the sign-in screen.",
+    ],
+  },
+  {
     id: "2026-12-05-account-weather",
     date: "2026-12-05",
     title: "Your progress now travels with you",

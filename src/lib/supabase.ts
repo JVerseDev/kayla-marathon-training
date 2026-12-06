@@ -21,6 +21,10 @@ export function friendlyError(e: unknown): string {
   if (!m || /failed to fetch|networkerror|load failed|network request failed/i.test(m))
     return "Couldn't reach the server. Check your connection and try again.";
   if (/rate limit|too many/i.test(m)) return "Too many tries. Wait a minute, then try again.";
+  if (/invalid login credentials/i.test(m)) return "That email and password don't match. Check them, or email yourself a sign-in link instead.";
+  if (/email not confirmed/i.test(m)) return "This account isn't confirmed yet. Email yourself a sign-in link instead.";
+  if (/should be different from the old password/i.test(m)) return "That's already your password. Pick a new one.";
+  if (/password should be at least|weak password|password is too weak/i.test(m)) return "That password is too short or too simple. Try a longer one.";
   if (/token has expired|invalid.*(otp|token)|otp.*(expired|invalid)/i.test(m)) return "That code is wrong or has expired. Check the latest email, or resend.";
   return m;
 }
