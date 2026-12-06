@@ -13,14 +13,14 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
-    id: "2026-12-05-account-weather",
+    id: "2026-12-05-welcome-upgrade",
     date: "2026-12-05",
-    title: "Your progress now travels with you",
+    title: "Your app just got an upgrade",
     points: [
-      "You sign in with your email now. Everything you log is saved to your account, so it's the same on your phone and your laptop.",
-      "Under anything you log you'll see “Saving…” then “Saved”. If your signal drops, it keeps your changes and saves them when you're back online.",
-      "The bridge on the Today page now shows the weather where you are, with the temperature, so you know what to wear before a run.",
-      "Dark mode got a softer charcoal look.",
+      "Sign in with your email and password. Your progress is saved to your account, so it's the same on your phone and laptop.",
+      "Forgot your password? Tap “Forgot password?” on the sign-in screen. You can change it anytime in Kayla tab → Account.",
+      "When you log something you'll see “Saving…” then “Saved”. No signal? It saves once you're back online.",
+      "The bridge on the Today page now shows your local weather and temperature.",
     ],
   },
 ];

@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
-import { Accordion, Button, Callout, DataTable, Icon, KeyValueGrid, SectionHeader, ZONE_COLOR } from "../design-system";
+import { Accordion, Button, Callout, DataTable, Icon, KeyValueGrid, SectionHeader, TextField, ZONE_COLOR } from "../design-system";
 import { CONTENT, DAYS, ZONES, parseCircuit } from "../lib/plan";
 import { exportAll, importAll, resetAll } from "../state/log";
-import { signOut, useSession } from "../state/session";
+import { setPassword, signOut, useSession } from "../state/session";
 import { friendlyError } from "../lib/supabase";
 import { UPDATES } from "../data/updates";
 import { fmtShort, parseISO } from "../lib/dates";
@@ -49,6 +49,7 @@ function Account() {
           {err}
         </Callout>
       )}
+      <PasswordForm email={session.email} />
       <div className="chips">
         <Button
           variant="soft"
@@ -70,6 +71,66 @@ function Account() {
 }
 
 type Msg = { tone: "ok" | "error"; text: string } | null;
+
+const MIN_PASSWORD = 8;
+
+/** Set or change the password used on the sign-in screen (link-made accounts start without one). */
+function PasswordForm({ email }: { email: string }) {
+  const [pw, setPw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<Msg>(null);
+  const tooShort = pw.length > 0 && pw.length < MIN_PASSWORD;
+  return (
+    <form
+      className="pwform"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (pw.length < MIN_PASSWORD) return;
+        setBusy(true);
+        setMsg(null);
+        try {
+          await setPassword(pw);
+          setPw("");
+          setMsg({ tone: "ok", text: "Password saved. Next time, sign in with your email and this password." });
+        } catch (err) {
+          setMsg({ tone: "error", text: friendlyError(err) });
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {/* Lets password managers file the new password under the right email. */}
+      <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
+      <TextField
+        label="Set a new password"
+        type="password"
+        autoComplete="new-password"
+        minLength={MIN_PASSWORD}
+        value={pw}
+        onChange={(e) => setPw(e.target.value)}
+        placeholder={`At least ${MIN_PASSWORD} characters`}
+        disabled={busy}
+      />
+      {tooShort && <span className="t-muted" style={{ fontSize: "var(--fs-sm)" }}>{MIN_PASSWORD - pw.length} more characters to go.</span>}
+      {msg?.tone === "error" ? (
+        <Callout tone="error" icon={<Icon.Info />}>
+          {msg.text}
+        </Callout>
+      ) : (
+        msg && (
+          <span aria-live="polite" style={{ fontWeight: 700, fontSize: "var(--fs-sm)" }}>
+            {msg.text}
+          </span>
+        )
+      )}
+      <div className="chips">
+        <Button type="submit" variant="primary" loading={busy} disabled={pw.length < MIN_PASSWORD}>
+          {busy ? "Saving…" : "Save password"}
+        </Button>
+      </div>
+    </form>
+  );
+}
 
 function Backup() {
   const [text, setText] = useState("");

@@ -47,6 +47,18 @@ export async function verifyEmailCode(email: string, token: string) {
   if (error) throw error;
 }
 
+/** Email + password sign-in. No email is sent. */
+export async function signInWithPassword(email: string, password: string) {
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+
+/** Set or change the signed-in user's password (accounts made with a sign-in link start without one). */
+export async function setPassword(password: string) {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw error;
+}
+
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
   if (error) throw error;

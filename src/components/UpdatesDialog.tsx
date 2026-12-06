@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, Dialog } from "../design-system";
 import { UPDATES, type Update } from "../data/updates";
 import { fmtDate, parseISO } from "../lib/dates";
-import { markUpdatesSeen, useProfile } from "../state/log";
+import { markUpdatesSeen, useSeenUpdates } from "../state/seenUpdates";
 import { useApp } from "./AppContext";
 import developer from "../assets/developer.jpg";
 
@@ -29,10 +29,10 @@ export function UpdateNote({ update, as: Heading = "h3" }: { update: Update; as?
 
 /**
  * Shows developer notes Kayla hasn't read yet, once. Closing it any way (Got it, ×, Escape, tapping outside)
- * records them as seen in her profile, so it never comes back; the full log stays in the Kayla tab.
+ * records them as seen on this device (state/seenUpdates.ts), so it doesn't come back here; the full log stays in the Kayla tab.
  */
 export function UpdatesDialog({ route }: { route: string }) {
-  const { updatesSeen } = useProfile();
+  const updatesSeen = useSeenUpdates();
   const { sheetOpen } = useApp();
   const unseen = UPDATES.filter((u) => !updatesSeen.includes(u.id));
   // Wait a beat after the app appears, and stay out of the way of the day sheet and the Garden celebration.

@@ -25,8 +25,6 @@ export interface Profile {
   gardenSeen: Record<string, string>;
   /** Week bouquets already celebrated: { [week]: "bouquet" | "gold" }. `null` until first Garden visit (then seeded silently). */
   bouquetsSeen: Record<string, string> | null;
-  /** Ids of developer notes (data/updates.ts) already dismissed. */
-  updatesSeen: string[];
 }
 
 /** Workout log keyed by ISO date — table `workout_logs`. */
@@ -34,7 +32,7 @@ export const logStore = createStore<Record<string, LogEntry>>({});
 /** Daily mood & energy keyed by ISO date — table `checkins`. */
 export const checkinStore = createStore<Record<string, CheckIn>>({});
 /** Theme + garden memory — table `profiles`. */
-export const profileStore = createStore<Profile>({ theme: null, gardenSeen: {}, bouquetsSeen: null, updatesSeen: [] });
+export const profileStore = createStore<Profile>({ theme: null, gardenSeen: {}, bouquetsSeen: null });
 
 export const useLog = () => logStore.use();
 export const useCheckins = () => checkinStore.use();
@@ -76,14 +74,11 @@ const rowToLog = (r: Row): LogEntry =>
   });
 const checkinToRow = (userId: string, date: string, c: CheckIn): Row => ({ user_id: userId, date, mood: c.mood ?? null, energy: c.energy ?? null });
 const rowToCheckin = (r: Row): CheckIn => clean({ mood: num(r.mood), energy: num(r.energy) });
-/** False until migration 0002 has run; then `updates_seen` is left out of writes so saves keep working. */
-let hasUpdatesColumn = true;
 const profileToRow = (userId: string, p: Profile): Row => ({
   user_id: userId,
   theme: p.theme,
   garden_seen: p.gardenSeen,
   bouquets_seen: p.bouquetsSeen,
-  ...(hasUpdatesColumn ? { updates_seen: p.updatesSeen } : {}),
 });
 
 /* ---------- load ---------- */
@@ -102,14 +97,12 @@ export async function loadAll(): Promise<void> {
   const checkins: Record<string, CheckIn> = {};
   (c.data as Row[]).forEach((r) => (checkins[r.date as string] = rowToCheckin(r)));
   const pr = p.data as Row | null;
-  if (pr) hasUpdatesColumn = "updates_seen" in pr;
   logStore.set(log);
   checkinStore.set(checkins);
   profileStore.set({
     theme: pr?.theme === "light" || pr?.theme === "dark" ? pr.theme : null,
     gardenSeen: (pr?.garden_seen as Record<string, string>) ?? {},
     bouquetsSeen: (pr?.bouquets_seen as Record<string, string> | null) ?? null,
-    updatesSeen: Array.isArray(pr?.updates_seen) ? (pr.updates_seen as string[]) : [],
   });
 }
 
@@ -159,13 +152,6 @@ export function setProfile(patch: Partial<Profile>) {
   if (JSON.stringify(next) === JSON.stringify(cur)) return;
   profileStore.set(next);
   queueWrite(PROFILE_KEY, (uid) => ({ table: "profiles", row: profileToRow(uid, profileStore.get()), onConflict: "user_id" }));
-}
-
-/** Remember that these developer notes were read, so the pop-up doesn't show them again. */
-export function markUpdatesSeen(ids: string[]) {
-  const seen = profileStore.get().updatesSeen;
-  const next = [...new Set([...seen, ...ids])];
-  if (next.length !== seen.length) setProfile({ updatesSeen: next });
 }
 
 /* ---------- backup / restore / reset ---------- */
