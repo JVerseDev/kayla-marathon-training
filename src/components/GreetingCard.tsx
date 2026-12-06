@@ -1,10 +1,11 @@
-import { CATEGORY, Flower, Icon, cx } from "../design-system";
+import { CATEGORY, Flower, Icon, Spinner, cx } from "../design-system";
 import { SPECIES, bloomState } from "../lib/garden";
 import { DOW, diffDays, fmtDate, greeting } from "../lib/dates";
 import { DAYS, N_WEEKS, RACE_DATE, dateOf, isDone } from "../lib/plan";
 import { useLog } from "../state/log";
 import { BridgeArt } from "./BridgeArt";
 import { useApp } from "./AppContext";
+import { useWeather } from "../state/useWeather";
 
 /** Hello + countdown, plus a 7-day strip of the week that holds the selected day. */
 export function GreetingCard({ selected, onSelect }: { selected: number; onSelect: (i: number) => void }) {
@@ -13,6 +14,8 @@ export function GreetingCard({ selected, onSelect }: { selected: number; onSelec
   const toRace = Math.max(0, diffDays(RACE_DATE, today));
   const week = DAYS[selected].week;
   const strip = DAYS.filter((d) => d.week === week);
+  const { state: wx, retry } = useWeather();
+  const w = wx.status === "ready" ? wx.weather : null;
   return (
     <section className="greet">
       <div className="greet__top">
@@ -22,8 +25,26 @@ export function GreetingCard({ selected, onSelect }: { selected: number; onSelec
           <span className="greet__count">
             <Icon.Flag /> <b>{toRace}</b> days to the 50th SF Marathon
           </span>
+          <span className="greet__wx" aria-live="polite">
+            {w ? (
+              <>
+                <b>{w.tempF}°F</b> {w.label} <span className="t-muted">· {w.place}</span>
+              </>
+            ) : wx.status === "loading" ? (
+              <span className="t-muted">
+                <Spinner size={12} /> Checking the weather…
+              </span>
+            ) : (
+              <span className="t-muted">
+                Weather unavailable ·{" "}
+                <button type="button" className="greet__retry" onClick={retry}>
+                  Retry
+                </button>
+              </span>
+            )}
+          </span>
         </div>
-        <BridgeArt className="greet__art" />
+        <BridgeArt className="greet__art" weather={w?.kind} night={w?.night} />
       </div>
       <div className="strip" role="group" aria-label={`Week ${week} of ${N_WEEKS}`}>
         {strip.map((d) => {

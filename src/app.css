@@ -28,6 +28,10 @@
 .greet__count { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-weight: 700; color: var(--fg-2); font-size: var(--fs-sm); }
 .greet__count svg { width: 16px; height: 16px; color: var(--cat-race); }
 .greet__count b { font-family: var(--font-display); font-size: var(--fs-lg); color: var(--fg); }
+.greet__wx { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 24px; font-size: var(--fs-sm); font-weight: 700; color: var(--fg-2); }
+.greet__wx b { font-family: var(--font-display); font-size: var(--fs-lg); color: var(--fg); }
+.greet__wx .t-muted { display: inline-flex; align-items: center; gap: 6px; }
+.greet__retry { border: 0; background: none; padding: 0; min-height: 40px; font: inherit; font-weight: 800; color: var(--accent-strong); text-decoration: underline; cursor: pointer; }
 .greet__art { width: 220px; height: auto; flex: none; margin: -10px -10px -24px 0; }
 .strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .strip__day { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 12px; border: 0; border-radius: var(--r-lg); background: var(--surface); transition: background var(--dur-fast), transform 100ms; min-width: 0; }
@@ -294,3 +298,40 @@ button.cal__cell:active { transform: scale(0.96); }
   .fields-2 { grid-template-columns: 1fr; }
   .ds-rating__dots { gap: 4px; }
 }
+
+/* ---------- Boot: splash, sign-in, load error ---------- */
+.splash { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: var(--sp-3); padding: var(--sp-6) var(--sp-4); text-align: center; animation: splash-in 300ms var(--ease) both; }
+.splash__mark { position: relative; width: 124px; height: 124px; display: grid; place-items: center; margin-bottom: var(--sp-2); }
+.splash__mark img { width: 88px; height: 88px; border-radius: 28px; object-fit: cover; background: var(--surface); box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 0 0 1px var(--line); }
+.splash__ring { position: absolute; inset: 0; color: var(--accent); }
+.splash__title { font-family: var(--font-display); font-weight: 600; font-size: var(--fs-2xl); line-height: 1; }
+.splash__msg { color: var(--muted); font-weight: 700; font-size: var(--fs-sm); }
+@keyframes splash-in { from { opacity: 0; } }
+
+.boot { min-height: 100dvh; display: grid; place-items: center; padding-block: var(--sp-8); }
+.boot__card { width: 100%; max-width: 440px; display: grid; gap: var(--sp-4); }
+.boot__logo { width: 64px; height: 64px; border-radius: 20px; object-fit: cover; box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 0 0 1px var(--line); }
+.boot__title { font-family: var(--font-display); font-weight: 600; font-size: var(--fs-2xl); line-height: 1.1; }
+.boot__form { display: grid; gap: var(--sp-4); }
+
+/* ---------- Header sync pill ---------- */
+.sync { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 var(--sp-3); border-radius: var(--r-pill); border: 0; background: var(--surface-3); color: var(--fg-2); font: inherit; font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; flex: none; }
+.sync--warn { background: var(--miss-soft); color: var(--miss); }
+.sync--error { background: var(--miss-soft); color: var(--miss); cursor: pointer; }
+.sync__dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+@media (max-width: 760px) {
+  .sync__long { display: none; }
+}
+
+/* ---------- Developer notes (pop-up + Kayla tab log) ---------- */
+.devnote { display: flex; flex-direction: column; gap: var(--sp-3); }
+.devnote + .devnote { padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.devnote__head { display: flex; align-items: center; gap: var(--sp-3); }
+.devnote__head > span { display: flex; flex-direction: column; }
+.devnote__head small { font-size: var(--fs-sm); color: var(--muted); font-weight: 700; }
+.devnote__avatar { width: 48px; height: 48px; flex: none; border-radius: 16px; object-fit: cover; box-shadow: inset 0 0 0 1px var(--line), var(--shadow-sm); }
+.ds-dialog .devnote__avatar { width: 64px; height: 64px; border-radius: 20px; }
+.devnote__title { font-family: var(--font-display); font-weight: 600; font-size: var(--fs-xl); line-height: 1.15; }
+.devnote__list { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: var(--sp-2); color: var(--fg-2); font-size: var(--fs-md); line-height: 1.45; }
+.devnote__foot { font-size: var(--fs-sm); margin: 0; }
+.devlog { display: flex; flex-direction: column; gap: var(--sp-4); }

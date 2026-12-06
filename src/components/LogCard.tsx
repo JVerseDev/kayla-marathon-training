@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Card, Chip, Flower, Icon, RatingScale, TextArea, TextField } from "../design-system";
+import { Button, Card, Chip, Flower, Icon, RatingScale, SaveStatus, TextArea, TextField } from "../design-system";
 import { SPECIES, bloomState, weekBouquet } from "../lib/garden";
 import { useApp } from "./AppContext";
 import type { PlanDay } from "../data/types";
-import { entry, setEntry, toggleDone, useLog } from "../state/log";
+import { entry, logKey, setEntry, toggleDone, useLog } from "../state/log";
+import { retryAll, useSaveStatus } from "../state/sync";
 import { fmtMi } from "../lib/dates";
 
-/** Mark complete + actual miles, HR, RPE and notes. Saves on change. */
+/** Mark complete + actual miles, HR, RPE and notes. Saves to Supabase on change (optimistic, with status). */
 export function LogCard({ day }: { day: PlanDay }) {
   const log = useLog();
   const { todayIdx } = useApp();
@@ -14,22 +15,24 @@ export function LogCard({ day }: { day: PlanDay }) {
   const bloom = bloomState(log, day, todayIdx);
   const bouquet = weekBouquet(log, day.week, todayIdx);
   const run = day.miles > 0;
-  const [saved, setSaved] = useState<string>("");
+  const save = useSaveStatus(logKey(day.date));
   const [notes, setNotes] = useState(e.notes ?? "");
   const timer = useRef<number | undefined>(undefined);
+  const pendingNotes = useRef<{ day: PlanDay; v: string } | null>(null);
+
+  const flushNotes = () => {
+    window.clearTimeout(timer.current);
+    const p = pendingNotes.current;
+    pendingNotes.current = null;
+    if (p) setEntry(p.day, { notes: p.v || undefined });
+  };
 
   useEffect(() => {
     setNotes(entry(log, day).notes ?? "");
-    setSaved("");
+    // Switching days (or closing the sheet) mid-typing: save what was typed.
+    return flushNotes;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day.i]);
-
-  const ok = (r: boolean) => setSaved(r ? "Saved" : "Couldn't save: browser storage is blocked, so this lasts until you close the page.");
-  const savedLabel =
-    saved ||
-    (e.updatedAt
-      ? "Saved " + new Date(e.updatedAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
-      : "Saves automatically on this device");
 
   return (
     <Card size="lg">
@@ -40,13 +43,13 @@ export function LogCard({ day }: { day: PlanDay }) {
         block
         aria-pressed={!!e.done}
         icon={e.done ? <Icon.Check /> : null}
-        onClick={() => ok(toggleDone(day))}
+        onClick={() => toggleDone(day)}
       >
         {e.done ? "Completed!" : day.cat === "rest" ? "Mark rest day done" : "Mark complete"}
       </Button>
       {day.cat !== "rest" && (
         <div className="chips">
-          <Chip selected={!!e.bonus} onClick={() => ok(setEntry(day, { bonus: e.bonus ? undefined : true, done: true }))}>
+          <Chip selected={!!e.bonus} onClick={() => setEntry(day, { bonus: e.bonus ? undefined : true, done: true })}>
             ✨ Went above &amp; beyond
           </Chip>
         </div>
@@ -83,7 +86,7 @@ export function LogCard({ day }: { day: PlanDay }) {
             key={"mi" + day.i}
             onChange={(ev) => {
               const v = parseFloat(ev.target.value);
-              ok(setEntry(day, { miles: isNaN(v) ? undefined : Math.max(0, v) }));
+              setEntry(day, { miles: isNaN(v) ? undefined : Math.max(0, v) });
             }}
           />
           <TextField
@@ -97,13 +100,13 @@ export function LogCard({ day }: { day: PlanDay }) {
             key={"hr" + day.i}
             onChange={(ev) => {
               const v = parseInt(ev.target.value, 10);
-              ok(setEntry(day, { hr: isNaN(v) ? undefined : v }));
+              setEntry(day, { hr: isNaN(v) ? undefined : v });
             }}
           />
         </div>
       )}
       {day.cat !== "rest" && (
-        <RatingScale label="Effort (RPE)" mode="single" tone="var(--fg)" value={e.rpe} onChange={(v) => ok(setEntry(day, { rpe: v }))} />
+        <RatingScale label="Effort (RPE)" mode="single" tone="var(--fg)" value={e.rpe} onChange={(v) => setEntry(day, { rpe: v })} />
       )}
       <TextArea
         label="Notes & reflections"
@@ -113,12 +116,11 @@ export function LogCard({ day }: { day: PlanDay }) {
           const v = ev.target.value;
           setNotes(v);
           window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => ok(setEntry(day, { notes: v || undefined })), 400);
+          pendingNotes.current = { day, v };
+          timer.current = window.setTimeout(flushNotes, 400);
         }}
       />
-      <span className="t-muted" style={{ fontSize: "var(--fs-sm)" }} aria-live="polite">
-        {savedLabel}
-      </span>
+      <SaveStatus state={save.state} savedAt={save.savedAt ?? e.updatedAt} idleText="Saves automatically to your account" onRetry={retryAll} />
     </Card>
   );
 }

@@ -14,18 +14,20 @@ export interface DayRowProps {
   onToggle?: () => void;
   /** Show the full date (Mon / Dec 7). Off in compact lists. */
   dateLabel: { dow: string; date: string };
+  /** The last change to this day failed to save. */
+  unsaved?: boolean;
 }
 
 const fmt = (n: number) => (Math.round(n * 10) / 10).toFixed(n % 1 ? 1 : 0);
 
 /** One workout in a list: check · date · title/description · miles. Click opens details. */
-export function DayRow({ day, state, isToday, miles, onOpen, onToggle, dateLabel }: DayRowProps) {
+export function DayRow({ day, state, isToday, miles, onOpen, onToggle, dateLabel, unsaved }: DayRowProps) {
   const c = CATEGORY[day.cat];
   return (
     <div
       role="button"
       tabIndex={0}
-      className={cx("ds-dayrow", isToday && "ds-dayrow--today", state === "done" && "ds-dayrow--done")}
+      className={cx("ds-dayrow", isToday && "ds-dayrow--today", state === "done" && "ds-dayrow--done", unsaved && "ds-dayrow--unsaved")}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -34,7 +36,7 @@ export function DayRow({ day, state, isToday, miles, onOpen, onToggle, dateLabel
         }
       }}
     >
-      <CheckCircle state={state} color={c.dot} onToggle={onToggle} label={`${state === "done" ? "Completed" : "Mark complete"}: ${day.type}`} />
+      <CheckCircle state={state} color={c.dot} onToggle={onToggle} label={`${state === "done" ? "Completed" : "Mark complete"}: ${day.type}${unsaved ? " (not saved)" : ""}`} />
       <span className="ds-dayrow__date">
         <span>{dateLabel.dow}</span>
         <b>{dateLabel.date}</b>
@@ -43,6 +45,7 @@ export function DayRow({ day, state, isToday, miles, onOpen, onToggle, dateLabel
         <b>
           <span>{day.type}</span>
           {isToday && <span className="ds-tag-today">TODAY</span>}
+          {unsaved && <span className="ds-tag-unsaved">NOT SAVED</span>}
         </b>
         <span>{day.desc}</span>
       </span>

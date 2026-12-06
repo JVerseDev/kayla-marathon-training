@@ -2,10 +2,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./design-system";
 import "./app.css";
-import App from "./App";
+import { Boot } from "./components/Boot";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <Boot />
   </StrictMode>,
 );

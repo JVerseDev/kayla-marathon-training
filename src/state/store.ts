@@ -1,42 +1,30 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Tiny persistent store on localStorage. `ok` is false when storage is blocked
- * (private mode, quota): the data then lives only until the tab closes.
+ * Tiny in-memory store. Supabase is the source of truth: stores are filled by
+ * `loadAll` (state/log.ts) and written back through the sync queue (state/sync.ts).
  */
-export function createStore<T>(key: string, initial: T) {
+export function createStore<T>(initial: T) {
   let state: T = initial;
-  let ok = true;
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw) state = JSON.parse(raw) ?? initial;
-  } catch {
-    ok = false;
-  }
   const subs = new Set<() => void>();
-  const persist = () => {
-    try {
-      localStorage.setItem(key, JSON.stringify(state));
-      ok = true;
-    } catch {
-      ok = false;
-    }
-  };
-  return {
+  const store = {
     get: () => state,
-    isPersisted: () => ok,
     set(next: T) {
       state = next;
-      persist();
       subs.forEach((f) => f());
-      return ok;
+    },
+    reset() {
+      store.set(initial);
     },
     subscribe(f: () => void) {
       subs.add(f);
-      return () => subs.delete(f);
+      return () => {
+        subs.delete(f);
+      };
     },
     use(): T {
-      return useSyncExternalStore(this.subscribe, this.get);
+      return useSyncExternalStore(store.subscribe, store.get);
     },
   };
+  return store;
 }

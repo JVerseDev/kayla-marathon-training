@@ -62,9 +62,9 @@ export function KeyValueGrid({ items }: { items: Array<{ k: ReactNode; v: ReactN
   );
 }
 
-export function Callout({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
+export function Callout({ icon, tone = "info", children }: { icon?: ReactNode; tone?: "info" | "error"; children: ReactNode }) {
   return (
-    <div className="ds-callout">
+    <div className={tone === "error" ? "ds-callout ds-callout--error" : "ds-callout"} role={tone === "error" ? "alert" : undefined}>
       {icon}
       <div>{children}</div>
     </div>

@@ -89,3 +89,44 @@ export function TabBar({ items, current }: { items: TabItem[]; current: string }
     </nav>
   );
 }
+
+export interface DialogProps {
+  open: boolean;
+  onClose: () => void;
+  /** Accessible name for the dialog. */
+  label: string;
+  children: ReactNode;
+  /** Footer actions, right-aligned (stacked full-width on phones). */
+  footer?: ReactNode;
+}
+
+/** Centered pop-up for short, one-off messages. Escape, scrim and Close dismiss it. */
+export function Dialog({ open, onClose, label, children, footer }: DialogProps) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const last = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+      if (last && document.contains(last)) last.focus({ preventScroll: true });
+    };
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <>
+      <div className="ds-scrim" onClick={onClose} />
+      <div className="ds-dialog" role="dialog" aria-modal="true" aria-label={label}>
+        <IconButton className="ds-dialog__close" label="Close" plain onClick={onClose} ref={closeRef}>
+          <Icon.Close />
+        </IconButton>
+        <div className="ds-dialog__body">{children}</div>
+        {footer && <div className="ds-dialog__foot">{footer}</div>}
+      </div>
+    </>
+  );
+}

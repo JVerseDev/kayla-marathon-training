@@ -103,14 +103,14 @@
   color-scheme: light;
 }
 
-/* Night mode: deep teal, same roles. */
+/* Night mode: charcoal, same roles. */
 :root[data-theme="dark"] {
-  --bg: #0f2226;
-  --bg-tint: #17323a;
-  --surface: #162d33;
-  --surface-2: #1b363d;
-  --surface-3: #213f47;
-  --line: #24444c;
+  --bg: #1c1d20;
+  --bg-tint: #2a2c30;
+  --surface: #26282c;
+  --surface-2: #2d2f34;
+  --surface-3: #35383d;
+  --line: #3d4046;
   --scrim: rgba(0, 0, 0, 0.55);
   --fg: #eaf7f8;
   --fg-2: #b9d0d4;
