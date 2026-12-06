@@ -304,7 +304,7 @@ export function KaylaView() {
           </div>
         </Accordion>
 
-        <Accordion title="Updates from the developer" subtitle={`${UPDATES.length} note${UPDATES.length === 1 ? "" : "s"} · latest ${fmtShort(parseISO(UPDATES[0].date))}`} id="updates">
+        <Accordion title="Updates from Babe, the Developer" subtitle={`${UPDATES.length} note${UPDATES.length === 1 ? "" : "s"} · latest ${fmtShort(parseISO(UPDATES[0].date))}`} id="updates">
           <div className="devlog">
             {UPDATES.map((u) => (
               <UpdateNote key={u.id} update={u} />

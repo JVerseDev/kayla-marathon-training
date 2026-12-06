@@ -13,11 +13,11 @@ export function UpdateNote({ update, as: Heading = "h3" }: { update: Update; as?
       <div className="devnote__head">
         <img className="devnote__avatar" src={developer} alt="" width={48} height={48} />
         <span>
-          <span className="t-eyebrow">From the developer</span>
+          <span className="t-eyebrow">From Babe, the Developer</span>
           <small>{fmtDate(parseISO(update.date), true)}</small>
         </span>
       </div>
-      <Heading className="devnote__title">{update.title}</Heading>
+      <Heading className="devnote__title">Bloop! {update.title}</Heading>
       <ul className="devnote__list">
         {update.points.map((p) => (
           <li key={p}>{p}</li>
@@ -48,7 +48,7 @@ export function UpdatesDialog({ route }: { route: string }) {
     <Dialog
       open={open}
       onClose={dismiss}
-      label="Updates from the developer"
+      label="Updates from Babe, the Developer"
       footer={
         <Button variant="primary" onClick={dismiss}>
           Got it
