@@ -4,6 +4,9 @@ import { CONTENT, DAYS, ZONES, parseCircuit } from "../lib/plan";
 import { exportAll, importAll, resetAll } from "../state/log";
 import { signOut, useSession } from "../state/session";
 import { friendlyError } from "../lib/supabase";
+import { UPDATES } from "../data/updates";
+import { fmtShort, parseISO } from "../lib/dates";
+import { UpdateNote } from "../components/UpdatesDialog";
 
 const toSec = (p: string) => {
   const [m, s] = p.split(":").map(Number);
@@ -297,6 +300,14 @@ export function KaylaView() {
                   </p>
                 </div>
               </div>
+            ))}
+          </div>
+        </Accordion>
+
+        <Accordion title="Updates from the developer" subtitle={`${UPDATES.length} note${UPDATES.length === 1 ? "" : "s"} · latest ${fmtShort(parseISO(UPDATES[0].date))}`} id="updates">
+          <div className="devlog">
+            {UPDATES.map((u) => (
+              <UpdateNote key={u.id} update={u} />
             ))}
           </div>
         </Accordion>

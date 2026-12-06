@@ -322,3 +322,16 @@ button.cal__cell:active { transform: scale(0.96); }
 @media (max-width: 760px) {
   .sync__long { display: none; }
 }
+
+/* ---------- Developer notes (pop-up + Kayla tab log) ---------- */
+.devnote { display: flex; flex-direction: column; gap: var(--sp-3); }
+.devnote + .devnote { padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.devnote__head { display: flex; align-items: center; gap: var(--sp-3); }
+.devnote__head > span { display: flex; flex-direction: column; }
+.devnote__head small { font-size: var(--fs-sm); color: var(--muted); font-weight: 700; }
+.devnote__avatar { width: 48px; height: 48px; flex: none; border-radius: 16px; object-fit: cover; box-shadow: inset 0 0 0 1px var(--line), var(--shadow-sm); }
+.ds-dialog .devnote__avatar { width: 64px; height: 64px; border-radius: 20px; }
+.devnote__title { font-family: var(--font-display); font-weight: 600; font-size: var(--fs-xl); line-height: 1.15; }
+.devnote__list { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: var(--sp-2); color: var(--fg-2); font-size: var(--fs-md); line-height: 1.45; }
+.devnote__foot { font-size: var(--fs-sm); margin: 0; }
+.devlog { display: flex; flex-direction: column; gap: var(--sp-4); }

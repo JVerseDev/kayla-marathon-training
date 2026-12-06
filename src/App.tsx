@@ -3,6 +3,7 @@ import { Icon, IconButton, TabBar, type TabItem } from "./design-system";
 import { AppContext } from "./components/AppContext";
 import { DaySheet } from "./components/DaySheet";
 import { SyncIndicator } from "./components/SyncIndicator";
+import { UpdatesDialog } from "./components/UpdatesDialog";
 import { TodayView } from "./views/TodayView";
 import { WeekView } from "./views/WeekView";
 import { CalendarView } from "./views/CalendarView";
@@ -78,6 +79,7 @@ export default function App() {
         <View key={route + ctx.todayIdx} />
       </main>
       <DaySheet index={sheet} onChange={openDay} onClose={() => setSheet(null)} />
+      <UpdatesDialog route={route} />
     </AppContext.Provider>
   );
 }

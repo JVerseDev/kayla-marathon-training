@@ -230,3 +230,15 @@ textarea.ds-field__input { min-height: 88px; resize: vertical; }
 .ds-callout--error { background: var(--miss-soft); color: var(--miss); }
 .ds-dayrow--unsaved { box-shadow: inset 3px 0 0 var(--miss); }
 .ds-tag-unsaved { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; padding: 2px 7px; border-radius: var(--r-pill); background: var(--miss-soft); color: var(--miss); flex: none; }
+
+/* ---------- Dialog ---------- */
+.ds-dialog { position: fixed; z-index: 41; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 48px); display: flex; flex-direction: column; background: var(--surface); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); overflow: hidden; animation: ds-pop var(--dur) var(--ease); }
+.ds-dialog__close { position: absolute; top: var(--sp-2); right: var(--sp-2); z-index: 1; }
+.ds-dialog__body { overflow-y: auto; padding: var(--sp-6) var(--sp-6) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); }
+.ds-dialog__foot { display: flex; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-3) var(--sp-6) var(--sp-5); }
+@keyframes ds-pop { from { opacity: 0; transform: translate(-50%, calc(-50% + 12px)) scale(0.97); } }
+@media (max-width: 760px) {
+  .ds-dialog__body { padding: var(--sp-5) var(--sp-5) var(--sp-3); }
+  .ds-dialog__foot { padding: var(--sp-3) var(--sp-5) calc(var(--sp-5) + env(safe-area-inset-bottom, 0px)); }
+  .ds-dialog__foot .ds-btn { flex: 1; }
+}

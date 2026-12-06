@@ -103,6 +103,7 @@ Numbers use `font-variant-numeric: tabular-nums` globally.
 | `TextField` / `TextArea` | `label` + native props | Log form |
 | `DayRow` | `day`, `state`, `isToday`, `miles`, `onOpen`, `onToggle`, `unsaved` | Any list of workouts. `unsaved` = red edge + NOT SAVED tag |
 | `Accordion` | `title`, `subtitle`, `defaultOpen` | Long reference content, day-by-day weeks |
+| `Dialog` | `open`, `onClose`, `label`, `footer` | Centered pop-up for a short one-off message (developer notes). Escape, scrim and × close it; footer buttons go full-width on phones |
 | `Sheet` | `open`, `onClose`, `eyebrow`, `actions` | Day detail (side on desktop, bottom on phone) |
 | `TabBar` | `items`, `current` | Main nav (top pills on desktop, floating bottom bar ≤760px) |
 | `Flower` | `species`, `state`, `size`, `fresh`, `title` | Doodle flower for a garden plot; also the mini flower in Log it and the week strip |

@@ -12,7 +12,7 @@ export { Spinner, SaveStatus, type SaveState } from "./components/Status";
 export { Chip, CategoryTag, StatusPill, type Status } from "./components/Chip";
 export { ProgressBar, Stat, SectionHeader, Legend, KeyValueGrid, Callout, DataTable } from "./components/Display";
 export { CheckCircle, RatingScale, TextField, TextArea, type CheckState } from "./components/Inputs";
-export { Accordion, Sheet, TabBar, type TabItem } from "./components/Layout";
+export { Accordion, Dialog, Sheet, TabBar, type TabItem } from "./components/Layout";
 export { DayRow } from "./components/DayRow";
 export { Flower, type Species, type BloomState } from "./components/Flower";
 export { NotebookPage, Hand } from "./components/Notebook";

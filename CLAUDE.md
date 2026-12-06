@@ -26,14 +26,14 @@ Supabase env: copy `.env.example` → `.env.local` and fill in `VITE_SUPABASE_UR
 ```
 src/
   design-system/   tokens.css, base.css, components.css, icons.tsx, category.ts, components/*, index.ts
-  data/            types.ts, plan.generated.ts
+  data/            types.ts, plan.generated.ts, updates.ts (developer notes, newest first)
   lib/             supabase.ts (client + configError), dates.ts (local-date helpers), plan.ts (status/weekStats/totals/streak, ZONES, parseCircuit), fuel.ts, weather.ts (Open-Meteo current conditions, WMO code → kind/label, geolocation), garden.ts (bloomState, SPECIES, gardenStats, weekBouquet, weekBouquetSummary, newBouquets)
   state/           store.ts (in-memory store), session.ts (auth), sync.ts (write queue + save status), log.ts (load/write log, check-ins, profile, backup), useTheme.ts, useToday.ts, useWeather.ts (in-memory, refreshes every 30 min on focus; device location, falls back to SF)
-  components/      App-specific composites: Boot (splash/sign-in/load gate), SyncIndicator, GreetingCard, WorkoutDetail, LogCard, CheckInCard, FuelCard, DayList, DaySheet, BridgeArt, BouquetCelebration, AppContext
+  components/      App-specific composites: Boot (splash/sign-in/load gate), SyncIndicator, UpdatesDialog (+ UpdateNote), GreetingCard, WorkoutDetail, LogCard, CheckInCard, FuelCard, DayList, DaySheet, BridgeArt, BouquetCelebration, AppContext
   views/           SignInView, TodayView, WeekView, CalendarView, PlanView, GardenView, KaylaView
   App.tsx          header, hash router (#today #week #calendar #plan #garden #kayla), day sheet
   app.css          layout + view styles
-  assets/logo.png  header logo (capybara head crop)
+  assets/logo.png  header logo (capybara head crop); developer.jpg (developer avatar, cropped from art/developer-capybara.jpg)
 supabase/          migrations/*.sql — run in the Supabase SQL editor
 public/            favicon-32/64, apple-touch-icon (180, iPhone "Add to Home Screen"), icon-192/512, manifest.webmanifest
 art/               capybara-runner.jpg — source art for every icon. Re-crop with `sips` (full body for app icons, head for favicon/header).
@@ -42,7 +42,7 @@ art/               capybara-runner.jpg — source art for every icon. Re-crop wi
 ## Supabase setup (one time)
 
 1. Create a project at supabase.com; copy the Project URL and anon public key into `.env.local`.
-2. SQL editor → run `supabase/migrations/0001_init.sql` (tables, `updated_at` triggers, profile-on-signup trigger, RLS "own rows" policies).
+2. SQL editor → run every file in `supabase/migrations/` in order: `0001_init.sql` (tables, `updated_at` triggers, profile-on-signup trigger, RLS "own rows" policies), `0002_updates_seen.sql` (`profiles.updates_seen`).
 3. Authentication → URL Configuration: Site URL + Redirect URLs = `http://localhost:5183` and the deployed URL.
 4. Optional: Authentication → Email Templates → Magic Link: add `{{ .Token }}` so the email also carries a 6-digit code (needed for the iPhone home-screen app, where links open in Safari).
 5. Optional: after Kayla's first sign-in, turn off "Allow new users to sign up".
@@ -53,7 +53,7 @@ All rows are keyed by `user_id` (= `auth.uid()`, RLS-protected).
 
 - `workout_logs` — `(user_id, date)` → `done, miles, hr, rpe, notes, bonus, created_at, updated_at`. `bonus` = "went above & beyond", grows a rainbow flower.
 - `checkins` — `(user_id, date)` → `mood, energy` (1–10).
-- `profiles` — `user_id` → `theme` (`light|dark|null` = system), `garden_seen` (`{ [isoDate]: bloomState }` as of the last Garden visit; drives the new-flower celebration), `bouquets_seen` (`{ [week]: "bouquet"|"gold" }`, `null` until the first Garden visit, which records existing bouquets silently).
+- `profiles` — `user_id` → `theme` (`light|dark|null` = system), `garden_seen` (`{ [isoDate]: bloomState }` as of the last Garden visit; drives the new-flower celebration), `bouquets_seen` (`{ [week]: "bouquet"|"gold" }`, `null` until the first Garden visit, which records existing bouquets silently), `updates_seen` (ids of developer notes already dismissed).
 - Only the Supabase auth session lives in localStorage (managed by supabase-js).
 - Flow: `Boot` (components/Boot.tsx) waits for the session, then `loadAll()` fills the in-memory stores (`state/log.ts`); writes are optimistic and go through the queue in `state/sync.ts` (coalesced per row key `log:<date>` / `checkin:<date>` / `profile`, retried with backoff and on reconnect). Show per-row status with `useSaveStatus(key)` + `SaveStatus`; the header `SyncIndicator` covers the rest. Data refreshes on tab refocus when nothing is pending.
 - Backup/restore/reset lives in the Kayla tab (`exportAll` / `importAll` / `resetAll`, async). Backup text format is unchanged (`{ app, version: 1, log, checkins }`). Schema changes go in a new `supabase/migrations/000N_*.sql`.
@@ -70,3 +70,4 @@ All rows are keyed by `user_id` (= `auth.uid()`, RLS-protected).
 - Keep it dependency-light: React + `@supabase/supabase-js` only, no UI or router libraries.
 - Every data write goes through `state/log.ts` → `state/sync.ts`; never call `supabase.from(...)` from components. Anything that waits on the network needs a loading state (`Button loading`, `Spinner`) and an error state with a way to retry.
 - Icon-only buttons need a `label`; keep touch targets ≥ 40px.
+- **Developer notes:** to tell Kayla about a change, add an entry at the top of `src/data/updates.ts` with a new unique `id` (never reuse or edit an id). It pops up once (not on Garden or over the day sheet); any way of closing it marks it seen in `profiles.updates_seen`, and every note stays listed in the Kayla tab. Write in plain, friendly words — no tech terms.
