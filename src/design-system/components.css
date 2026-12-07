@@ -242,3 +242,21 @@ textarea.ds-field__input { min-height: 88px; resize: vertical; }
   .ds-dialog__foot { padding: var(--sp-3) var(--sp-5) calc(var(--sp-5) + env(safe-area-inset-bottom, 0px)); }
   .ds-dialog__foot .ds-btn { flex: 1; }
 }
+
+/* ---- DeviceFrame (drawn iPhone Pro; public demo on desktop) ---- */
+.ds-device { position: relative; width: calc(402px + 28px); height: calc(874px + 28px); padding: 11px; border-radius: 68px; background: var(--device-bezel); box-shadow: 0 0 0 3px var(--device-rim), 0 0 0 4px var(--device-rim-edge), var(--shadow-lg); }
+.ds-device__btn { position: absolute; width: 4px; background: var(--device-rim); border-radius: 2px; }
+.ds-device__btn--action { left: -6px; top: 186px; height: 34px; }
+.ds-device__btn--vol-up { left: -6px; top: 246px; height: 62px; }
+.ds-device__btn--vol-down { left: -6px; top: 322px; height: 62px; }
+.ds-device__btn--power { right: -6px; top: 270px; height: 100px; }
+.ds-device__btn--camera { right: -6px; top: 520px; height: 64px; }
+.ds-device__screen { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; border-radius: 56px; overflow: hidden; background: var(--bg); isolation: isolate; }
+.ds-device__status { position: relative; flex: none; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 6px 30px 0 46px; color: var(--fg); background: var(--bg); font: 600 17px/1 -apple-system, "SF Pro Text", var(--font-body, system-ui), sans-serif; }
+.ds-device__time { letter-spacing: -0.01em; }
+.ds-device__island { position: absolute; left: 50%; top: 11px; width: 124px; height: 36px; transform: translateX(-50%); border-radius: 20px; background: var(--device-island); }
+.ds-device__icons { display: flex; align-items: center; gap: 6px; }
+.ds-device__icons svg { fill: currentColor; }
+.ds-device__content { position: relative; flex: 1; min-height: 0; margin-bottom: 26px; } /* the strip below is the home-indicator zone, so the floating tab bar sits above it like on a real phone */
+.ds-device__content > iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
+.ds-device__home { position: absolute; left: 50%; bottom: 8px; width: 140px; height: 5px; transform: translateX(-50%); border-radius: 3px; background: var(--fg); opacity: 0.85; pointer-events: none; z-index: 1; }

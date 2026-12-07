@@ -2,7 +2,7 @@
 
 React + TypeScript (Vite) app that shows Kayla Zamora's 33-week SF Marathon plan (Dec 7 2026 → Jul 25 2027): today's workout first, the next 7 days second, and the full plan/calendar a tab away. Progress is saved to Supabase (email + password sign-in with an emailed-link fallback, syncs across devices). A React port of `~/Desktop/napa-tracker/index.html`.
 
-**Public demo** at `/demo/` (`demo/index.html`, second Vite page): the same app with no sign-in and no Supabase. Progress is saved only in the visitor's browser (localStorage `sfm27.demo.v1`), and developer notes plus the Account section are hidden. `DEMO` in `src/lib/mode.ts` switches this; writes go through `persist()` in `state/log.ts`.
+**Public demo** at `/demo/` (`demo/index.html`, second Vite page): the same app with no sign-in and no Supabase. Progress is saved only in the visitor's browser (localStorage `sfm27.demo.v1`), and developer notes plus the Account section are hidden. On windows ≥ 700px wide it shows the app at phone size inside a drawn iPhone (`components/DemoFrame` + design-system `DeviceFrame`, an iframe of the same page). `DEMO` in `src/lib/mode.ts` switches this; writes go through `persist()` in `state/log.ts`.
 
 ## Commands
 
@@ -31,7 +31,7 @@ src/
   data/            types.ts, plan.generated.ts, updates.ts (developer notes, newest first)
   lib/             mode.ts (DEMO flag for /demo/), supabase.ts (client + configError), dates.ts (local-date helpers), plan.ts (status/weekStats/totals/streak, ZONES, parseCircuit), fuel.ts, weather.ts (Open-Meteo current conditions, WMO code → kind/label, geolocation), garden.ts (bloomState, SPECIES, gardenStats, weekBouquet, weekBouquetSummary, newBouquets)
   state/           store.ts (in-memory store), seenUpdates.ts (developer notes dismissed on this device), session.ts (auth: password sign-in, set password, email link/code fallback), sync.ts (write queue + save status), log.ts (load/write log, check-ins, profile, backup), useTheme.ts, useToday.ts, useWeather.ts (in-memory, refreshes every 30 min on focus; device location, falls back to SF)
-  components/      App-specific composites: Boot (splash/sign-in/load gate), SyncIndicator, UpdatesDialog (+ UpdateNote), GreetingCard, WorkoutDetail, LogCard, CheckInCard, FuelCard, DayList, DaySheet, BridgeArt, BouquetCelebration, AppContext
+  components/      App-specific composites: Boot (splash/sign-in/load gate), DemoFrame (public demo inside a phone on desktop), SyncIndicator, UpdatesDialog (+ UpdateNote), GreetingCard, WorkoutDetail, LogCard, CheckInCard, FuelCard, DayList, DaySheet, BridgeArt, BouquetCelebration, AppContext
   views/           SignInView, TodayView, WeekView, CalendarView, PlanView, GardenView, KaylaView
   App.tsx          header, hash router (#today #week #calendar #plan #garden #kayla), day sheet
   app.css          layout + view styles

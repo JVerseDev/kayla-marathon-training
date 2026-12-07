@@ -110,6 +110,7 @@ Numbers use `font-variant-numeric: tabular-nums` globally.
 | `NotebookPage` | `--cell` CSS var (default 44px) | Grid-notebook paper container (Garden tab) |
 | `Hand` | `as: span \| h2 \| h3 \| p` | Handwritten text (Caveat) — only on notebook paper |
 | `BouquetWrapArt` | `kind: bouquet \| gold`, `layer: back \| front` | SVG `<g>` paper cone + ribbon bow (160×150, stems gather at `WRAP_GATHER`); shared by the margin sticker and the celebration |
+| `DeviceFrame` | `children`, `time` | Drawn iPhone Pro (402×874 screen, titanium rim, Dynamic Island, status bar, home bar) around a screen. Only for the public demo on wide windows (`components/DemoFrame` scales it to fit and puts the app in an iframe). Colors: `--device-*` tokens |
 
 All component CSS is in `components.css`, classes prefixed `ds-`. App/view layout CSS is in `src/app.css` (no `ds-` prefix).
 
@@ -172,6 +173,7 @@ Close with ✕, Esc, the scrim or the button; during the flight a click or Esc s
 - ≤ 900px: Today becomes one column (hero → log → check-in → fuel).
 - ≤ 760px: bottom tab bar, bottom sheet, compressed calendar and timeline (every 4th week label), garden `--cell` scales to fit 9 cells across.
 - ≤ 480px: stats 2-up, log fields stacked.
+- Public demo (`/demo/`) at ≥ 700px: the app is shown at phone size inside `DeviceFrame`, scaled down to fit the window; on smaller screens it's the plain app.
 
 ## 8. Do / Don't
 
