@@ -338,3 +338,8 @@ button.cal__cell:active { transform: scale(0.96); }
 
 /* ---------- Account: set a password ---------- */
 .pwform { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 420px; }
+
+/* ---- Public demo on desktop: the app inside a drawn phone (components/DemoFrame) ---- */
+.demo-stage { min-height: 100dvh; display: grid; place-items: center; padding: 32px; background: radial-gradient(circle at 50% 30%, var(--accent-soft), var(--bg) 70%); }
+.demo-stage__fit { position: relative; }
+.demo-stage__phone { position: absolute; left: 0; top: 0; transform-origin: 0 0; }

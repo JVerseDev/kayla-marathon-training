@@ -17,3 +17,4 @@ export { DayRow } from "./components/DayRow";
 export { Flower, type Species, type BloomState } from "./components/Flower";
 export { NotebookPage, Hand } from "./components/Notebook";
 export { BouquetWrapArt, WRAP_W, WRAP_H, WRAP_GATHER } from "./components/BouquetWrap";
+export { DeviceFrame, DEVICE_W, DEVICE_H, DEVICE_EDGE } from "./components/DeviceFrame";

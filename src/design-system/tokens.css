@@ -100,6 +100,12 @@
   --tape: rgba(183, 170, 240, 0.45);
   --font-hand: "Caveat", "Bradley Hand", "Segoe Print", cursive;
 
+  /* ---- Device frame (public demo on desktop): natural titanium + black glass ---- */
+  --device-rim: #b7b2a9;
+  --device-rim-edge: #8e8a83;
+  --device-bezel: #0b0b0c;
+  --device-island: #000000;
+
   color-scheme: light;
 }
 
