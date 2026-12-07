@@ -23,7 +23,7 @@ export function GreetingCard({ selected, onSelect }: { selected: number; onSelec
           <h1>{greeting(new Date())}, Kayla</h1>
           <span className="t-secondary">{fmtDate(today, true)}</span>
           <span className="greet__count">
-            <Icon.Flag /> <b>{toRace}</b> days to the 50th SF Marathon
+            <Icon.Flag /> <b>{toRace}</b> days to race day
           </span>
           <span className="greet__wx" aria-live="polite">
             {w ? (
