@@ -3,6 +3,7 @@ import { Accordion, Button, Callout, DataTable, Icon, KeyValueGrid, SectionHeade
 import { CONTENT, DAYS, ZONES, parseCircuit } from "../lib/plan";
 import { exportAll, importAll, resetAll } from "../state/log";
 import { setPassword, signOut, useSession } from "../state/session";
+import { DEMO } from "../lib/mode";
 import { friendlyError } from "../lib/supabase";
 import { UPDATES } from "../data/updates";
 import { fmtShort, parseISO } from "../lib/dates";
@@ -144,7 +145,7 @@ function Backup() {
     setMsg(null);
     try {
       const r = await importAll(t);
-      setMsg({ tone: "ok", text: `Restored ${r.days} logged days to your account.` });
+      setMsg({ tone: "ok", text: `Restored ${r.days} logged days${DEMO ? "" : " to your account"}.` });
     } catch (e) {
       if (e instanceof Error && e.message === "bad backup") setMsg({ tone: "error", text: "That doesn't look like a backup. Paste the full text from Copy backup." });
       else fail(e);
@@ -154,7 +155,10 @@ function Backup() {
   };
   return (
     <>
-      <p className="t-secondary">Progress is saved to your account and syncs across devices. A backup is a copy you can keep, or use to restore days you erased.</p>
+      <p className="t-secondary">
+        {DEMO ? "This is a demo, so progress is saved only in this browser." : "Progress is saved to your account and syncs across devices."} A backup is a
+        copy you can keep, or use to restore days you erased.
+      </p>
       <div className="chips">
         <Button
           variant="primary"
@@ -198,7 +202,12 @@ function Backup() {
           onClick={async () => {
             if (!armed) {
               setArmed(true);
-              setMsg({ tone: "error", text: "This erases every logged day, check-in and garden flower from your account, on every device." });
+              setMsg({
+                tone: "error",
+                text: DEMO
+                  ? "This erases every logged day, check-in and garden flower in this browser."
+                  : "This erases every logged day, check-in and garden flower from your account, on every device.",
+              });
               setTimeout(() => setArmed(false), 4000);
               return;
             }
@@ -365,17 +374,21 @@ export function KaylaView() {
           </div>
         </Accordion>
 
-        <Accordion title="Updates from Babe, the Developer" subtitle={`${UPDATES.length} note${UPDATES.length === 1 ? "" : "s"} · latest ${fmtShort(parseISO(UPDATES[0].date))}`} id="updates">
-          <div className="devlog">
-            {UPDATES.map((u) => (
-              <UpdateNote key={u.id} update={u} />
-            ))}
-          </div>
-        </Accordion>
+        {!DEMO && (
+          <>
+          <Accordion title="Updates from Babe, the Developer" subtitle={`${UPDATES.length} note${UPDATES.length === 1 ? "" : "s"} · latest ${fmtShort(parseISO(UPDATES[0].date))}`} id="updates">
+            <div className="devlog">
+              {UPDATES.map((u) => (
+                <UpdateNote key={u.id} update={u} />
+              ))}
+            </div>
+          </Accordion>
 
-        <Accordion title="Account" subtitle="Sign-in & sync">
-          <Account />
-        </Accordion>
+          <Accordion title="Account" subtitle="Sign-in & sync">
+            <Account />
+          </Accordion>
+          </>
+        )}
 
         <Accordion title="Backup & restore" subtitle="Keep a copy of your progress">
           <Backup />

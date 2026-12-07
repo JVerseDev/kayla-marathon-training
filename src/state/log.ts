@@ -2,6 +2,7 @@ import { createStore } from "./store";
 import { clearQueue, markSaved, queueWrite } from "./sync";
 import { currentUserId } from "./session";
 import { supabase } from "../lib/supabase";
+import { DEMO } from "../lib/mode";
 import type { PlanDay } from "../data/types";
 
 export interface LogEntry {
@@ -81,6 +82,37 @@ const profileToRow = (userId: string, p: Profile): Row => ({
   bouquets_seen: p.bouquetsSeen,
 });
 
+/* ---------- demo (public page): this browser only ---------- */
+
+const DEMO_KEY = "sfm27.demo.v1";
+
+/** Demo: fill the stores from localStorage. */
+export function loadDemo() {
+  try {
+    const o = JSON.parse(localStorage.getItem(DEMO_KEY) || "{}");
+    logStore.set(o.log ?? {});
+    checkinStore.set(o.checkins ?? {});
+    profileStore.set({ theme: null, gardenSeen: {}, bouquetsSeen: null, ...o.profile });
+  } catch {
+    /* unreadable — start fresh */
+  }
+}
+
+function saveDemo(keys: string[]) {
+  try {
+    localStorage.setItem(DEMO_KEY, JSON.stringify({ log: logStore.get(), checkins: checkinStore.get(), profile: profileStore.get() }));
+    markSaved(keys);
+  } catch {
+    /* storage full or blocked — the demo keeps working in memory */
+  }
+}
+
+/** Save one row: to this browser in the demo, otherwise through the Supabase write queue. */
+function persist(key: string, build: Parameters<typeof queueWrite>[1]) {
+  if (DEMO) saveDemo([key]);
+  else queueWrite(key, build);
+}
+
 /* ---------- load ---------- */
 
 /** Fetch everything for the signed-in user and fill the stores. Throws on failure. */
@@ -124,7 +156,7 @@ export function setEntry(d: PlanDay, patch: Partial<LogEntry>) {
   const log = logStore.get();
   const next = clean<LogEntry>({ ...(log[d.date] || {}), ...patch, updatedAt: new Date().toISOString() });
   logStore.set({ ...log, [d.date]: next });
-  queueWrite(logKey(d.date), (uid) => ({
+  persist(logKey(d.date), (uid) => ({
     table: "workout_logs",
     row: logToRow(uid, d.date, logStore.get()[d.date] || {}),
     onConflict: "user_id,date",
@@ -138,7 +170,7 @@ export function toggleDone(d: PlanDay) {
 export function setCheckIn(date: string, patch: Partial<CheckIn>) {
   const all = checkinStore.get();
   checkinStore.set({ ...all, [date]: { ...(all[date] || {}), ...patch } });
-  queueWrite(checkinKey(date), (uid) => ({
+  persist(checkinKey(date), (uid) => ({
     table: "checkins",
     row: checkinToRow(uid, date, checkinStore.get()[date] || {}),
     onConflict: "user_id,date",
@@ -151,7 +183,7 @@ export function setProfile(patch: Partial<Profile>) {
   const next = { ...cur, ...patch };
   if (JSON.stringify(next) === JSON.stringify(cur)) return;
   profileStore.set(next);
-  queueWrite(PROFILE_KEY, (uid) => ({ table: "profiles", row: profileToRow(uid, profileStore.get()), onConflict: "user_id" }));
+  persist(PROFILE_KEY, (uid) => ({ table: "profiles", row: profileToRow(uid, profileStore.get()), onConflict: "user_id" }));
 }
 
 /* ---------- backup / restore / reset ---------- */
@@ -176,10 +208,16 @@ export async function importAll(text: string): Promise<{ days: number }> {
     throw new Error("bad backup");
   }
   if (!o || typeof o !== "object" || Array.isArray(o) || typeof o.log !== "object") throw new Error("bad backup");
-  const uid = requireUser();
   const isDate = (k: string) => /^\d{4}-\d{2}-\d{2}$/.test(k);
   const log = Object.entries(o.log || {}).filter(([k]) => isDate(k));
   const checkins = Object.entries(o.checkins || {}).filter(([k]) => isDate(k));
+  if (DEMO) {
+    logStore.set({ ...logStore.get(), ...Object.fromEntries(log) });
+    checkinStore.set({ ...checkinStore.get(), ...Object.fromEntries(checkins) });
+    saveDemo([...log.map(([k]) => logKey(k)), ...checkins.map(([k]) => checkinKey(k))]);
+    return { days: log.length };
+  }
+  const uid = requireUser();
   const [a, b] = await Promise.all([
     log.length ? supabase.from("workout_logs").upsert(log.map(([k, e]) => logToRow(uid, k, e)), { onConflict: "user_id,date" }) : { error: null },
     checkins.length ? supabase.from("checkins").upsert(checkins.map(([k, c]) => checkinToRow(uid, k, c)), { onConflict: "user_id,date" }) : { error: null },
@@ -193,6 +231,13 @@ export async function importAll(text: string): Promise<{ days: number }> {
 
 /** Erase every logged day, check-in and garden memory for this account (keeps the theme). */
 export async function resetAll(): Promise<void> {
+  if (DEMO) {
+    logStore.set({});
+    checkinStore.set({});
+    profileStore.set({ ...profileStore.get(), gardenSeen: {}, bouquetsSeen: {} });
+    saveDemo([]);
+    return;
+  }
   const uid = requireUser();
   clearQueue();
   const [a, b, c] = await Promise.all([

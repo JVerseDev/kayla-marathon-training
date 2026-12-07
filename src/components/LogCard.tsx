@@ -6,6 +6,7 @@ import type { PlanDay } from "../data/types";
 import { entry, logKey, setEntry, toggleDone, useLog } from "../state/log";
 import { retryAll, useSaveStatus } from "../state/sync";
 import { fmtMi } from "../lib/dates";
+import { DEMO } from "../lib/mode";
 
 /** Mark complete + actual miles, HR, RPE and notes. Saves to Supabase on change (optimistic, with status). */
 export function LogCard({ day }: { day: PlanDay }) {
@@ -120,7 +121,7 @@ export function LogCard({ day }: { day: PlanDay }) {
           timer.current = window.setTimeout(flushNotes, 400);
         }}
       />
-      <SaveStatus state={save.state} savedAt={save.savedAt ?? e.updatedAt} idleText="Saves automatically to your account" onRetry={retryAll} />
+      <SaveStatus state={save.state} savedAt={save.savedAt ?? e.updatedAt} idleText={DEMO ? "Saves automatically in this browser" : "Saves automatically to your account"} onRetry={retryAll} />
     </Card>
   );
 }

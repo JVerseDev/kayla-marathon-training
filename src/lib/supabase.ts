@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { DEMO } from "./mode";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -12,7 +13,10 @@ export const configError =
  * in localStorage; all app data lives in Supabase tables.
  */
 export const supabase = createClient(url || "http://localhost:54321", key || "missing-key", {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
+  // The demo never signs in or calls Supabase; keep the client inert there (no session, no refresh timers).
+  auth: DEMO
+    ? { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    : { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
 });
 
 /** Plain-language message for a failed Supabase/network call. */
