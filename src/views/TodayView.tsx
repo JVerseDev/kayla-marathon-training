@@ -8,11 +8,11 @@ import { CheckInCard } from "../components/CheckInCard";
 import { DayList } from "../components/DayList";
 import { useApp } from "../components/AppContext";
 import { useLog } from "../state/log";
-import { fmtDate, fmtMi, iso } from "../lib/dates";
+import { fmtDate, fmtMi } from "../lib/dates";
 import { DAYS, N_WEEKS, TOTAL_PLANNED, WEEKS, clampIdx, currentWeek, dateOf, totals, weekStats } from "../lib/plan";
 
 export function TodayView() {
-  const { today, todayIdx } = useApp();
+  const { todayIdx } = useApp();
   const log = useLog();
   const [sel, setSel] = useState(() => clampIdx(todayIdx));
   const d = DAYS[sel];
@@ -71,7 +71,8 @@ export function TodayView() {
 
         <div className="today-side">
           <LogCard day={d} />
-          <CheckInCard date={iso(today)} isToday />
+          {/* Mood & energy belong to the day shown (none for days that haven't happened yet), same as the day sheet. */}
+          {d.i <= todayIdx && <CheckInCard date={d.date} isToday={isToday} />}
         </div>
 
         <div className="today-fuel">
