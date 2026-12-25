@@ -1,7 +1,7 @@
 import { CATEGORY, Flower, Icon, Spinner, cx } from "../design-system";
 import { SPECIES, bloomState } from "../lib/garden";
 import { DOW, diffDays, fmtDate, greeting } from "../lib/dates";
-import { DAYS, N_WEEKS, RACE_DATE, dateOf, isDone } from "../lib/plan";
+import { DAYS, N_WEEKS, PLAN, RACE_DATE, dateOf, isDone } from "../lib/plan";
 import { useLog } from "../state/log";
 import { BridgeArt } from "./BridgeArt";
 import { useApp } from "./AppContext";
@@ -20,7 +20,7 @@ export function GreetingCard({ selected, onSelect }: { selected: number; onSelec
     <section className="greet">
       <div className="greet__top">
         <div className="greet__text">
-          <h1>{greeting(new Date())}, Kayla</h1>
+          <h1>{greeting(new Date())}, {PLAN.athlete}</h1>
           <span className="t-secondary">{fmtDate(today, true)}</span>
           <span className="greet__count">
             <Icon.Flag /> <b>{toRace}</b> days to race day

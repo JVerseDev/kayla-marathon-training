@@ -3,14 +3,13 @@ import { CATEGORY, CATEGORY_ORDER, Card, Icon, IconButton, Legend, PHASE_COLOR, 
 import { useApp } from "../components/AppContext";
 import { useLog } from "../state/log";
 import { DOW, MON_LONG, diffDays, fmtDate, fmtMi } from "../lib/dates";
-import { DAYS, N_WEEKS, PHASE_NAMES, PHASE_SHORT, RACE_DATE, START, TOTAL_PLANNED, WEEKS, clampIdx, dateOf, status, weekStats } from "../lib/plan";
+import { DAYS, N_WEEKS, PHASE_NAMES, PHASE_SHORT, PLAN, RACE_DATE, START, TOTAL_PLANNED, WEEKS, clampIdx, dateOf, status, usedCategories, weekStats } from "../lib/plan";
 
-const MAX_WEEK = Math.max(...WEEKS.map((w) => w.miles));
-
-/** 33 weekly bars: height = planned miles, fill = logged, top strip = phase. */
+/** Weekly bars: height = planned miles, fill = logged, top strip = phase. */
 function Timeline({ onWeek }: { onWeek: (n: number) => void }) {
   const log = useLog();
   const { todayIdx } = useApp();
+  const maxWeek = Math.max(...WEEKS.map((w) => w.miles));
   // Phase spans for the label row.
   const spans: Array<{ ph: number; n: number }> = [];
   WEEKS.forEach((w) => {
@@ -22,7 +21,7 @@ function Timeline({ onWeek }: { onWeek: (n: number) => void }) {
     <Card size="lg" as="section">
       <SectionHeader
         eyebrow={`${N_WEEKS}-week timeline · ${fmtMi(TOTAL_PLANNED)} planned miles`}
-        title="The road to SF"
+        title={PLAN.roadTitle}
         meta={
           <Legend
             items={[
@@ -40,13 +39,13 @@ function Timeline({ onWeek }: { onWeek: (n: number) => void }) {
               <button
                 key={w.n}
                 type="button"
-                className={cx("tl__col", s.isCurrent && "is-cur", w.n === N_WEEKS && "is-race", w.n === 13 && "is-exam")}
+                className={cx("tl__col", s.isCurrent && "is-cur", w.n === N_WEEKS && "is-race", w.n === PLAN.starWeek && "is-exam")}
                 onClick={() => onWeek(w.n)}
                 aria-label={`Week ${w.n}: ${fmtMi(w.miles)} miles planned, ${fmtMi(s.logged)} logged. ${w.focus}`}
                 title={`Week ${w.n} · ${w.range}\n${w.focus}`}
               >
                 <span className="tl__mi">{Math.round(w.miles)}</span>
-                <span className="tl__bar" style={{ height: `${(w.miles / MAX_WEEK) * 100}%` }}>
+                <span className="tl__bar" style={{ height: `${(w.miles / maxWeek) * 100}%` }}>
                   <span className="tl__ph" style={{ background: PHASE_COLOR[w.phase] }} />
                   <span className="tl__fill" style={{ height: `${Math.min(100, (s.logged / w.miles) * 100)}%` }} />
                 </span>
@@ -62,18 +61,22 @@ function Timeline({ onWeek }: { onWeek: (n: number) => void }) {
             </div>
           ))}
         </div>
-        <div className="tl__stages">
-          <div style={{ gridColumn: "span 13" }}>Stage 1 · Exam prep · 3 runs/wk</div>
-          <div style={{ gridColumn: `span ${N_WEEKS - 13}` }}>Stage 2 · Build · 4 runs/wk</div>
-        </div>
+        {PLAN.stages.length > 0 && (
+          <div className="tl__stages">
+            {PLAN.stages.map((s) => (
+              <div key={s.label} style={{ gridColumn: `span ${s.weeks}` }}>
+                {s.label}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </Card>
   );
 }
 
-const FIRST = { y: START.getFullYear(), m: START.getMonth() };
-const LAST = { y: RACE_DATE.getFullYear(), m: RACE_DATE.getMonth() };
 const mIndex = (p: { y: number; m: number }) => p.y * 12 + p.m;
+const monthOf = (d: Date) => ({ y: d.getFullYear(), m: d.getMonth() });
 
 export function CalendarView() {
   const log = useLog();
@@ -82,6 +85,8 @@ export function CalendarView() {
     const d = dateOf(DAYS[clampIdx(todayIdx)]);
     return { y: d.getFullYear(), m: d.getMonth() };
   });
+  const FIRST = monthOf(START);
+  const LAST = monthOf(RACE_DATE);
   const sx = useRef<number | null>(null);
   const step = (k: number) => {
     const idx = mIndex(month) + k;
@@ -171,7 +176,7 @@ export function CalendarView() {
             );
           })}
         </div>
-        <Legend items={CATEGORY_ORDER.map((k) => ({ color: CATEGORY[k].dot, label: CATEGORY[k].label }))} />
+        <Legend items={usedCategories(CATEGORY_ORDER).map((k) => ({ color: CATEGORY[k].dot, label: CATEGORY[k].label }))} />
       </Card>
     </section>
   );

@@ -3,6 +3,7 @@ import { clearQueue, markSaved, queueWrite } from "./sync";
 import { currentUserId } from "./session";
 import { supabase } from "../lib/supabase";
 import { DEMO } from "../lib/mode";
+import { setPlan } from "../lib/plan";
 import type { PlanDay } from "../data/types";
 
 export interface LogEntry {
@@ -129,6 +130,7 @@ export async function loadAll(): Promise<void> {
   const checkins: Record<string, CheckIn> = {};
   (c.data as Row[]).forEach((r) => (checkins[r.date as string] = rowToCheckin(r)));
   const pr = p.data as Row | null;
+  setPlan(pr?.plan); // read-only here: the app never writes `plan`
   logStore.set(log);
   checkinStore.set(checkins);
   profileStore.set({
@@ -141,6 +143,7 @@ export async function loadAll(): Promise<void> {
 /** Forget the in-memory data (sign-out). */
 export function clearLocal() {
   clearQueue();
+  setPlan("sf27");
   logStore.reset();
   checkinStore.reset();
   profileStore.reset();

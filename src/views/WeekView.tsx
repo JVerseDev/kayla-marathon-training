@@ -29,10 +29,12 @@ function WeekBlock({ n, label }: { n: number; label: string }) {
       <div className="chips">
         <Chip dot={PHASE_COLOR[s.w.phase]}>{PHASE_NAMES[s.w.phase]}</Chip>
         <Chip>Long run {fmtMi(s.w.longRun)} mi</Chip>
-        <Chip>
-          <Icon.Mountain style={{ width: 14, height: 14 }} />
-          {s.w.terrain}
-        </Chip>
+        {s.w.terrain && (
+          <Chip>
+            <Icon.Mountain style={{ width: 14, height: 14 }} />
+            {s.w.terrain}
+          </Chip>
+        )}
         <Chip>
           <Icon.Flag style={{ width: 14, height: 14 }} />
           {s.w.milestone}

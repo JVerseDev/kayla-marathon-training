@@ -2,6 +2,8 @@
 
 React + TypeScript (Vite) app that shows Kayla Zamora's 33-week SF Marathon plan (Dec 7 2026 → Jul 25 2027): today's workout first, the next 7 days second, and the full plan/calendar a tab away. Progress is saved to Supabase (email + password sign-in with an emailed-link fallback, syncs across devices). A React port of `~/Desktop/napa-tracker/index.html`.
 
+**Two plans, one app.** Each account follows one plan (`profiles.plan`): `sf27` = Kayla's SF plan (the default for everyone, and for any missing/unknown value), `napa27` = Jan's 14-week Napa Valley Marathon plan (Nov 30 2026 → Mar 7 2027). Same features and design; plan data, wording, fuel rules and the last tab (`#kayla` / `#jan`) differ. Changes for one plan must not alter the other's screens.
+
 **Public demo** at `/demo/` (`demo/index.html`, second Vite page): the same app with no sign-in and no Supabase. Progress is saved only in the visitor's browser (localStorage `sfm27.demo.v1`), and developer notes plus the Account section are hidden. On windows ≥ 700px wide it shows the app at phone size inside a drawn iPhone (`components/DemoFrame` + design-system `DeviceFrame`, an iframe of the same page). `DEMO` in `src/lib/mode.ts` switches this; writes go through `persist()` in `state/log.ts`.
 
 ## Commands
@@ -23,20 +25,23 @@ Supabase env: copy `.env.example` → `.env.local` and fill in `VITE_SUPABASE_UR
 - Workout types → categories (`easy | long | quality | recovery | pilates | rest | race`) and pace zones are derived in `category()` / `zones()` in that script.
 - Reference tables (profile, course, phases, microcycle, zones, macros, meals, gut training, race day) are kept as `{header, rows}` and read by column index in views — if CSV columns move, update `src/lib/fuel.ts`, `src/lib/plan.ts (ZONES)` and `src/views/KaylaView.tsx`.
 
+- **Napa plan:** `src/data/napa.ts` was converted once from `~/Desktop/napa-tracker/index.html`; edit it directly. The repo is public: keep Jan's body stats (height, weight, resting/max HR, bpm zones) out of it.
+- **Switching:** `setPlan()` in `lib/plan.ts` reassigns the live exports (`PLAN`, `DAYS`, `WEEKS`, `START`, `ZONES`…) when `loadAll()` reads the profile; `Boot` keys `<App>` by plan. Never copy these into module-level constants. Per-plan wording lives in `PLANS` there, not in views. Preview locally with `/demo/?plan=napa27` (dev server only, window < 700px).
+
 ## File map
 
 ```
 src/
   design-system/   tokens.css, base.css, components.css, icons.tsx, category.ts, components/*, index.ts
-  data/            types.ts, plan.generated.ts, updates.ts (developer notes, newest first)
-  lib/             mode.ts (DEMO flag for /demo/), supabase.ts (client + configError), dates.ts (local-date helpers), plan.ts (status/weekStats/totals/streak, ZONES, parseCircuit), fuel.ts, weather.ts (Open-Meteo current conditions, WMO code → kind/label, geolocation), garden.ts (bloomState, SPECIES, gardenStats, weekBouquet, weekBouquetSummary, newBouquets)
+  data/            types.ts, plan.generated.ts, napa.ts (Jan's plan + playbook tables), updates.ts (developer notes, newest first)
+  lib/             mode.ts (DEMO flag for /demo/), supabase.ts (client + configError), dates.ts (local-date helpers), plan.ts (PLAN/setPlan, status/weekStats/totals/streak, ZONES, parseCircuit), fuel.ts, weather.ts (Open-Meteo current conditions, WMO code → kind/label, geolocation), garden.ts (bloomState, SPECIES, gardenStats, weekBouquet, weekBouquetSummary, newBouquets)
   state/           store.ts (in-memory store), seenUpdates.ts (developer notes dismissed on this device), session.ts (auth: password sign-in, set password, email link/code fallback), sync.ts (write queue + save status), log.ts (load/write log, check-ins, profile, backup), useTheme.ts, useToday.ts, useWeather.ts (in-memory, refreshes every 30 min on focus; device location, falls back to SF)
   components/      App-specific composites: Boot (splash/sign-in/load gate), DemoFrame (public demo inside a phone on desktop), SyncIndicator, UpdatesDialog (+ UpdateNote), GreetingCard, WorkoutDetail, LogCard, CheckInCard, FuelCard, DayList, DaySheet, BridgeArt, BouquetCelebration, AppContext
-  views/           SignInView, TodayView, WeekView, CalendarView, PlanView, GardenView, KaylaView
+  views/           SignInView, TodayView, WeekView, CalendarView, PlanView, GardenView, KaylaView, JanView (Napa playbook; reuses Account + Backup from KaylaView)
   App.tsx          header, hash router (#today #week #calendar #plan #garden #kayla), day sheet
   app.css          layout + view styles
   assets/logo.png  header logo (capybara head crop); developer.jpg (developer avatar, cropped from art/developer-capybara.jpg)
-supabase/          migrations/*.sql — run in the Supabase SQL editor
+supabase/          migrations/*.sql — run in the Supabase SQL editor; local/ (gitignored) one-off scripts that contain emails
 public/            favicon-32/64, apple-touch-icon (180, iPhone "Add to Home Screen"), icon-192/512, manifest.webmanifest
 art/               capybara-runner.jpg — source art for every icon. Re-crop with `sips` (full body for app icons, head for favicon/header).
 ```
@@ -44,7 +49,7 @@ art/               capybara-runner.jpg — source art for every icon. Re-crop wi
 ## Supabase setup (one time)
 
 1. Create a project at supabase.com; copy the Project URL and anon public key into `.env.local`.
-2. SQL editor → run every file in `supabase/migrations/` in order: `0001_init.sql` (tables, `updated_at` triggers, profile-on-signup trigger, RLS "own rows" policies), `0002_updates_seen.sql` (`profiles.updates_seen`).
+2. SQL editor → run every file in `supabase/migrations/` in order: `0001_init.sql` (tables, `updated_at` triggers, profile-on-signup trigger, RLS "own rows" policies), `0002_updates_seen.sql` (`profiles.updates_seen`), `0003_plan.sql` (`profiles.plan`).
 3. Authentication → URL Configuration: Site URL + Redirect URLs = `http://localhost:5183` and the deployed URL.
 4. Authentication → Sign In / Providers → Email: keep Email enabled and turn **off "Confirm email"** (so no email is needed to start an account).
 5. Authentication → Users → **Add user**: Kayla's email + a starting password, "Auto confirm user" ticked. Then turn off "Allow new users to sign up". Accounts first made with a sign-in link have no password: sign in with a link once, then use Kayla tab → Account → "Set a new password".
@@ -56,7 +61,7 @@ All rows are keyed by `user_id` (= `auth.uid()`, RLS-protected).
 
 - `workout_logs` — `(user_id, date)` → `done, miles, hr, rpe, notes, bonus, created_at, updated_at`. `bonus` = "went above & beyond", grows a rainbow flower.
 - `checkins` — `(user_id, date)` → `mood, energy` (1–10).
-- `profiles` — `user_id` → `theme` (`light|dark|null` = system), `garden_seen` (`{ [isoDate]: bloomState }` as of the last Garden visit; drives the new-flower celebration), `bouquets_seen` (`{ [week]: "bouquet"|"gold" }`, `null` until the first Garden visit, which records existing bouquets silently). (`updates_seen` from migration 0002 is no longer used — dismissals are per device now.)
+- `profiles` — `user_id` → `plan` (`sf27` default | `napa27`; read-only in the app, changed only by SQL), `theme` (`light|dark|null` = system), `garden_seen` (`{ [isoDate]: bloomState }` as of the last Garden visit; drives the new-flower celebration), `bouquets_seen` (`{ [week]: "bouquet"|"gold" }`, `null` until the first Garden visit, which records existing bouquets silently). (`updates_seen` from migration 0002 is no longer used — dismissals are per device now.)
 - localStorage holds only the Supabase auth session (managed by supabase-js) and `sfm27.updates.seen.v1` (developer notes dismissed on this device). On the `/demo/` page it also holds `sfm27.demo.v1` (`{ log, checkins, profile }`), and nothing goes to Supabase.
 - Flow: `Boot` (components/Boot.tsx) waits for the session, then `loadAll()` fills the in-memory stores (`state/log.ts`); writes are optimistic and go through the queue in `state/sync.ts` (coalesced per row key `log:<date>` / `checkin:<date>` / `profile`, retried with backoff and on reconnect). Show per-row status with `useSaveStatus(key)` + `SaveStatus`; the header `SyncIndicator` covers the rest. Data refreshes on tab refocus when nothing is pending.
 - Backup/restore/reset lives in the Kayla tab (`exportAll` / `importAll` / `resetAll`, async). Backup text format is unchanged (`{ app, version: 1, log, checkins }`). Schema changes go in a new `supabase/migrations/000N_*.sql`.
