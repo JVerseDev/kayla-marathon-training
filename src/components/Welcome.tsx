@@ -3,6 +3,7 @@ import { Button, Dialog, EGG_CROP, PET_CROP, PixelItem, PixelSprite, StepDots } 
 import { PLAN } from "../lib/plan";
 import type { PetView } from "../state/pet";
 import { closeWelcome } from "../state/welcome";
+import { isNamed } from "../lib/pet";
 import { PetLineup } from "./pet/AdoptPet";
 import { lookOf } from "./pet/PetCards";
 
@@ -26,20 +27,20 @@ function stepsFor({ world, state }: PetView): Step[] {
     },
     pet
       ? {
-          title: `This is ${pet.name}`,
+          title: isNamed(pet) ? `This is ${pet.name}` : "Say hi to the little one",
           art: state!.stage === "egg" ? <PixelSprite look={lookOf(pet, state!)} scale={5} crop={EGG_CROP} /> : <PixelSprite look={lookOf(pet, state!)} scale={4} crop={PET_CROP} />,
-          text: `${picksPet ? "You" : partner} chose ${pet.name}, and the two of you look after it together.`,
+          text: `${picksPet ? "You" : partner} chose ${isNamed(pet) ? pet.name : "it"}, and the two of you look after it together.${isNamed(pet) || state!.stage !== "egg" ? "" : ` When it hatches, ${picksPet ? "you get" : `${partner} gets`} to name it.`}`,
         }
       : picksPet
         ? {
             title: "You choose the pet",
             art: <PetLineup />,
-            text: `Pick one of eight eggs and give it a name. The choice is all yours. Then you'll get an invite code, so ${partner} can join.`,
+            text: `Pick one of eight eggs. The choice is all yours, and so is its name when it hatches. Then you'll get an invite code, so ${partner} can join.`,
           }
         : {
             title: `${partner} chooses the pet`,
             art: <PetLineup />,
-            text: `The choice is ${partner}'s. Once the egg is picked and named, ${partner} gets an invite code. Type it in on your Pet tab to join.`,
+            text: `The choice is ${partner}'s. Once the egg is picked, ${partner} gets an invite code. Type it in on your Pet tab to join.`,
           },
     {
       title: "It grows when you train",
@@ -107,7 +108,7 @@ export function Welcome({ pet }: { pet: PetView }) {
             </Button>
           )}
           <Button variant="primary" onClick={last ? finish : () => setN(n + 1)}>
-            {!last ? "Next" : living ? `Visit ${living.name}` : PLAN.picksPet ? "Choose the pet" : "Go to the Pet tab"}
+            {!last ? "Next" : living ? `Visit ${isNamed(living) ? living.name : "the little one"}` : PLAN.picksPet ? "Choose the pet" : "Go to the Pet tab"}
           </Button>
         </>
       }

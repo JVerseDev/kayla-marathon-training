@@ -4,7 +4,7 @@ import { SPECIES } from "../data/petCatalog";
 import type { GameId } from "../data/petGames";
 import { iso } from "../lib/dates";
 import { PLAYGROUND } from "../lib/mode";
-import type { World } from "../lib/pet";
+import { LITTLE_ONE, isNamed, type World } from "../lib/pet";
 import { arrange, boostFor, type TestMood, type Wanted } from "../lib/petTest";
 import type { WeatherKind } from "../lib/weather";
 import { logStore, persist } from "./log";
@@ -42,11 +42,13 @@ export function setPet(change: Partial<Wanted>, s = worldState(petStore.get())) 
   const old = d.pets[0];
   const species = change.species ?? old?.species ?? "golden";
   const suggested = SPECIES.flatMap((x) => x.names);
+  const stage = change.stage ?? s?.stage ?? "junior";
+  // A new egg has no name yet. A name of your own stays; a suggested one goes with the animal.
+  const keeps = !!old && isNamed(old) && change.stage !== "egg" && (old.species === species || !suggested.includes(old.name));
   const want: Wanted = {
     species,
-    // A name of your own stays; a suggested one goes with the animal.
-    name: old && (old.species === species || !suggested.includes(old.name)) ? old.name : SPECIES.find((x) => x.id === species)!.names[0],
-    stage: s?.stage ?? "junior",
+    name: keeps ? old.name : stage === "egg" ? LITTLE_ONE : SPECIES.find((x) => x.id === species)!.names[0],
+    stage,
     mood: s && ["ok", "hungry", "sad", "weak", "leaving"].includes(s.mood) ? (s.mood as TestMood) : "happy",
     ready: false,
     radiant: s?.radiant ?? false,

@@ -13,6 +13,15 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: "2026-12-25-name-the-pet",
+    date: "2026-12-25",
+    title: "Our pet gets its name when it hatches",
+    points: [
+      "Kayla, when the egg hatches you get to name our pet right there. If you already picked a name, you can keep it or change it.",
+      "Stop by every day: there's a different mini-game for each day of the week.",
+    ],
+  },
+  {
     id: "2026-12-24-pet",
     date: "2026-12-24",
     title: "We're getting a pet!",

@@ -9,9 +9,9 @@ export function PetNote() {
   const name = world.pet.name;
   const egg = state.stage === "egg";
   const [title, sub] = state.evolveReady
-    ? [`Something's happening to ${name}!`, "Go and see →"]
+    ? [egg ? "The egg is moving!" : `Something's happening to ${name}!`, "Go and see →"]
     : egg
-      ? [`You warmed up ${name}'s egg`, "See how it's doing →"]
+      ? ["You warmed up the egg", "See how it's doing →"]
       : state.muddy
         ? [`${name} came home muddy`, "Give it a bath →"]
         : [`${name} grew a little`, "Say hi →"];

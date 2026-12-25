@@ -19,6 +19,8 @@ export const LINES: Record<Mood | "muddy" | "evolve" | "chest" | "chestSolo" | "
   steps: ["10,000 steps! My paws!", "Look at all those steps!"],
 };
 
+/** Right after it gets its name. */
+export const NAMED = ["{name}! That's me!", "{name}? I love it!", "{name}! It suits me."];
 export const FED = ["Nom nom nom!", "Delicious!", "More where that came from?"];
 export const FAVORITE = ["MY FAVORITE!", "How did you know?!", "I love you AND this."];
 export const FULL = "I'm stuffed! Maybe later.";

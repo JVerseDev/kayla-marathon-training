@@ -93,8 +93,10 @@ button.pet-tag:first-child { flex-direction: column; align-items: flex-start; ga
 .pet-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-3); }
 .pet-tile--pick { padding: 14px 10px 16px; border-radius: var(--r-lg); }
 .pet-tile--pick b { font-size: var(--fs-md); }
-.pet-name { display: flex; align-items: center; gap: var(--sp-4); }
-.pet-name > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.pet-egg { display: flex; align-items: center; gap: var(--sp-4); }
+.pet-egg > div { flex: 1; min-width: 0; }
+.pet-naming { width: 100%; display: flex; flex-direction: column; gap: var(--sp-3); text-align: left; }
+.pet-naming .ds-chip { height: 40px; padding: 0 var(--sp-4); }
 .pet-tryon { display: flex; align-items: center; gap: var(--sp-4); padding: 0 var(--sp-4) var(--sp-2); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-sm); position: sticky; top: 0; z-index: 2; }
 .pet-tryon > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .pet-tryon b { font-family: var(--font-display); font-weight: 600; font-size: var(--fs-xl); }
@@ -139,19 +141,23 @@ button.pet-tag:first-child { flex-direction: column; align-items: flex-start; ga
 .pet-note:hover { background: var(--bg-tint); }
 
 /* ---- scenes ---- */
-.pet-scene { position: fixed; inset: 0; z-index: 60; overflow: hidden auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-6); padding: calc(var(--sp-6) + env(safe-area-inset-top, 0px)) var(--sp-5) calc(var(--sp-6) + env(safe-area-inset-bottom, 0px)); outline: none; animation: ds-fade 400ms var(--ease); }
+.pet-scene { position: fixed; inset: 0; z-index: 60; overflow: hidden auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--sp-6); padding: calc(var(--sp-6) + env(safe-area-inset-top, 0px)) var(--sp-5) calc(var(--sp-6) + env(safe-area-inset-bottom, 0px)); outline: none; animation: ds-fade 400ms var(--ease); }
 .pet-scene--night { background: radial-gradient(circle at 50% 38%, var(--px-wall-n), var(--px-sky-n) 72%); color: var(--px-white); }
 .pet-scene--dawn { background: linear-gradient(var(--px-sky), var(--px-cream) 72%, var(--px-green) 72%); color: var(--px-ink); }
+.pet-scene > * { flex: none; }
 .pet-scene__art { position: relative; min-height: 300px; display: grid; place-items: end center; }
+@media (max-height: 719px) { .pet-scene { gap: var(--sp-4); } .pet-scene__art { min-height: 0; } }
 .pet-scene__shape { filter: brightness(0) invert(1); }
 .pet-scene__new { animation: pet-reveal 700ms cubic-bezier(0.2, 1.6, 0.4, 1); }
 .pet-scene__art[data-step="build"] { animation: pet-shake 420ms steps(4) infinite; }
 @keyframes pet-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @keyframes pet-reveal { from { transform: scale(0.6); } }
-.pet-scene__text { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; min-height: 190px; max-width: 420px; }
+.pet-scene__text { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; min-height: 190px; width: 100%; max-width: 420px; }
 .pet-scene__text h2 { font-family: var(--font-pixel); font-weight: 600; font-size: var(--fs-2xl); line-height: 1.15; }
 .pet-scene__text p { font-weight: 700; }
-.pet-scene__text .ds-btn { margin-top: var(--sp-3); }
+.pet-scene__text > .ds-btn { margin-top: var(--sp-3); }
+/* The night sky stays dark in both themes, so the form brings its own background. */
+.pet-scene .pet-naming { margin-top: var(--sp-2); padding: var(--sp-4); border-radius: var(--r-lg); background: var(--surface); color: var(--fg); }
 .pet-scene__radiant { color: var(--px-yellow); }
 .pet-scene__flash { position: absolute; inset: 0; background: var(--px-white); animation: pet-flash 260ms ease-in; }
 @keyframes pet-flash { from { opacity: 0; } }
