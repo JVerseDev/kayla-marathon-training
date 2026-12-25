@@ -29,6 +29,10 @@ interface PlanDef {
   zones: Zone[];
   /** Who the plan belongs to: greeting, garden title and last tab. */
   athlete: string;
+  /** The other half of the team. */
+  partner: string;
+  /** Kayla chooses every pet; Jan joins it with a code. */
+  picksPet: boolean;
   /** Hash route of the athlete tab. */
   tab: string;
   docTitle: string;
@@ -60,6 +64,8 @@ const PLANS: Record<PlanId, PlanDef> = {
     // Overview CSV columns: [name, hr/rpe, pace, purpose, sfApplication, sessions, feel].
     zones: SF.CONTENT.zones.rows.map((r, i) => ({ n: i + 1, name: r[0].replace(/^Zone \d:\s*/, ""), hr: r[1], pace: r[2], purpose: r[3], sessions: r[5], feel: r[6] })),
     athlete: "Kayla",
+    partner: "Jan",
+    picksPet: true,
     tab: "kayla",
     docTitle: "Kayla · Road to SF",
     title: "Road to SF",
@@ -92,6 +98,8 @@ const PLANS: Record<PlanId, PlanDef> = {
     ],
     zones: NAPA_ZONES.map((z) => ({ n: z.n, name: z.name, hr: `${z.pct} HRmax`, pace: z.pace, purpose: z.purpose, sessions: "", feel: "" })),
     athlete: "Jan",
+    partner: "Kayla",
+    picksPet: false,
     tab: "jan",
     docTitle: "Jan · Road to Napa",
     title: "Road to Napa",

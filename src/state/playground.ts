@@ -1,0 +1,140 @@
+import type { AnimId } from "../design-system";
+import { ACCESSORY_ART } from "../design-system/pixel/accessories";
+import { SPECIES } from "../data/petCatalog";
+import { iso } from "../lib/dates";
+import { PLAYGROUND } from "../lib/mode";
+import type { World } from "../lib/pet";
+import { arrange, boostFor, type TestMood, type Wanted } from "../lib/petTest";
+import type { WeatherKind } from "../lib/weather";
+import { logStore, persist } from "./log";
+import { clock, mirrorActivity, myId, setClock, setSteps, worldOf, worldState } from "./pet";
+import { petStore, type PetData } from "./petStore";
+import { markPetSeen } from "./seenPet";
+import { createStore } from "./store";
+import { pretendWeather } from "./useWeather";
+
+/** The pet playground's controls (see lib/mode.ts). Everything stays in this browser. */
+
+export const START_COINS = 5000;
+interface Playground {
+  weather: WeatherKind;
+  /** A movement to play right away. */
+  play?: AnimId;
+}
+const store = createStore<Playground>({ weather: "clear" });
+/** Null everywhere but in the playground. */
+export const usePlayground: () => Playground | null = PLAYGROUND ? store.use : () => null;
+
+const save = () => persist("playground", () => ({ table: "pets", row: {}, onConflict: "id" }));
+const put = (patch: Partial<PetData>) => petStore.set({ ...petStore.get(), ...patch });
+
+const EMPTY: Omit<PetData, "status"> = { home: undefined, pets: [], events: [], activity: [], boost: { coins: START_COINS } };
+
+/** Change some things about the pet; the rest stays as it was in `s`. */
+export function setPet(change: Partial<Wanted>, s = worldState(petStore.get())) {
+  const d = petStore.get();
+  const me = myId()!;
+  const now = clock();
+  const today = iso(now);
+  const old = d.pets[0];
+  const species = change.species ?? old?.species ?? "golden";
+  const suggested = SPECIES.flatMap((x) => x.names);
+  const want: Wanted = {
+    species,
+    // A name of your own stays; a suggested one goes with the animal.
+    name: old && (old.species === species || !suggested.includes(old.name)) ? old.name : SPECIES.find((x) => x.id === species)!.names[0],
+    stage: s?.stage ?? "junior",
+    mood: s && ["ok", "hungry", "sad", "weak", "leaving"].includes(s.mood) ? (s.mood as TestMood) : "happy",
+    ready: false,
+    radiant: s?.radiant ?? false,
+    muddy: s?.muddy ?? false,
+    ...change,
+  };
+  const world: World = worldOf(d) ?? {
+    home: { id: "playground", code: "", tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles", startedOn: today, members: [{ id: me, name: "You", joinedOn: today }] },
+    pet: { id: "playground-" + now.getTime(), species, name: want.name, adoptedAt: now.toISOString(), adoptedOn: today },
+    events: [],
+    activity: [],
+    boost: d.boost,
+  };
+  const coins = s?.coins ?? START_COINS;
+  const next = arrange({ ...world, boost: { ...world.boost, owned: [...(s?.owned ?? [])] } }, want, me, now.getTime(), today);
+  // No growing-up scene for a stage you picked by hand.
+  markPetSeen(next.pet.id, want.stage);
+  put({ status: "ready", home: next.home, pets: [next.pet, ...d.pets.slice(1)], events: next.events, activity: next.activity, boost: next.boost });
+  mirrorActivity();
+  put({ boost: boostFor(worldOf(petStore.get())!, want, coins, now.getTime(), today) });
+  save();
+}
+
+export function addCoins(n: number) {
+  const { boost } = petStore.get();
+  put({ boost: { ...boost, coins: (boost?.coins ?? 0) + n } });
+  save();
+}
+
+/** Every outfit, also the ones you normally have to earn. */
+export function ownEverything() {
+  const { boost } = petStore.get();
+  put({ boost: { ...boost, owned: Object.keys(ACCESSORY_ART) } });
+  save();
+}
+export function emptyCloset() {
+  const { boost, events } = petStore.get();
+  put({ boost: { ...boost, owned: [] }, events: events.filter((e) => e.kind !== "buy" && e.kind !== "equip") });
+  save();
+}
+
+export type Part = "morning" | "afternoon" | "evening" | "night";
+const HOUR: Record<Part, number> = { morning: 7.5, afternoon: 14, evening: 21.2, night: 23 };
+export const partNow = (): Part => {
+  const h = clock().getHours();
+  return h >= 22 || h < 7 ? "night" : h < 12 ? "morning" : h < 19 ? "afternoon" : "evening";
+};
+export function setPart(part: Part) {
+  // Read before the clock moves: going back in time, its past is suddenly still to come.
+  const s = worldState(petStore.get());
+  const t = clock();
+  t.setHours(Math.floor(HOUR[part]), (HOUR[part] % 1) * 60, 0, 0);
+  setClock(t);
+  pretend();
+  if (s && !s.departedAt) setPet({ ready: s.evolveReady }, s);
+}
+
+const SKY: Record<WeatherKind, [label: string, tempF: number]> = { clear: ["Clear", 68], partly: ["Partly cloudy", 64], cloudy: ["Cloudy", 60], fog: ["Foggy", 56], rain: ["Rain", 54], storm: ["Thunderstorms", 55], snow: ["Snow", 30] };
+function pretend() {
+  const { weather: kind } = store.get();
+  const [label, tempF] = SKY[kind];
+  const h = clock().getHours();
+  pretendWeather({ kind, label, tempF, night: h < 6 || h >= 19, place: "the playground" });
+}
+export function setWeather(weather: WeatherKind) {
+  store.set({ ...store.get(), weather });
+  pretend();
+}
+export const playMove = (play: AnimId) => store.set({ ...store.get(), play });
+export const movePlayed = () => store.set({ ...store.get(), play: undefined });
+
+/** Brings back the daily things: gift, chest, free kibble, cuddles and six game tickets. */
+export function freshDay() {
+  const today = iso(clock());
+  put({ events: petStore.get().events.filter((e) => !(e.day === today && (e.kind === "gift" || e.kind === "chest"))) });
+  setPet({});
+  setSteps(today, 12500);
+}
+
+/** Back to choosing an egg, the way it starts for real. */
+export function startOver() {
+  logStore.set({});
+  petStore.set({ status: "none", ...EMPTY });
+  save();
+}
+
+/** First visit: an awake, grown-enough pet and money to spend, instead of an empty page. */
+export function openPlayground(firstVisit: boolean) {
+  if (!location.hash) location.hash = "#pet";
+  pretend();
+  if (!firstVisit) return;
+  setPart("afternoon");
+  setPet({});
+}

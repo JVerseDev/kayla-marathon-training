@@ -29,19 +29,19 @@ export function UpdateNote({ update, as: Heading = "h3" }: { update: Update; as?
 
 /**
  * Shows developer notes Kayla hasn't read yet, once. Closing it any way (Got it, ×, Escape, tapping outside)
- * records them as seen on this device (state/seenUpdates.ts), so it doesn't come back here; the full log stays in the Kayla tab.
+ * (or going through the welcome guide, `hold`, which covers the pet) records them as seen on this device (state/seenUpdates.ts), so it doesn't come back here; the full log stays in the Kayla tab.
  */
-export function UpdatesDialog({ route }: { route: string }) {
+export function UpdatesDialog({ route, hold }: { route: string; hold: boolean }) {
   const updatesSeen = useSeenUpdates();
   const { sheetOpen } = useApp();
   const unseen = UPDATES.filter((u) => !updatesSeen.includes(u.id));
-  // Wait a beat after the app appears, and stay out of the way of the day sheet and the Garden celebration.
+  // Wait a beat after the app appears, and stay out of the way of the day sheet, the Garden celebration and the pet's scenes.
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const t = window.setTimeout(() => setReady(true), 700);
     return () => window.clearTimeout(t);
   }, []);
-  const open = ready && unseen.length > 0 && !sheetOpen && route !== "garden";
+  const open = ready && !hold && unseen.length > 0 && !sheetOpen && route !== "garden" && route !== "pet";
   const dismiss = () => markUpdatesSeen(unseen.map((u) => u.id));
 
   return (

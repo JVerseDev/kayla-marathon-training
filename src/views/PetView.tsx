@@ -1,0 +1,360 @@
+import { useEffect, useRef, useState } from "react";
+import { Button, Callout, Card, Icon, PixelItem, ProgressBar, Sheet, Spinner, cx, lengthOf, type AnimId } from "../design-system";
+import { AdoptPet, WaitForPet } from "../components/pet/AdoptPet";
+import { AlbumCard, GrowthCard, LatelyCard, TeamCard, factsOf, lookOf } from "../components/pet/PetCards";
+import { EvolveScene, FarewellScene } from "../components/pet/PetScenes";
+import { ClosetSheet, FeedSheet, RenameForm, ShopSheet } from "../components/pet/PetSheets";
+import { PetStage, type Reaction } from "../components/pet/PetStage";
+import { HealthSheet, InviteCard, JoinCard, RemindersCard, SyncSteps, useStepKey } from "../components/pet/PetConnect";
+import { TreatDash } from "../components/pet/TreatDash";
+import { speciesInfo, type Food } from "../data/petCatalog";
+import { BATHED, CLEAN, FAVORITE, FED, FULL, LINES, PETTED_OUT } from "../data/petLines";
+import { STAGES, chestCoins, giftCoins, localHour, myDay, seeded, type PetState, type World } from "../lib/pet";
+import type { Life } from "../lib/petLife";
+import { DEMO } from "../lib/mode";
+import { canPick, loadPet, myId, petDo, usePet } from "../state/pet";
+import { movePlayed, usePlayground } from "../state/playground";
+import { markPetSeen, usePetSeen } from "../state/seenPet";
+import { isIdle } from "../state/sync";
+import { replayWelcome } from "../state/welcome";
+
+type Open = "feed" | "shop" | "outfits" | "closet" | "settings" | "health" | "play" | null;
+const CUDDLES: AnimId[] = ["happy", "cuddle", "spin"];
+const pick = (list: string[], seed: string | number) => list[Math.floor(seeded(String(seed)) * list.length)];
+
+/** The Pet tab: the shared pet, its care, shop, closet and history. */
+export function PetView() {
+  const view = usePet();
+  const { data, world, state, now, today } = view;
+  const seen = usePetSeen();
+
+  // Keep up with the other person while this tab is open.
+  useEffect(() => {
+    if (DEMO) return;
+    const t = window.setInterval(() => document.visibilityState === "visible" && isIdle() && loadPet(), 60000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  if (data.status === "loading")
+    return (
+      <section className="view pet-loading">
+        <Spinner size={36} label="Finding your pet" />
+      </section>
+    );
+  // The pet tables (migration 0004) aren't in Supabase yet.
+  if (data.status === "off")
+    return (
+      <section className="view">
+        <Callout icon={<Icon.Info />}>
+          <b>The pet is almost here!</b> Babe still has one last thing to switch on. Everything else in the app works as usual.
+        </Callout>
+      </section>
+    );
+  if (data.status === "error")
+    return (
+      <section className="view">
+        <Callout tone="error" icon={<Icon.Info />}>
+          {data.error}
+        </Callout>
+        <Button variant="soft" onClick={() => loadPet()}>
+          Try again
+        </Button>
+      </section>
+    );
+  if (!world || !state)
+    return (
+      <section className="view">
+        {canPick() ? <AdoptPet again={false} /> : <WaitForPet joined={!!data.home} />}
+      </section>
+    );
+
+  const gone = !!world.pet.departedAt;
+  if (gone) {
+    const facts = factsOf(world, world.pet, state);
+    return (
+      <section className="view">
+        {seen[world.pet.id] !== "bye" && <FarewellScene pet={world.pet} look={lookOf(world.pet, state)} facts={facts} onDone={() => markPetSeen(world.pet.id, "bye")} />}
+        {canPick() ? <AdoptPet again /> : <WaitForPet joined />}
+        <AlbumCard world={world} past={data.pets} now={now} today={today} />
+      </section>
+    );
+  }
+  return <Living key={world.pet.id} world={world} state={state} now={now} today={today} seenStage={seen[world.pet.id]} />;
+}
+
+function Living({ world, state, now, today, seenStage }: { world: World; state: PetState; now: number; today: string; seenStage?: string }) {
+  const me = myId()!;
+  const pet = world.pet;
+  const look = lookOf(pet, state);
+  const can = myDay(world, me, today);
+  const egg = state.stage === "egg";
+  const [open, setOpen] = useState<Open>(null);
+  const [reaction, setReaction] = useState<Reaction | null>(null);
+  const [scene, setScene] = useState<{ from: PetState["stage"]; to: PetState["stage"]; radiant: boolean } | null>(null);
+  const { data } = usePet();
+  const steps = useStepKey();
+
+  const life: Life = {
+    stage: state.stage,
+    species: pet.species,
+    mood: state.mood,
+    hour: localHour(world.home.tz, now),
+    glow: state.glow,
+    progress: state.progress,
+    ready: state.evolveReady,
+    waiting: can.gift || state.chests.length > 0,
+    trained: world.activity.some((a) => a.date === today && a.result && a.plan !== "rest"),
+    resting: world.activity.some((a) => a.userId === me && a.date === today && a.plan === "rest"),
+    muddy: state.muddy,
+  };
+
+  const takes = useRef(Math.floor(Math.random() * 3));
+  const react = (r: Omit<Reaction, "key">) => setReaction({ key: ++takes.current, ...r });
+
+  const asked = usePlayground()?.play;
+  useEffect(() => {
+    if (!asked) return;
+    react({ anim: asked, ms: lengthOf(look, asked) });
+    movePlayed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
+
+  // The other person already watched it grow: play the scene here too.
+  const seenIdx = STAGES.findIndex((s) => s.id === (seenStage ?? "egg"));
+  useEffect(() => {
+    if (!scene && state.stageIdx > Math.max(0, seenIdx)) setScene({ from: STAGES[state.stageIdx - 1].id, to: state.stage, radiant: state.radiant });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.stageIdx, seenIdx]);
+
+  const evolve = () => {
+    const to = STAGES[state.stageIdx + 1].id;
+    setScene({ from: state.stage, to, radiant: state.radiantNext });
+    petDo("evolve", state.radiantNext ? `${to}:radiant` : to);
+  };
+  const endScene = () => {
+    markPetSeen(pet.id, scene!.to);
+    setScene(null);
+  };
+
+  const onPet = () => {
+    if (egg) return react({ anim: "hop", ms: lengthOf(look, "hop"), line: pick(LINES.egg, now + Math.random()) });
+    // A bounce, a cuddle or a twirl, taking turns.
+    const anim = CUDDLES[takes.current % CUDDLES.length];
+    const ms = lengthOf(look, anim) * (anim === "happy" ? 2 : 1);
+    if (can.pets > 0) {
+      petDo("pet");
+      react({ anim, ms, fx: "hearts", line: speciesInfo(pet.species).sound });
+    } else react({ anim, ms, line: PETTED_OUT });
+  };
+  const onFeed = (f: Food) => {
+    setOpen(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (state.tummy >= 95) return react({ anim: "look", ms: 1800, line: FULL });
+    const fav = f.id === speciesInfo(pet.species).favorite;
+    petDo("feed", f.id);
+    react({ anim: "eat", ms: 2100, food: f.id, fx: fav ? "hearts" : undefined, line: pick(fav ? FAVORITE : FED, Math.random()) });
+  };
+  const onBath = () => {
+    if (!state.muddy) return react({ anim: "look", ms: 1800, line: CLEAN });
+    petDo("bath");
+    react({ anim: "bath", ms: 2600, fx: "bubbles", line: pick(BATHED, Math.random()) });
+  };
+  const onPlay = () => {
+    if (can.tickets) return setOpen("play");
+    react({ anim: "look", ms: 2600, line: `No tickets left! ${can.stepsToTicket.toLocaleString()} more steps for another.` });
+  };
+  const onGift = () => {
+    petDo("gift");
+    react({ anim: "happy", ms: 1500, fx: "coins", line: `Daily gift: +${giftCoins(today, me)} coins!` });
+  };
+  const onChest = () => {
+    const day = state.chests[0];
+    petDo("chest", day);
+    react({ anim: "happy", ms: 1700, fx: "coins", line: `${together ? "Team" : "Goal"} chest: +${chestCoins(day, world.home.id)} coins!` });
+  };
+
+  const together = world.home.members.length > 1;
+  // What it says when nothing else is going on: changes a few times an hour.
+  const mine = world.activity.find((a) => a.userId === me && a.date === today);
+  const cheer = world.events.find((e) => e.kind === "cheer" && e.item === me && e.day === today);
+  const slot = Math.floor(now / 12e5);
+  const topic =
+    state.mood === "leaving" || state.mood === "weak" || state.mood === "asleep" || egg ? state.mood
+    : state.evolveReady ? "evolve"
+    : state.chests.length ? (together ? "chest" : "chestSolo")
+    : state.muddy ? "muddy"
+    : state.mood === "hungry" || state.mood === "sad" ? state.mood
+    : slot % 3 === 0 && mine?.plan === "rest" ? "rest"
+    : slot % 3 === 1 && (mine?.steps ?? 0) >= 10000 ? "steps"
+    : state.mood;
+  const cheerer = cheer && slot % 2 === 0 && state.mood !== "asleep" ? world.home.members.find((m) => m.id === cheer.userId)?.name : undefined;
+  const line = reaction?.line ?? (cheerer ? `${cheerer} sent you a high-five!` : pick(LINES[topic], slot + topic));
+
+  const past = data.pets.slice(1);
+  const solo = !DEMO && world.home.members.length < 2;
+
+  return (
+    <section className="view pet-view">
+      <div className="pet-main">
+        <PetStage
+          look={look}
+          state={state}
+          life={life}
+          paused={!!open || !!scene}
+          name={pet.name}
+          line={line}
+          reaction={reaction}
+          onPet={onPet}
+          onReactionEnd={() => setReaction(null)}
+          hud={
+            <>
+              <button type="button" className="pet-tag" onClick={() => setOpen("settings")} aria-label={`${pet.name}, ${STAGES[state.stageIdx].label}. Pet settings`}>
+                <b>{pet.name}</b>
+                <span>
+                  {STAGES[state.stageIdx].label} · day {state.age}
+                </span>
+              </button>
+              {state.streak.current > 1 && (
+                <span className="pet-tag" title={`Best: ${state.streak.best} days`}>
+                  <PixelItem id="flame" scale={1} label="Care streak" /> <b className="pet-num">{state.streak.current}</b>
+                </span>
+              )}
+              <button type="button" className="pet-tag" onClick={() => setOpen("shop")} aria-label={`${state.coins} coins. Open the shop`}>
+                <PixelItem id="coin" scale={1} /> <b className="pet-num">{state.coins}</b>
+              </button>
+            </>
+          }
+          shelf={
+            (can.gift || state.chests.length > 0) && !reaction ? (
+              <>
+                {can.gift && (
+                  <button type="button" className="pet-goodie" onClick={onGift} aria-label="Open your daily gift">
+                    <PixelItem id="gift" scale={3} />
+                  </button>
+                )}
+                {state.chests.length > 0 && (
+                  <button type="button" className="pet-goodie" onClick={onChest} aria-label={`Open a ${together ? "team" : "goal"} chest (${state.chests.length} waiting)`}>
+                    <PixelItem id="chest" scale={3} />
+                  </button>
+                )}
+              </>
+            ) : null
+          }
+        />
+
+        {state.evolveReady && !scene && (
+          <Button variant="primary" size="lg" block className="pet-evolve" onClick={evolve}>
+            {egg ? "The egg is moving! Take a look" : `Something's happening to ${pet.name}!`}
+          </Button>
+        )}
+        {(state.mood === "weak" || state.mood === "leaving") && (
+          <Callout tone="error" icon={<PixelItem id="bag" scale={2} />}>
+            <b>
+              {state.mood === "leaving" ? `${pet.name} has packed a bag` : `${pet.name} is very hungry`}
+            </b>{" "}
+            and will leave {leaveText(state.leavesAt!, now)} without food. Anything from the pantry helps, even free kibble.
+          </Callout>
+        )}
+
+        <Card size="lg" className="pet-care">
+          {egg ? (
+            <>
+              <Meter icon="glow" label="Warmth" value={state.progress * 100} color="var(--px-orange)" />
+              <p className="t-secondary">Workouts, rest days and steps keep the egg warm. It can't get hungry yet, so there's no rush.</p>
+            </>
+          ) : (
+            <>
+              <Meter icon="tummy" label="Tummy" value={state.tummy} color={state.tummy < 20 ? "var(--miss)" : "var(--px-orange)"} />
+              <Meter icon="heart" label="Heart" value={state.heart} color="var(--px-pink)" />
+              <Meter icon="glow" label="Glow" value={state.glow} color="var(--px-yellow)" />
+              <div className="pet-actions">
+                <Action icon="kibble" label="Feed" onClick={() => setOpen("feed")} nudge={state.tummy < 35} />
+                <Action icon="ball" label="Play" onClick={onPlay} note={can.tickets ? String(can.tickets) : undefined} />
+                <Action icon="soap" label="Bath" onClick={onBath} nudge={state.muddy} />
+                <Action icon="shop" label="Shop" onClick={() => setOpen("shop")} />
+                <Action icon="hanger" label="Closet" onClick={() => setOpen("closet")} />
+              </div>
+            </>
+          )}
+          {state.sitterUntil && (
+            <p className="t-secondary pet-sitter">
+              <PixelItem id="sitter" scale={1} /> The pet sitter is here until {new Date(state.sitterUntil).toLocaleDateString([], { weekday: "long" })}.
+            </p>
+          )}
+        </Card>
+      </div>
+
+      <div className="pet-side">
+        {solo && <InviteCard code={world.home.code} name={pet.name} />}
+        <TeamCard world={world} today={today} onSync={!DEMO && steps.key !== undefined && <SyncSteps connected={!!steps.key} onConnect={() => setOpen("health")} />} />
+        <GrowthCard state={state} look={look} />
+        <LatelyCard world={world} now={now} />
+        <AlbumCard world={world} past={past} now={now} today={today} />
+      </div>
+
+      <FeedSheet open={open === "feed"} onClose={() => setOpen(null)} state={state} look={look} kibble={can.kibble} onFeed={onFeed} onShop={() => setOpen("shop")} />
+      <ShopSheet key={open === "outfits" ? "o" : "f"} open={open === "shop" || open === "outfits"} tab={open === "outfits" ? "outfits" : "food"} onClose={() => setOpen(null)} state={state} look={look} today={today} />
+      <ClosetSheet open={open === "closet"} onClose={() => setOpen(null)} state={state} look={look} onShop={() => setOpen("outfits")} />
+      <Sheet open={open === "settings"} onClose={() => setOpen(null)} eyebrow="Pet settings" label="Pet settings">
+        <RenameForm key={pet.name} name={pet.name} />
+        {!DEMO && (
+          <>
+            <RemindersCard />
+            <Card size="lg">
+              <h3 className="h-card">Apple Health</h3>
+              <p className="t-secondary">{steps.key?.lastUsedAt ? "Your steps arrive through the Shortcut on your phone." : "Send your daily steps to the pet automatically."}</p>
+              <Button variant="soft" block onClick={() => setOpen("health")}>
+                {steps.key ? "Shortcut setup" : "Connect Apple Health"}
+              </Button>
+            </Card>
+            {solo && (
+              <>
+                <InviteCard code={world.home.code} name={pet.name} />
+                {!canPick() && <JoinCard leaving={pet.name} />}
+              </>
+            )}
+            <Button
+              variant="ghost"
+              block
+              onClick={() => {
+                setOpen(null);
+                replayWelcome();
+              }}
+            >
+              Replay the welcome guide
+            </Button>
+          </>
+        )}
+      </Sheet>
+      {!DEMO && <HealthSheet open={open === "health"} onClose={() => setOpen(null)} info={steps.key} onChanged={steps.refresh} />}
+      {open === "play" && <TreatDash look={look} name={pet.name} tickets={can.tickets} onFinish={(coins) => petDo("play", undefined, coins)} onClose={() => setOpen(null)} />}
+      {scene && <EvolveScene from={{ ...look, mud: false, stage: scene.from, radiant: false }} to={{ ...look, mud: false, stage: scene.to, radiant: scene.radiant }} name={pet.name} onDone={endScene} />}
+    </section>
+  );
+}
+
+function leaveText(at: number, now: number) {
+  const h = Math.max(1, Math.round((at - now) / 36e5));
+  return h < 24 ? `in about ${h} ${h === 1 ? "hour" : "hours"}` : `in about ${Math.round(h / 24)} ${Math.round(h / 24) === 1 ? "day" : "days"}`;
+}
+
+function Meter({ icon, label, value, color }: { icon: string; label: string; value: number; color: string }) {
+  return (
+    <div className="pet-meter">
+      <PixelItem id={icon} scale={1} />
+      <span>{label}</span>
+      <ProgressBar value={value / 100} color={color} label={label} />
+      <b>{Math.round(value)}</b>
+    </div>
+  );
+}
+
+function Action({ icon, label, onClick, nudge, note }: { icon: string; label: string; onClick: () => void; nudge?: boolean; note?: string }) {
+  return (
+    <button type="button" className={cx("pet-action", nudge && "pet-action--nudge")} onClick={onClick}>
+      <PixelItem id={icon} scale={2} />
+      <span>{label}</span>
+      {note && <em>{note}</em>}
+    </button>
+  );
+}

@@ -13,6 +13,18 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: "2026-12-24-pet",
+    date: "2026-12-24",
+    title: "We're getting a pet!",
+    points: [
+      "See the new button in the middle of the bar? That's where our pet lives. Kayla, you're the one who chooses it. Then Jan joins with the invite code.",
+      "It grows from what we already do: workouts, rest days and 10,000-step days. The steadier we are, the better it grows.",
+      "Give it a little food every day (there's free kibble), a cuddle, and a bath after a run. If nobody feeds it for about four days it packs its bag and leaves for good, so keep an eye on it! Going away? Book the pet sitter in the shop.",
+      "Earn coins for snacks and outfits, open a team chest when we both meet our goal, and play Treat Dash.",
+      "Tap the pet's name to set up automatic steps and gentle reminders. At most one a day, and never at night.",
+    ],
+  },
+  {
     id: "2026-12-05-welcome-upgrade",
     date: "2026-12-05",
     title: "Your app just got an upgrade",

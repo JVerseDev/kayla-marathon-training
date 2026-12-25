@@ -59,7 +59,12 @@ export async function setPassword(password: string) {
   if (error) throw error;
 }
 
+/** Work to do while still signed in (e.g. stop this phone's reminders). Problems there never block signing out. */
+const leaving: Array<() => Promise<unknown>> = [];
+export const beforeSignOut = (f: () => Promise<unknown>) => void leaving.push(f);
+
 export async function signOut() {
+  await Promise.all(leaving.map((f) => f().catch(() => {})));
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
 }

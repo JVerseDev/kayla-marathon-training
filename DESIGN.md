@@ -105,9 +105,13 @@ Numbers use `font-variant-numeric: tabular-nums` globally.
 | `TextField` / `TextArea` | `label` + native props | Log form |
 | `DayRow` | `day`, `state`, `isToday`, `miles`, `onOpen`, `onToggle`, `unsaved` | Any list of workouts. `unsaved` = red edge + NOT SAVED tag |
 | `Accordion` | `title`, `subtitle`, `defaultOpen` | Long reference content, day-by-day weeks |
-| `Dialog` | `open`, `onClose`, `label`, `footer` | Centered pop-up for a short one-off message (developer notes). Escape, scrim and × close it; footer buttons go full-width on phones |
+| `Dialog` | `open`, `onClose`, `label`, `footer`, `sticky` | Centered pop-up for a short one-off message (developer notes, welcome guide). Escape, scrim and × close it; `sticky` ignores the scrim, for things people should finish or skip on purpose. Footer buttons go full-width on phones |
+| `StepDots` | `step`, `count` | Where you are in a short series of pages (welcome guide) |
 | `Sheet` | `open`, `onClose`, `eyebrow`, `actions` | Day detail (side on desktop, bottom on phone) |
-| `TabBar` | `items`, `current` | Main nav (top pills on desktop, floating bottom bar ≤760px) |
+| `TabBar` | `items` (each may have `raised`, `badge`), `current` | Main nav (top pills on desktop, floating bottom bar ≤760px). One `raised` tab at most: a 60px circle lifted above the bar on phones, a normal pill on desktop. `badge` = small dot, something is waiting |
+| `PixelSprite` | `look: {species, stage, wear, radiant, mud}`, `anim`, `take`, `scale`, `crop`, `still`, `label` | The pet in any movement (Pet tab, tab bar, pet note in Log it). Whole-number `scale` only. A new `anim`, or a new `take`, starts from its first frame. Crop with `PET_CROP`, `EGG_CROP` or `artCrop(x, y, w, h)`, never raw numbers |
+| `PixelItem` | `id`, `scale`, `label` | 16×16 pixel art: food, coin, heart, gift, chest… (`pixel/items.ts`) |
+| `PixelStrip` | `strip`, `take`, `scale`, `crop`, `still` | Lower-level player for any frame strip (room, moving window, hatching egg) |
 | `Flower` | `species`, `state`, `size`, `fresh`, `title` | Doodle flower for a garden plot; also the mini flower in Log it and the week strip |
 | `NotebookPage` | `--cell` CSS var (default 44px) | Grid-notebook paper container (Garden tab) |
 | `Hand` | `as: span \| h2 \| h3 \| p` | Handwritten text (Caveat) — only on notebook paper |
@@ -169,10 +173,28 @@ The Garden tab is a playful habit tracker: every workout day is one square on a 
 
 Close with ✕, Esc, the scrim or the button; during the flight a click or Esc skips straight to the popup. Focus goes to ✕ and returns afterwards; page scroll is locked while it plays. Under `prefers-reduced-motion` the bouquet appears already assembled with the popup, no flight or confetti.
 
+### Pet (pixel room)
+
+The Pet tab is one shared Tamagotchi-style pet raised by real training. Mood of the screen: a cozy handheld game inside the normal app.
+
+- **Drawing** (`design-system/pixel/`). Everything is drawn in code on a pixel grid by `Painter` (shapes → automatic dark outline and shading), never from image files. A sprite is 52×62 art pixels (a 40-wide drawing grid with its feet at y = 41, plus room around it for jumps, raised arms and tall hats), an item 16×16, the room 60 tall at any width. `species.ts` holds the 8 animals × 3 bodies (golden retriever, pig, panda, highland cow, capybara, alpaca, red panda, bunny), `accessories.ts` what they wear (anchored to head, face, neck, back), `compose.ts` puts a pose together, `motion.ts` every movement as a list of poses, `props.ts` small things that fly in (ball, bird, bamboo), `room.ts` the room and what moves in it, `render.ts` turns frames into cached images.
+- **House style for animals** (from the reference pictures Jan picked, Dec 2026). A big round head on a small sitting body; thick dark-brown outline (`--px-ink`; the panda uses near-black `--px-line`); `Painter.fur()` puts a light rim along the top and shade down the sides and underneath; block eyes (2×3) with a light lid above; block blush; two straight front legs with a line on each side; and an open neck, so head and body read as one shape. Every coat has three tones: `-1` light, plain, `-2` shade. Match the style, but draw every animal from scratch: don't trace pictures.
+- **Color.** A palette key maps to a token: `"gold"` → `--px-gold`. `--px-*` tokens are for pixel art and the pet's own meters and scenes only; cards, buttons and text keep the normal tokens. Night variants end in `-n`, radiant coats in `-r1`, `-r`, `-r2`.
+- **Type.** `--font-pixel` (Pixelify Sans) for the pet's name, speech, and scene titles. Numbers always use `--font-display`: the pixel font's 5 reads as an S.
+- **Scale.** Whole numbers only (`PetStage` picks 3–6 to fit), `image-rendering: pixelated`, frames play with CSS `steps()`. Under `prefers-reduced-motion` every sprite shows its first frame and scenes jump to their last step.
+- **Movement: the pet.** Every stage moves in its own way: the egg rocks, then hops and taps, then shakes with light in its cracks; the baby hops and topples over; the junior scampers, pounces and plays; the adult breathes slowly, stretches and watches the window; the champion stands tall, warms up and does victory jumps. Each animal has one signature move, from junior on. In between it rests: a 7–9 second loop with uneven blinks and ear flicks. `lib/petLife.ts` picks what comes next from stage, mood, hour, training and what's waiting; `EVERY` there sets how often (about every 7 seconds at half Glow, never the same twice in a row). **A pet that is hungry, sad, weak or asleep never does anything lively.**
+- **Movement: rules for new ones.** Start and end close to the resting pose. The first frame must work as a still picture. Vary the timing by holding a frame, not by adding pictures. Feet stay on the floor unless it hops. Things come in and leave through the top or the side of the picture. `npm test` checks all of this for every animal, stage and outfit.
+- **Movement: the room.** One still picture with small moving pieces on top (`roomLife`): the view from the window, which follows the real weather, plus one thing inside (dust in a sunbeam on clear days, a still patch of moonlight on clear nights, otherwise the plant swaying). At most two things move behind the pet, always paler and slower than the pet. A gull or a shooting star passes every minute or two. A storm is one soft glow every 11 seconds, never a flash.
+- **Movement: when it stops.** Nothing on the stage plays while it's scrolled away or behind a sheet, scene or game. Shop, closet tiles, album and stages not reached yet stay still.
+- **Screen order:** stage (room, pet, one speech bubble, name / streak / coins) → meters and five care buttons → today's team → growth → lately → album. Waiting things sit in the room as objects to tap: gift, team chest.
+- **Voice.** The pet speaks in short, warm lines (`data/petLines.ts`), never guilt-tripping. Rest days are praised like workouts.
+- **Scenes** (full screen, `PetScenes`): evolution = 1.2s of wobble, then old and new shapes flicker faster and faster as white silhouettes, flash at 3.3s, reveal with pixel confetti at 3.55s, then the new stage shows its own move. Farewell = the pet walks off with its bag (4.2s), then its letter. Both lock scrolling, hold focus, and close with Esc once finished. Developer notes never open on this tab.
+- **Adding art:** draw it in the matching file, add any color to the "Pixel pet" block in `tokens.css`, and check it on every animal at `/demo/?sprites` (dev server only). All art is drawn here, never copied.
+
 ## 7. Responsive
 
 - ≤ 980px: phase grid 2-up, stats 3-up.
-- ≤ 900px: Today becomes one column (hero → log → check-in → fuel).
+- ≤ 900px: Today becomes one column (hero → log → check-in → fuel), and so does Pet (stage and care → everything else).
 - ≤ 760px: bottom tab bar, bottom sheet, compressed calendar and timeline (every 4th week label), garden `--cell` scales to fit 9 cells across.
 - ≤ 480px: stats 2-up, log fields stacked.
 - Public demo (`/demo/`) at ≥ 700px: the app is shown at phone size inside `DeviceFrame`, scaled down to fit the window; on smaller screens it's the plain app.
@@ -182,6 +204,7 @@ Close with ✕, Esc, the scrim or the button; during the flight a click or Esc s
 - ✅ Add a token before using a new color. ✅ Reuse `DayRow` for any workout list. ✅ Give icon-only buttons a `label`.
 - ❌ No raw hex in TSX or `app.css`. ❌ No second accent color. ❌ No category color used for non-category meaning. ❌ Don't copy third-party mascots or brand art — illustrations are original (`BridgeArt`, `Flower`).
 - ✅ Garden doodles: ink outline + offset pastel fill, garden tokens only. ❌ Don't use the handwritten font or paper styling outside the Garden (except the small garden note in Log it).
+- ✅ Pixel art and the pixel font live in the Pet tab (plus the tab bar face and the pet note in Log it). ❌ Don't scale sprites by fractions or mix them with the garden's doodles.
 
 ## 9. Adding a component
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { PLAYGROUND } from "../lib/mode";
 import { SF, fetchWeather, locate, type Weather } from "../lib/weather";
 import { createStore } from "./store";
 
@@ -11,7 +12,11 @@ const store = createStore<WeatherState>({ status: "loading" });
 let fetchedAt = 0;
 let inflight: Promise<void> | null = null;
 
+/** Playground: whatever weather you like. It never looks up the real one, so it never asks where you are. */
+export const pretendWeather = (weather: Weather) => store.set({ status: "ready", weather });
+
 function load(force = false) {
+  if (PLAYGROUND) return;
   if (inflight || (!force && Date.now() - fetchedAt < STALE_MS && store.get().status === "ready")) return;
   if (store.get().status !== "ready") store.set({ status: "loading" });
   inflight = (async () => {

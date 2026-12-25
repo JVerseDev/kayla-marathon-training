@@ -2,8 +2,9 @@ import { createStore } from "./store";
 import { clearQueue, markSaved, queueWrite } from "./sync";
 import { currentUserId } from "./session";
 import { supabase } from "../lib/supabase";
-import { DEMO } from "../lib/mode";
+import { DEMO, PLAYGROUND } from "../lib/mode";
 import { setPlan } from "../lib/plan";
+import { petStore } from "./petStore";
 import type { PlanDay } from "../data/types";
 
 export interface LogEntry {
@@ -27,6 +28,8 @@ export interface Profile {
   gardenSeen: Record<string, string>;
   /** Week bouquets already celebrated: { [week]: "bouquet" | "gold" }. `null` until first Garden visit (then seeded silently). */
   bouquetsSeen: Record<string, string> | null;
+  /** Has this person been through the welcome guide? `null`: unknown (demo, or migration 0007 not run yet), so never show it by itself. */
+  welcomeSeen: boolean | null;
 }
 
 /** Workout log keyed by ISO date — table `workout_logs`. */
@@ -34,7 +37,7 @@ export const logStore = createStore<Record<string, LogEntry>>({});
 /** Daily mood & energy keyed by ISO date — table `checkins`. */
 export const checkinStore = createStore<Record<string, CheckIn>>({});
 /** Theme + garden memory — table `profiles`. */
-export const profileStore = createStore<Profile>({ theme: null, gardenSeen: {}, bouquetsSeen: null });
+export const profileStore = createStore<Profile>({ theme: null, gardenSeen: {}, bouquetsSeen: null, welcomeSeen: null });
 
 export const useLog = () => logStore.use();
 export const useCheckins = () => checkinStore.use();
@@ -81,11 +84,13 @@ const profileToRow = (userId: string, p: Profile): Row => ({
   theme: p.theme,
   garden_seen: p.gardenSeen,
   bouquets_seen: p.bouquetsSeen,
+  // Only ever switched on, so another phone that hasn't refreshed can't bring the guide back.
+  ...(p.welcomeSeen && { welcome_seen: true }),
 });
 
 /* ---------- demo (public page): this browser only ---------- */
 
-const DEMO_KEY = "sfm27.demo.v1";
+const DEMO_KEY = PLAYGROUND ? "sfm27.playground.v1" : "sfm27.demo.v1";
 
 /** Demo: fill the stores from localStorage. */
 export function loadDemo() {
@@ -93,7 +98,8 @@ export function loadDemo() {
     const o = JSON.parse(localStorage.getItem(DEMO_KEY) || "{}");
     logStore.set(o.log ?? {});
     checkinStore.set(o.checkins ?? {});
-    profileStore.set({ theme: null, gardenSeen: {}, bouquetsSeen: null, ...o.profile });
+    profileStore.set({ theme: null, gardenSeen: {}, bouquetsSeen: null, welcomeSeen: null, ...o.profile });
+    if (o.pet) petStore.set(o.pet);
   } catch {
     /* unreadable — start fresh */
   }
@@ -101,7 +107,7 @@ export function loadDemo() {
 
 function saveDemo(keys: string[]) {
   try {
-    localStorage.setItem(DEMO_KEY, JSON.stringify({ log: logStore.get(), checkins: checkinStore.get(), profile: profileStore.get() }));
+    localStorage.setItem(DEMO_KEY, JSON.stringify({ log: logStore.get(), checkins: checkinStore.get(), profile: profileStore.get(), pet: petStore.get() }));
     markSaved(keys);
   } catch {
     /* storage full or blocked — the demo keeps working in memory */
@@ -109,7 +115,7 @@ function saveDemo(keys: string[]) {
 }
 
 /** Save one row: to this browser in the demo, otherwise through the Supabase write queue. */
-function persist(key: string, build: Parameters<typeof queueWrite>[1]) {
+export function persist(key: string, build: Parameters<typeof queueWrite>[1]) {
   if (DEMO) saveDemo([key]);
   else queueWrite(key, build);
 }
@@ -137,6 +143,8 @@ export async function loadAll(): Promise<void> {
     theme: pr?.theme === "light" || pr?.theme === "dark" ? pr.theme : null,
     gardenSeen: (pr?.garden_seen as Record<string, string>) ?? {},
     bouquetsSeen: (pr?.bouquets_seen as Record<string, string> | null) ?? null,
+    // Closed on this phone while this was loading? Then it stays closed.
+    welcomeSeen: profileStore.get().welcomeSeen || ((pr?.welcome_seen as boolean | undefined) ?? null),
   });
 }
 
@@ -147,6 +155,7 @@ export function clearLocal() {
   logStore.reset();
   checkinStore.reset();
   profileStore.reset();
+  petStore.reset();
 }
 
 /* ---------- writes (optimistic, queued) ---------- */

@@ -4,7 +4,11 @@ React + TypeScript (Vite) app that shows Kayla Zamora's 33-week SF Marathon plan
 
 **Two plans, one app.** Each account follows one plan (`profiles.plan`): `sf27` = Kayla's SF plan (the default for everyone, and for any missing/unknown value), `napa27` = Jan's 14-week Napa Valley Marathon plan (Nov 30 2026 → Mar 7 2027). Same features and design; plan data, wording, fuel rules and the last tab (`#kayla` / `#jan`) differ. Changes for one plan must not alter the other's screens.
 
+**One shared pet.** Kayla and Jan raise one pixel pet together (Pet tab, the raised middle tab), across both plans. It grows from logged workouts, honored rest days and 10,000-step days. See "Pet" below.
+
 **Public demo** at `/demo/` (`demo/index.html`, second Vite page): the same app with no sign-in and no Supabase. Progress is saved only in the visitor's browser (localStorage `sfm27.demo.v1`), and developer notes plus the Account section are hidden. On windows ≥ 700px wide it shows the app at phone size inside a drawn iPhone (`components/DemoFrame` + design-system `DeviceFrame`, an iframe of the same page). `DEMO` in `src/lib/mode.ts` switches this; writes go through `persist()` in `state/log.ts`.
+
+**Pet playground** at `/playground/` on the dev server: the demo app plus a panel that sets the animal, stage, coins, mood, time and weather. `npm run playground` builds it as a page of its own (`dist-playground/`, no Supabase keys) to open on a phone. It keeps its own save, and the real site must never contain it (`PLAYGROUND` in `lib/mode.ts` is false there when it's built). How it works: `lib/petTest.ts` writes a made-up past, then the real rules in `lib/pet.ts` take over; the only extra is `boost` (coins, growth, meters, outfits), which no real pet has. New kinds of pet content should get a control in `components/pet/Playground.tsx`.
 
 ## Commands
 
@@ -12,6 +16,8 @@ React + TypeScript (Vite) app that shows Kayla Zamora's 33-week SF Marathon plan
 npm run dev     # http://localhost:5183
 npm run data    # regenerate src/data/plan.generated.ts from data/*.csv
 npm run build   # type-check + production build to dist/
+npm run playground  # type-check + the pet playground on its own, to dist-playground/
+npm test        # pet game rules + reminder rules and encryption (scripts/test-pet.mjs), then a whole simulated season (scripts/test-pet-year.mjs), then every movement of every animal (scripts/test-pet-motion.mjs)
 ```
 
 Supabase env: copy `.env.example` → `.env.local` and fill in `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (restart `npm run dev` after). Without them the app shows a setup screen.
@@ -32,28 +38,31 @@ Supabase env: copy `.env.example` → `.env.local` and fill in `VITE_SUPABASE_UR
 
 ```
 src/
-  design-system/   tokens.css, base.css, components.css, icons.tsx, category.ts, components/*, index.ts
-  data/            types.ts, plan.generated.ts, napa.ts (Jan's plan + playbook tables), updates.ts (developer notes, newest first)
-  lib/             mode.ts (DEMO flag for /demo/), supabase.ts (client + configError), dates.ts (local-date helpers), plan.ts (PLAN/setPlan, status/weekStats/totals/streak, ZONES, parseCircuit), fuel.ts, weather.ts (Open-Meteo current conditions, WMO code → kind/label, geolocation), garden.ts (bloomState, SPECIES, gardenStats, weekBouquet, weekBouquetSummary, newBouquets)
-  state/           store.ts (in-memory store), seenUpdates.ts (developer notes dismissed on this device), session.ts (auth: password sign-in, set password, email link/code fallback), sync.ts (write queue + save status), log.ts (load/write log, check-ins, profile, backup), useTheme.ts, useToday.ts, useWeather.ts (in-memory, refreshes every 30 min on focus; device location, falls back to SF)
-  components/      App-specific composites: Boot (splash/sign-in/load gate), DemoFrame (public demo inside a phone on desktop), SyncIndicator, UpdatesDialog (+ UpdateNote), GreetingCard, WorkoutDetail, LogCard, CheckInCard, FuelCard, DayList, DaySheet, BridgeArt, BouquetCelebration, AppContext
-  views/           SignInView, TodayView, WeekView, CalendarView, PlanView, GardenView, KaylaView, JanView (Napa playbook; reuses Account + Backup from KaylaView)
-  App.tsx          header, hash router (#today #week #calendar #plan #garden #kayla), day sheet
-  app.css          layout + view styles
+  design-system/   tokens.css, base.css, components.css, icons.tsx, category.ts, components/*, index.ts, pixel/* (the pet's art, drawn in code: painter, species, accessories, items, props, room, compose, motion = every movement, render)
+  data/            types.ts, plan.generated.ts, napa.ts (Jan's plan + playbook tables), updates.ts (developer notes, newest first), petCatalog.ts (species, food, outfits, room pieces, themes, prices), petGoals.ts (levels, tricks, stickers, personality, what a claim pays), petRoad.ts (stops and friends), petLines.ts (what the pet says)
+  lib/             mode.ts (DEMO flag for /demo/, PLAYGROUND), petTest.ts (playground: arranges a pet's past), supabase.ts (client + configError), dates.ts (local-date helpers), plan.ts (PLAN/setPlan, status/weekStats/totals/streak, ZONES, parseCircuit), fuel.ts, weather.ts (Open-Meteo current conditions, WMO code → kind/label, geolocation), garden.ts (bloomState, SPECIES, gardenStats, weekBouquet, weekBouquetSummary, newBouquets), pet.ts (the pet's rules, pure), petLife.ts (what the pet does by itself, pure), petRoad.ts (road, visiting friends), petGoals.ts (stickers, team quests, relay, the reward basket, personality), seeded.ts (same text → same random number on every phone)
+  state/           store.ts (in-memory store), seenUpdates.ts (developer notes dismissed on this device), session.ts (auth: password sign-in, set password, email link/code fallback), sync.ts (write queue + save status), log.ts (load/write log, check-ins, profile, backup), useTheme.ts, useToday.ts, useWeather.ts (in-memory, refreshes every 30 min on focus; device location, falls back to SF), pet.ts (load/write the pet, activity mirror, usePet), petStore.ts, seenPet.ts (scenes watched on this device), playground.ts (the test controls), steps.ts (Apple Health Shortcut key), push.ts (phone reminders), welcome.ts (when the welcome guide shows)
+  components/      App-specific composites: Boot (splash/sign-in/load gate), DemoFrame (public demo inside a phone on desktop), SyncIndicator, UpdatesDialog (+ UpdateNote), Welcome (first-time guide), GreetingCard, WorkoutDetail, LogCard, CheckInCard, FuelCard, DayList, DaySheet, BridgeArt, BouquetCelebration, AppContext, pet/* (PetStage, PetSheets, PetCards, PetScenes, AdoptPet, TreatDash, PetConnect, PetTab, PetNote, usePetLife (plays the pet's own moments); never in the real site: Playground, SpriteGallery)
+  views/           SignInView, TodayView, WeekView, CalendarView, PetView, PlanView, GardenView, KaylaView, JanView (Napa playbook; reuses Account + Backup from KaylaView)
+  App.tsx          header, hash router (#today #week #calendar #pet #plan #garden #kayla), day sheet
+  app.css          layout + view styles; pet.css (Pet tab)
   assets/logo.png  header logo (capybara head crop); developer.jpg (developer avatar, cropped from art/developer-capybara.jpg)
-supabase/          migrations/*.sql — run in the Supabase SQL editor; local/ (gitignored) one-off scripts that contain emails
-public/            favicon-32/64, apple-touch-icon (180, iPhone "Add to Home Screen"), icon-192/512, manifest.webmanifest
+supabase/          migrations/*.sql — run in the Supabase SQL editor; local/ (gitignored) one-off scripts that contain emails; checks/pet_privacy.sql (safe to run on the live project, undoes itself); functions/nudge (reminder service); nudge-cron.example.sql
+public/            favicon-32/64, apple-touch-icon (180, iPhone "Add to Home Screen"), icon-192/512, manifest.webmanifest, sw.js (shows reminders; no caching)
 art/               capybara-runner.jpg — source art for every icon. Re-crop with `sips` (full body for app icons, head for favicon/header).
 ```
 
 ## Supabase setup (one time)
 
 1. Create a project at supabase.com; copy the Project URL and anon public key into `.env.local`.
-2. SQL editor → run every file in `supabase/migrations/` in order: `0001_init.sql` (tables, `updated_at` triggers, profile-on-signup trigger, RLS "own rows" policies), `0002_updates_seen.sql` (`profiles.updates_seen`), `0003_plan.sql` (`profiles.plan`).
+2. SQL editor → run every file in `supabase/migrations/` in order: `0001_init.sql` (tables, `updated_at` triggers, profile-on-signup trigger, RLS "own rows" policies), `0002_updates_seen.sql` (`profiles.updates_seen`), `0003_plan.sql` (`profiles.plan`), `0004_pet.sql`, `0005_steps.sql`, `0006_reminders.sql`, `0007_pet_more.sql`. Then run `supabase/checks/pet_privacy.sql`: it must end with "All pet checks passed".
 3. Authentication → URL Configuration: Site URL + Redirect URLs = `http://localhost:5183` and the deployed URL.
 4. Authentication → Sign In / Providers → Email: keep Email enabled and turn **off "Confirm email"** (so no email is needed to start an account).
 5. Authentication → Users → **Add user**: Kayla's email + a starting password, "Auto confirm user" ticked. Then turn off "Allow new users to sign up". Accounts first made with a sign-in link have no password: sign in with a link once, then use Kayla tab → Account → "Set a new password".
 6. Optional (needs custom SMTP on the free plan): Email Templates → Magic Link: add `{{ .Token }}` so the fallback email also carries a 6-digit code. The built-in sender only reaches project team members, 2 emails/hour for the whole project.
+
+7. Phone reminders (optional): `node scripts/vapid.mjs` prints the keys. Public key → `VITE_VAPID_PUBLIC_KEY` in `.env.local` and Netlify; the other three plus `APP_URL` → Supabase Edge Function secrets. `supabase functions deploy nudge --no-verify-jwt`, then run a filled-in copy of `supabase/nudge-cron.example.sql` (never commit the secret). On iPhone, reminders need the Home Screen app.
+8. Automatic steps (optional): Pet tab → tap the pet's name → Connect Apple Health, and follow the recipe on the phone. Once built, share the Shortcut by iCloud link and set `VITE_STEPS_SHORTCUT_URL`.
 
 ## Storage (Supabase)
 
@@ -61,8 +70,9 @@ All rows are keyed by `user_id` (= `auth.uid()`, RLS-protected).
 
 - `workout_logs` — `(user_id, date)` → `done, miles, hr, rpe, notes, bonus, created_at, updated_at`. `bonus` = "went above & beyond", grows a rainbow flower.
 - `checkins` — `(user_id, date)` → `mood, energy` (1–10).
-- `profiles` — `user_id` → `plan` (`sf27` default | `napa27`; read-only in the app, changed only by SQL), `theme` (`light|dark|null` = system), `garden_seen` (`{ [isoDate]: bloomState }` as of the last Garden visit; drives the new-flower celebration), `bouquets_seen` (`{ [week]: "bouquet"|"gold" }`, `null` until the first Garden visit, which records existing bouquets silently). (`updates_seen` from migration 0002 is no longer used — dismissals are per device now.)
-- localStorage holds only the Supabase auth session (managed by supabase-js) and `sfm27.updates.seen.v1` (developer notes dismissed on this device). On the `/demo/` page it also holds `sfm27.demo.v1` (`{ log, checkins, profile }`), and nothing goes to Supabase.
+- `profiles` — `user_id` → `plan` (`sf27` default | `napa27`; read-only in the app, changed only by SQL), `theme` (`light|dark|null` = system), `garden_seen` (`{ [isoDate]: bloomState }` as of the last Garden visit; drives the new-flower celebration), `bouquets_seen` (`{ [week]: "bouquet"|"gold" }`, `null` until the first Garden visit, which records existing bouquets silently). `welcome_seen` (been through the welcome guide). (`updates_seen` from migration 0002 is no longer used — dismissals are per device now.)
+- Pet tables are shared by a "home" of at most two people: `homes`, `home_members`, `pets`, `pet_events` (append-only care log), and `activity_days` (one row per person per day: planned kind, result, miles, steps). `step_keys`, `push_subscriptions` and `push_log` are private.
+- localStorage holds only the Supabase auth session (managed by supabase-js), `sfm27.updates.seen.v1` (developer notes dismissed on this device) and `sfm27.pet.seen.v1` (pet scenes watched on this device). On the `/demo/` page it also holds `sfm27.demo.v1` (`{ log, checkins, profile, pet }`), and nothing goes to Supabase. The playground uses `sfm27.playground.v1` and `sfm27.playground.clock.v1` (its moved clock).
 - Flow: `Boot` (components/Boot.tsx) waits for the session, then `loadAll()` fills the in-memory stores (`state/log.ts`); writes are optimistic and go through the queue in `state/sync.ts` (coalesced per row key `log:<date>` / `checkin:<date>` / `profile`, retried with backoff and on reconnect). Show per-row status with `useSaveStatus(key)` + `SaveStatus`; the header `SyncIndicator` covers the rest. Data refreshes on tab refocus when nothing is pending.
 - Backup/restore/reset lives in the Kayla tab (`exportAll` / `importAll` / `resetAll`, async). Backup text format is unchanged (`{ app, version: 1, log, checkins }`). Schema changes go in a new `supabase/migrations/000N_*.sql`.
 
@@ -75,6 +85,18 @@ All rows are keyed by `user_id` (= `auth.uid()`, RLS-protected).
 - Past rest days are never "missed"; streaks skip rest days.
 - **Garden:** flower state is derived from the log only (`bloomState` in `lib/garden.ts`) — never store flower state as data. Keep thresholds there (sprout < plan, rainbow ≥ plan + min(0.5 mi, 10%) or `bonus`). See DESIGN.md §6 Garden for drawing rules; new doodles go in `design-system/components/Flower.tsx`.
 - **Bouquet celebration** plays once per week and kind (`newBouquets`), only on the Garden tab with the day sheet closed. Animate with the Web Animations API, keep timings in DESIGN.md §6 in sync, and never change `Flower` drawings for it — move/scale clones only.
+- **Welcome guide** (`components/Welcome.tsx`): opens by itself once per person, saved in `profiles.welcome_seen` so another phone doesn't repeat it. Finishing, Skip, × and Escape all count as seen; closing the app halfway doesn't. "Replay the welcome guide" sits in the athlete tab → Account and in the pet's settings. Testing in Kayla's account uses up Kayla's first time: leave with the tab open, or put it back with `update profiles set welcome_seen = false`. Never shown in the demo.
+- **Pet:**
+  - Kayla chooses every pet, including after one leaves (`PLAN.picksPet`, `canPick()` in `state/pet.ts`). Jan's side shows `WaitForPet` and joins with the code. Don't enforce this with a database policy on `pets`: both phones re-save the pet's row, and Postgres checks insert rules on those too.
+  - Growth, meters, coins and mood are worked out by `petState` in `lib/pet.ts` from events + activity. Never store them; tune the constants at the top of that file and run `npm test`. Change event formats only in a backward-compatible way: old events are replayed forever.
+  - Rewards (levels, stickers, quests, relay prizes) are `claim` events; `claimCoins` in `data/petGoals.ts` says what each pays, once per item. `basket()` lists what's waiting.
+  - Quests and stickers never ask for more than the plan, count rest like running, never compare the two people, and never expire. `npm test` checks every week of both plans.
+  - New movement: add the poses to `pixel/motion.ts` and, if the pet does it by itself, its weight to `lib/petLife.ts`; run `npm test` and look at it on all eight animals at `/demo/?sprites`. See DESIGN.md §6 Pet.
+  - Prices, stop distances and stage XP are balanced by `scripts/test-pet-year.mjs`: after changing any, run it and read the summary lines. Without a plan, each week's first two missed days count as rest (`freeRestDays`).
+  - The partner sees `activity_days` only. Never copy notes, heart rate, RPE or mood into it, and never let one person read the other's `workout_logs`.
+  - A planned rest day meets the goal by itself. Steps never lower anything. Neglect: empty tummy → 24h weak → 48h packed bag → 72h gone for good; the pet sitter pauses it.
+  - Reminder rules live in `supabase/functions/nudge/decide.ts` (one a day, four a week, 8am–9pm, silent after three unanswered). Keep them gentle and covered by `npm test`; redeploy the function after changing them.
+  - `resetAll` clears training data only; the pet belongs to both people.
 - Keep it dependency-light: React + `@supabase/supabase-js` only, no UI or router libraries.
 - Every data write goes through `state/log.ts` → `state/sync.ts`; never call `supabase.from(...)` from components. Anything that waits on the network needs a loading state (`Button loading`, `Spinner`) and an error state with a way to retry.
 - Icon-only buttons need a `label`; keep touch targets ≥ 40px.

@@ -5,6 +5,8 @@ import { SignInView } from "../views/SignInView";
 import { PLAN } from "../lib/plan";
 import { configError, friendlyError } from "../lib/supabase";
 import { clearLocal, loadAll } from "../state/log";
+import { loadPet } from "../state/pet";
+import { touchPush } from "../state/push";
 import { signOut, startAuth, useSession } from "../state/session";
 import { isIdle } from "../state/sync";
 import { useTheme } from "../state/useTheme";
@@ -46,7 +48,11 @@ export function Boot() {
   const fetchAll = useCallback(() => {
     setLoad({ state: "loading" });
     loadAll().then(
-      () => setLoad({ state: "ready" }),
+      () => {
+        setLoad({ state: "ready" });
+        void loadPet(); // never blocks the app: the Pet tab shows its own loading and errors
+        void touchPush();
+      },
       (e: unknown) => setLoad({ state: "error", message: friendlyError(e) }),
     );
   }, []);
@@ -63,7 +69,7 @@ export function Boot() {
   useEffect(() => {
     if (load.state !== "ready") return;
     const on = () => {
-      if (document.visibilityState === "visible" && isIdle()) loadAll().catch(() => {});
+      if (document.visibilityState === "visible" && isIdle()) loadAll().then(loadPet).then(touchPush).catch(() => {});
     };
     document.addEventListener("visibilitychange", on);
     return () => document.removeEventListener("visibilitychange", on);
