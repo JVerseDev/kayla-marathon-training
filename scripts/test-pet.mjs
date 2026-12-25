@@ -6,6 +6,12 @@ import { fileURLToPath } from "node:url";
 process.env.TZ = process.argv[2] || "America/Los_Angeles";
 const srv = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
 const P = await srv.ssrLoadModule("/src/lib/pet.ts");
+const G = await srv.ssrLoadModule("/src/lib/petGoals.ts");
+const R = await srv.ssrLoadModule("/src/lib/petRoad.ts");
+const GD = await srv.ssrLoadModule("/src/data/petGoals.ts");
+const RD = await srv.ssrLoadModule("/src/data/petRoad.ts");
+const CAT = await srv.ssrLoadModule("/src/data/petCatalog.ts");
+const PLANS = { j: (await srv.ssrLoadModule("/src/data/napa.ts")).NAPA_DAYS, k: (await srv.ssrLoadModule("/src/data/plan.generated.ts")).DAYS };
 const { iso, addDays, parseISO } = await srv.ssrLoadModule("/src/lib/dates.ts");
 const { decide } = await srv.ssrLoadModule("/supabase/functions/nudge/decide.ts");
 const W = await srv.ssrLoadModule("/supabase/functions/nudge/webpush.ts");
@@ -79,6 +85,123 @@ for (let i = 0; i < 231; i++) {
   for (const g of P.STAGES) if (s.xp >= g.xp) grown[g.id] ??= i + 1;
 }
 ok("two steady people: junior in ~1 week, adult in ~9, champion in ~24", grown.junior <= 10 && grown.adult >= 49 && grown.adult <= 77 && grown.champion >= 147 && grown.champion <= 189, JSON.stringify(grown));
+
+/* ---------- part two: levels, stickers, quests, road, friends, treats ---------- */
+
+const world = (events, activity, h = home) => ({ home: h, pet, events, activity });
+const solo = { ...home, members: [home.members[0]] };
+const plain = P.WELCOME_COINS;
+const noon = "2026-12-26T12:00:00";
+const coinsOf = (events, activity = [], now = noon) => st(events, activity, now).coins;
+
+s = st([hatch, ev("play", noon, { amount: 9 }), ev("play", noon, { amount: 9, item: "dash:40" }), ev("play", noon, { amount: 9, item: "dash:41" }), ev("play", noon, { amount: 9, userId: "k" })], [], noon);
+ok("two games a day pay, for each person", s.coins === plain + 27, s.coins);
+const claim = (item, o) => ev("claim", noon, { item, ...o });
+ok("a claim pays once, even from both phones", coinsOf([claim("level:2"), claim("level:2", { userId: "k" })]) === plain + GD.LEVEL_COINS);
+ok("a claim nobody knows pays nothing", coinsOf([claim("level:1"), claim("sticker:nope:0"), claim("sticker:miles:9"), claim("quest:2026-12-21:7"), claim("gold")]) === plain);
+ok("levels start again with a new pet", coinsOf([claim("level:2"), claim("level:2", { petId: "older" })]) === plain + 2 * GD.LEVEL_COINS);
+
+/* no plan: two days a week count as rest, once they're over */
+const idle = (now, activity = []) => P.freeRestDays(home, activity, now);
+ok("no plan: today never counts as rest yet", !idle("2027-01-04").has("j2027-01-04") && idle("2027-01-05").has("j2027-01-04"));
+ok("no plan: two rest days each week, no more", [...idle("2027-01-18")].filter((k) => k.startsWith("j2027-01-0") && k >= "j2027-01-04").length === 2);
+ok("no plan: a day with a workout or 10,000 steps doesn't use one up", idle("2027-01-11", [act("j", "2027-01-04", { plan: "none", result: "bloom" }), act("j", "2027-01-05", { plan: "none", steps: 10400 })]).has("j2027-01-07"));
+ok("a planned workout is never turned into rest", !idle("2027-01-11", [act("j", "2027-01-04")]).has("j2027-01-04"));
+
+/* room */
+const place = (item) => ev("place", noon, { item });
+s = st([ev("buy", noon, { item: "rg-heart", amount: 5 }), place("rug:rg-heart"), place("wall:rg-heart"), place("corner:co-tent"), place("shelf1:"), place("wallpaper:")], [], noon);
+ok("the room takes what you own, where it fits", s.room.rug === "rg-heart" && s.room.wall === "wa-bib" && !s.room.corner && !s.room.shelf1 && s.room.wallpaper === "wp-home", JSON.stringify(s.room));
+s = st([ev("buy", noon, { item: "th-beach", amount: 5 }), place("corner:co-beach")], [], noon);
+ok("a theme brings all its pieces", CAT.themePieces("th-beach").length === 4 && CAT.themePieces("th-beach").every((d) => s.owned.has(d.id)) && s.room.corner === "co-beach");
+
+/* real-life treats */
+const offer = ev("offer", "2026-12-26T09:00:00", { item: "Breakfast in bed", amount: 25 });
+const redeem = ev("redeem", "2026-12-26T10:00:00", { userId: "k", item: offer.id });
+s = st([offer, redeem, ev("used", "2026-12-26T11:00:00", { userId: "k", item: redeem.id }), ev("used", "2026-12-26T11:30:00", { item: redeem.id }), ev("retract", "2026-12-26T11:40:00", { item: offer.id })], [], noon);
+ok("a treat costs its price and can be used once", s.coins === plain - 25 && s.vouchers.length === 1 && s.vouchers[0].usedOn === "2026-12-26" && s.vouchers[0].from === "j" && s.vouchers[0].owner === "k");
+ok("taking a treat off the shelf keeps vouchers already bought", s.offers.length === 0 && s.vouchers[0].title === "Breakfast in bed");
+ok("redeeming something that was never offered does nothing", coinsOf([ev("redeem", noon, { item: "nope" })]) === plain);
+
+/* the road and friends */
+const far = [act("j", "2026-12-25", { result: "bloom", miles: 13 }), act("k", "2026-12-26", { result: "bloom", miles: 21, steps: 12000 })];
+s = st([], far, noon);
+ok("the road counts everyone's miles, plus 1 for 10,000 steps", s.road.miles === 35 && s.road.arrivals.length === 2 && s.road.next.id === "reyes" && s.owned.has("sv-bridge"));
+s = st([], [act("k", "2027-07-25", { cat: "race", result: "bloom", miles: 26.2 })], "2027-07-25T20:00:00");
+ok("the SF race brings the pet home from anywhere", s.road.home && s.road.arrivals.at(-1).stop.id === "sf");
+ok("stops are in order, and every souvenir and friend exists", RD.STOPS.every((x, i) => (!i || x.at > RD.STOPS[i - 1].at) && CAT.decorById(x.souvenir) && (!x.friend || RD.friendById(x.friend))) && RD.FRIENDS.every((f) => CAT.decorById(f.keepsake)));
+const here = RD.STOPS.map((stop) => ({ stop, date: "2026-12-25" }));
+const visits = Array.from({ length: 210 }, (_, i) => iso(addDays(parseISO("2026-12-28"), i))).map((d) => R.visitorOn(home, here, d));
+ok("friends drop by twice a week, and all of them come", visits.filter(Boolean).length === 60 && new Set(visits.filter(Boolean).map((f) => f.id)).size === RD.FRIENDS.length, `${visits.filter(Boolean).length}, ${new Set(visits.filter(Boolean).map((f) => f.id)).size}`);
+const snack = (day, userId) => ev("friend", day + "T12:00:00", { userId, item: "seal:apple" });
+s = st([ev("buy", "2026-12-24T12:00:00", { item: "apple", amount: 5 }), snack("2026-12-25", "j"), snack("2026-12-25", "j"), snack("2026-12-25", "k")], [], noon);
+ok("one snack each per visit, from the pantry", s.snacks.seal === 2 && s.pantry.apple === 0 && !s.owned.has("kp-beachball"));
+s = st([snack("2026-12-25", "j"), snack("2026-12-25", "k"), snack("2026-12-26", "j")], [], noon);
+ok("the third snack earns a keepsake", s.owned.has("kp-beachball"));
+
+/* relay */
+const leg = (day, userId, n) => ev("play", day + "T12:00:00", { userId, item: "relay:" + n, amount: 5 });
+let rel = G.relays(world([leg("2026-12-24", "j", 9), leg("2026-12-24", "j", 30), leg("2026-12-24", "k", 9), leg("2026-12-25", "k", 5)], []));
+ok("a relay is one leg each", rel[0].done && rel[0].total === 18 && rel[0].won && !rel[1].done);
+ok("the next target is just under what the team usually does", rel[1].target === 16);
+ok("someone alone runs both legs", G.relays(world([leg("2026-12-24", "j", 9), leg("2026-12-24", "j", 9)], [], solo))[0].done);
+
+/* quests: for every week of both real plans, never more than what's planned */
+const season = [];
+for (const u of ["j", "k"]) for (const d of PLANS[u]) if (d.date >= "2026-12-24") season.push(act(u, d.date, { cat: d.cat, plan: d.cat === "rest" ? "rest" : "session" }));
+let tooMuch = [];
+let differs = 0;
+const kinds = new Set();
+for (const h of [home, solo])
+  for (let m = "2026-12-21"; m <= "2027-08-02"; m = iso(addDays(parseISO(m), 7))) {
+    const w = world([], season.filter((a) => h === home || a.userId === "j"), h);
+    const q = G.questsFor(w, m, m);
+    const sun = iso(addDays(parseISO(m), 6));
+    if (JSON.stringify(q.map((x) => [x.label, x.need])) !== JSON.stringify(G.questsFor(w, m, sun).map((x) => [x.label, x.need]))) differs++;
+    q.forEach((x) => kinds.add(x.label.replace(/\d+/g, "#")));
+    const sessions = w.activity.filter((a) => a.date >= m && a.date <= sun && a.plan === "session").length;
+    if (q.length !== 3 || (sessions && q[0].need > sessions)) tooMuch.push(m);
+    if (h === solo && q.some((x) => /between you|together|high-five|relay|letter/i.test(x.label))) tooMuch.push(m + " solo");
+    if (w.activity.some((a) => a.date >= m && a.date <= sun && a.cat === "race") && !/rest/i.test(q[1].label)) tooMuch.push(m + " race week");
+  }
+ok("quests: three a week, never more than the plan, only rest in race week", !tooMuch.length, tooMuch.join(" "));
+ok("quests stay the same all week", differs === 0, differs);
+ok("quests vary", kinds.size >= 10, [...kinds].join(" · "));
+
+/* stickers */
+ok("36 stickers, 6 of them secret, with ids and icons of their own", GD.STICKERS.length === 36 && GD.STICKERS.filter((x) => x.page === "secret").length === 6 && new Set(GD.STICKERS.map((x) => x.id)).size === 36);
+const all = (id, w, now = noon) => G.stickerBook(w, P.petState(w, at(now).getTime(), now.slice(0, 10)), now.slice(0, 10)).find((x) => x.sticker.id === id);
+const doneAt = (t) => at(t).toISOString();
+const pairRun = [act("j", "2026-12-26", { result: "bloom", doneAt: doneAt("2026-12-26T09:00:00") }), act("k", "2026-12-26", { result: "bloom", doneAt: doneAt("2026-12-26T09:08:00") })];
+ok("secret: in sync", all("insync", world([], pairRun)).tier === 1 && all("insync", world([], [pairRun[0]])).tier === 0);
+ok("secret: straight to the tub", all("bubbles", world([ev("bath", "2026-12-26T09:20:00")], [pairRun[0]])).tier === 1);
+ok("secret: sweet dreams", all("sleepy", world([ev("pet", "2026-12-25T23:30:00")], [])).tier === 1 && all("sleepy", world([ev("pet", "2026-12-25T13:30:00")], [])).tier === 0);
+ok("secret: great minds", all("twins", world([ev("feed", noon, { item: "apple" }), ev("feed", noon, { item: "apple", userId: "k" })], [])).tier === 1);
+ok("secret: twenty-six and a bit", all("exact26", world([ev("play", noon, { item: "dash:26" })], [])).tier === 1);
+const dress = ["head:yuzu", "face:glasses", "neck:scarf", "body:tutu", "back:cape", "feet:socks"];
+s = all("dressed", world([hatch, ...dress.flatMap((d) => [ev("buy", noon, { item: d.split(":")[1], amount: 1 }), ev("equip", noon, { item: d })])], []));
+ok("secret: head to toe", s.tier === 1, s.value);
+ok("someone alone never sees stickers for two", G.stickerBook(world([], [], solo), P.petState(world([], [], solo), at(noon).getTime(), "2026-12-26"), "2026-12-26").every((x) => !x.sticker.pair));
+ok("a sticker already collected stays, even if the number drops", all("miles", world([claim("sticker:miles:0")], [])).tier === 1);
+const w1 = world([hatch], [act("j", "2026-12-25", { result: "bloom", miles: 26, cat: "long" })]);
+const waiting = G.basket(w1, P.petState(w1, at(noon).getTime(), "2026-12-26"), "2026-12-26");
+const paid = world([hatch, ...waiting.map((r) => claim(r.item))], w1.activity);
+ok("the basket empties, and pays what it says", waiting.length > 1 && waiting.every((r) => r.coins > 0) && !G.basket(paid, P.petState(paid, at(noon).getTime(), "2026-12-26"), "2026-12-26").length && P.petState(paid, at(noon).getTime(), "2026-12-26").coins === P.petState(w1, at(noon).getTime(), "2026-12-26").coins + waiting.reduce((x, r) => x + r.coins, 0));
+
+/* personality */
+const adult = ev("evolve", "2027-02-25T12:00:00", { item: "adult" });
+const months = Array.from({ length: 60 }, (_, i) => iso(addDays(parseISO("2026-12-26"), i)));
+ok("no personality before it grows up", G.traitOf(world([hatch], [])) === undefined);
+ok("raised on naps by default", G.traitOf(world([hatch, adult], [])) === "napper");
+ok("raised on cuddles", G.traitOf(world([hatch, adult, ...months.flatMap((d) => ["j", "k"].flatMap((userId) => [1, 2, 3].map((x) => ev("pet", d + "T1" + x + ":00:00", { userId }))))], [])) === "cuddler");
+ok("raised on snacks", G.traitOf(world([hatch, adult, ...months.map((d) => ev("feed", d + "T12:00:00", { item: "apple" }))], [])) === "foodie");
+ok("raised on morning runs", G.traitOf(world([hatch, adult], months.map((d) => act("j", d, { result: "bloom", doneAt: doneAt(d + "T07:30:00") })))) === "earlybird");
+
+/* the catalog */
+const ids = [...CAT.ACCESSORIES, ...CAT.FOODS, ...CAT.DECOR, ...CAT.THEMES].map((x) => x.id);
+ok("every id in the shop is unique", new Set(ids).size === ids.length);
+ok("sets and monthly shelves only name real things", CAT.SETS.every((x) => x.items.every((i) => CAT.ACCESSORIES.some((a) => a.id === i))) && Object.values(CAT.FEATURED).flat().every((i) => ids.includes(i)) && Object.keys(P.monthlyShelf("2027-02-10")).length === 4);
+ok("every animal's favorite snack is sold", CAT.SPECIES.every((x) => CAT.foodById(x.favorite)?.price === 12));
 
 /* ---------- reminders: what and when ---------- */
 

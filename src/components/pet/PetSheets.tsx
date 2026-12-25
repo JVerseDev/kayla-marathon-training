@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Button, Chip, Icon, PixelItem, PixelSprite, Sheet, TextField, cx, type PetLook } from "../../design-system";
 import { ACCESSORIES, FOODS, KIBBLE, SITTER, SLOT_LABEL, foodById, speciesInfo, type Accessory, type Food } from "../../data/petCatalog";
+import { ACCESSORY_ART } from "../../design-system/pixel/accessories";
+import { ITEM_ART } from "../../design-system/pixel/items";
 import { dailySpecials, type PetState } from "../../lib/pet";
 import { petDo, renamePet } from "../../state/pet";
 
@@ -60,7 +62,8 @@ export function ShopSheet({ open, onClose, state, look, today, tab: initial = "f
     setSaid(`Got it: ${name}`);
   };
   const model: PetLook = look.stage === "egg" ? { species: look.species, stage: "junior" } : look;
-  const forSale = ACCESSORIES.filter((a) => a.price);
+  // Nothing goes on the shelf before it has been drawn.
+  const forSale = ACCESSORIES.filter((a) => a.price && ACCESSORY_ART[a.id]);
   const price = (a: Accessory) => specials[a.id] ?? a.price!;
   // Specials first, then cheapest.
   const outfits = [...forSale].sort((a, b) => Number(!!specials[b.id]) - Number(!!specials[a.id]) || a.price! - b.price!);
@@ -80,7 +83,7 @@ export function ShopSheet({ open, onClose, state, look, today, tab: initial = "f
 
       {tab === "food" && (
         <div className="pet-grid">
-          {[...FOODS].sort((a, b) => Number(b.id === fav) - Number(a.id === fav)).map((f) => (
+          {FOODS.filter((f) => ITEM_ART[f.id]).sort((a, b) => Number(b.id === fav) - Number(a.id === fav)).map((f) => (
             <button type="button" className={cx("pet-tile", f.id === fav && "pet-tile--fav")} key={f.id} disabled={state.coins < f.price} onClick={() => buy(f.id, f.price, f.name)}>
               <PixelItem id={f.id} scale={3} />
               <b>{f.name}</b>

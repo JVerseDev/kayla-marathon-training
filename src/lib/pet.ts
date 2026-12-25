@@ -1,9 +1,14 @@
-import { ACCESSORIES, KIBBLE, RACE_MEDALS, SITTER, foodById, speciesInfo } from "../data/petCatalog";
+import { ACCESSORIES, FEATURED, HOME_ROOM, KIBBLE, RACE_MEDALS, SITTER, decorById, foodById, isFree, speciesInfo, spotOf, themeById, themePieces, type Place, type RoomPlaces } from "../data/petCatalog";
+import { claimCoins, levelOf } from "../data/petGoals";
 import type { Slot, Wear } from "../design-system/pixel/accessories";
 import type { StageId } from "../design-system/pixel/compose";
 import type { SpeciesId } from "../design-system/pixel/species";
 import type { Category } from "../data/types";
 import { addDays, diffDays, iso, parseISO } from "./dates";
+import { keepsakesFrom, mondayOf, roadOf, snacksShared, type Road } from "./petRoad";
+import { seeded } from "./seeded";
+
+export { seeded };
 
 /**
  * The pet game's rules. Pure: everything (growth, meters, coins, mood) is worked out from what people
@@ -18,12 +23,12 @@ export const STAGES: Array<{ id: StageId; xp: number; label: string }> = [
   { id: "baby", xp: 20, label: "Baby" },
   { id: "junior", xp: 250, label: "Junior" },
   { id: "adult", xp: 2600, label: "Adult" },
-  { id: "champion", xp: 7000, label: "Champion" },
+  { id: "champion", xp: 6500, label: "Champion" },
 ];
 export const STEP_GOAL = 10000;
 const STEP_HALF = 5000;
 const WELCOME_XP = 6;
-const WELCOME_COINS = 30;
+export const WELCOME_COINS = 30;
 /** Waking hours from a full tummy to an empty one. */
 const TUMMY_HOURS = 30;
 const HEART_HOURS = 72;
@@ -40,6 +45,11 @@ const STEPS_PER_TICKET = 2500;
 /** Unopened team chests stay claimable this long. */
 const CHEST_DAYS = 7;
 const RADIANT_GLOW = 75;
+/** Games that pay coins, per person per day. The rest are for fun and records. */
+export const PAID_GAMES = 2;
+const COINS_PER_GAME = 10;
+/** Days a week that count as rest by themselves for someone without a plan. */
+const FREE_REST = 2;
 
 /* ---------- shapes ---------- */
 
@@ -65,7 +75,15 @@ export interface PetRow {
   adoptedOn: string;
   departedAt?: string | null;
 }
-export type EventKind = "evolve" | "feed" | "pet" | "bath" | "play" | "buy" | "equip" | "gift" | "chest" | "sitter" | "cheer";
+/**
+ * What `item` holds: evolve `stage[:radiant]` · feed food · play `dash:62` or `relay:40` (none = Treat Dash) · buy anything in the catalog ·
+ * equip `slot:id` · chest date · cheer who · claim see claimCoins · place `spot:id` · friend `friend:food` · mail the text ·
+ * offer the treat's name (amount = price) · retract offer event · redeem offer event · used redeem event.
+ * Old events are replayed forever: add kinds and formats, never change them.
+ */
+export type EventKind =
+  | "evolve" | "feed" | "pet" | "bath" | "play" | "buy" | "equip" | "gift" | "chest" | "sitter" | "cheer"
+  | "claim" | "place" | "friend" | "mail" | "offer" | "retract" | "redeem" | "used";
 export interface PetEvent {
   id: string;
   petId: string;
@@ -141,7 +159,35 @@ export interface PetState {
   age: number;
   /** Dates with a team chest still to open, oldest first. */
   chests: string[];
+  level: number;
+  /** Days on which everyone met their goal. */
+  teamDays: number;
+  room: RoomPlaces;
+  road: Road;
+  /** Snacks shared with each visiting friend. */
+  snacks: Record<string, number>;
+  /** Claims already paid (see claimCoins). Levels belong to this pet, the rest to the home. */
+  claimed: Set<string>;
+  offers: Offer[];
+  vouchers: Voucher[];
   today: DayScore;
+}
+
+/** A real-life treat someone wrote for the other person. */
+export interface Offer {
+  id: string;
+  by: string;
+  title: string;
+  price: number;
+}
+export interface Voucher {
+  id: string;
+  title: string;
+  /** Who bought it, and who has to deliver. */
+  owner: string;
+  from: string;
+  day: string;
+  usedOn?: string;
 }
 
 /* ---------- small helpers ---------- */
@@ -150,15 +196,6 @@ const H = 36e5;
 const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
 const ms = (s: string) => new Date(s).getTime();
 
-/** Same text → same number in 0–1, on every phone. */
-export function seeded(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  h ^= h >>> 15;
-  h = Math.imul(h, 2246822507);
-  h ^= h >>> 13;
-  return (h >>> 0) / 4294967296;
-}
 export const giftCoins = (day: string, userId: string) => 1 + Math.floor(seeded(`gift ${day} ${userId}`) * 8);
 /** 5–25, with the big ones rarer. */
 export const chestCoins = (day: string, homeId: string) => 5 + Math.floor(Math.pow(seeded(`chest ${day} ${homeId}`), 1.7) * 21);
@@ -182,7 +219,7 @@ function offsetMin(tz: string, t: number): number {
   }
   return v;
 }
-const localHour = (tz: string, t: number) => {
+export const localHour = (tz: string, t: number) => {
   const l = t + offsetMin(tz, t) * 60000;
   return (((l % 864e5) + 864e5) % 864e5) / H;
 };
@@ -258,8 +295,29 @@ export function effort(a: Activity): { xp: number; coins: number } {
   return { xp, coins };
 }
 
+/**
+ * Rest for people without a plan: each week (Monday to Sunday) the first two days that would have been missed count as rest,
+ * once they're over. Keys are `userId + date`.
+ */
+export function freeRestDays(home: Home, activity: Activity[], today: string): Set<string> {
+  const by = new Map(activity.map((a) => [a.userId + a.date, a]));
+  const out = new Set<string>();
+  home.members.forEach((m) => {
+    let week = "";
+    let used = 0;
+    for (let d = parseISO(m.joinedOn), date = iso(d); date < today; d = addDays(d, 1), date = iso(d)) {
+      const a = by.get(m.id + date);
+      if ((a && a.plan !== "none") || goalMet(a)) continue;
+      const mon = mondayOf(date);
+      if (mon !== week) (week = mon), (used = 0);
+      if (used++ < FREE_REST) out.add(m.id + date);
+    }
+  });
+  return out;
+}
+
 /** Every day from `from` to `to`: who met their goal, the 7-day glow and what the day earned. */
-function scoreDays(home: Home, activity: Activity[], from: string, to: string, today: string): DayScore[] {
+function scoreDays(home: Home, activity: Activity[], free: Set<string>, from: string, to: string, today: string): DayScore[] {
   const by = new Map(activity.map((a) => [a.userId + a.date, a]));
   const n = diffDays(parseISO(to), parseISO(from));
   const raw: Array<{ date: string; score: number | null }> = [];
@@ -268,14 +326,15 @@ function scoreDays(home: Home, activity: Activity[], from: string, to: string, t
     const date = iso(addDays(parseISO(from), i));
     const here = home.members.filter((m) => m.joinedOn <= date);
     const acts = here.map((m) => by.get(m.id + date));
-    const mean = here.length ? acts.reduce((s, a) => s + consistency(a), 0) / here.length : 0;
+    const rests = here.map((m) => free.has(m.id + date));
+    const mean = here.length ? acts.reduce((s, a, k) => s + (rests[k] ? 1 : consistency(a)), 0) / here.length : 0;
     // Today only counts once there's something to count, so the glow doesn't dip every morning.
     raw.push({ date, score: date === today && mean === 0 ? null : mean });
     const week = raw.slice(-7).filter((r) => r.score !== null);
     // Days before the pet arrived are neutral.
     const missing = Math.max(0, 7 - raw.length);
     const glow = (week.reduce((s, r) => s + r.score!, 0) + missing * 0.6) / (week.length + missing);
-    const team = here.length > 0 && acts.every(goalMet);
+    const team = here.length > 0 && acts.every((a, k) => rests[k] || goalMet(a));
     const e = acts.reduce((s, a) => (a ? { xp: s.xp + effort(a).xp, coins: s.coins + effort(a).coins } : s), { xp: 0, coins: 0 });
     out.push({ date, team, glow: Math.round(glow * 100), xp: Math.round((e.xp + (team ? 6 : 0)) * (1 + 0.25 * glow)), coins: e.coins });
   }
@@ -361,7 +420,8 @@ export function petState({ home, pet, events, activity }: World, now: number, to
 
   /* growth */
   const lastDay = departedAt !== undefined ? min(iso(new Date(departedAt)), today) : today;
-  const petDays = scoreDays(home, activity, min(pet.adoptedOn, lastDay), lastDay, today);
+  const free = freeRestDays(home, activity, today);
+  const petDays = scoreDays(home, activity, free, min(pet.adoptedOn, lastDay), lastDay, today);
   const xp = WELCOME_XP + petDays.reduce((s, d) => s + d.xp, 0);
   const evolved = mine.filter((e) => e.kind === "evolve");
   const stageIdx = evolved.reduce((m, e) => Math.max(m, STAGES.findIndex((s) => s.id === e.item?.split(":")[0])), 0);
@@ -374,13 +434,17 @@ export function petState({ home, pet, events, activity }: World, now: number, to
   const glow = petDays[petDays.length - 1]?.glow ?? 60;
 
   /* coins, pantry and closet belong to the home, so they outlive a pet */
-  const homeDays = scoreDays(home, activity, min(home.startedOn, today), today, today);
+  const homeDays = scoreDays(home, activity, free, min(home.startedOn, today), today, today);
   let coins = WELCOME_COINS + homeDays.reduce((s, d) => s + d.coins, 0);
   const pantry: Record<string, number> = {};
   const owned = new Set<string>();
   const once = new Set<string>();
   const opened = new Set<string>();
   const first = (key: string) => !once.has(key) && !!once.add(key);
+  const claimed = new Set<string>();
+  const games = new Map<string, number>();
+  const offers = new Map<string, Offer>();
+  const vouchers = new Map<string, Voucher>();
   all.forEach((e) => {
     const n = e.amount ?? 0;
     if (e.kind === "gift" && first("gift" + e.userId + e.day)) coins += giftCoins(e.day, e.userId);
@@ -388,7 +452,28 @@ export function petState({ home, pet, events, activity }: World, now: number, to
       opened.add(e.item);
       coins += chestCoins(e.item, home.id);
     }
-    if (e.kind === "play") coins += clamp(n, 0, 10);
+    if (e.kind === "play") {
+      const key = e.userId + e.day;
+      const played = games.get(key) ?? 0;
+      games.set(key, played + 1);
+      if (played < PAID_GAMES) coins += clamp(n, 0, COINS_PER_GAME);
+    }
+    if (e.kind === "claim" && e.item && first("claim" + e.item + (e.item.startsWith("level:") ? e.petId : ""))) {
+      coins += claimCoins(e.item);
+      if (!e.item.startsWith("level:") || e.petId === pet.id) claimed.add(e.item);
+    }
+    if (e.kind === "offer" && e.item) offers.set(e.id, { id: e.id, by: e.userId, title: e.item, price: clamp(Math.round(n), 1, 5000) });
+    if (e.kind === "redeem" && e.item) {
+      const o = offers.get(e.item);
+      if (o) {
+        coins -= o.price;
+        vouchers.set(e.id, { id: e.id, title: o.title, owner: e.userId, from: o.by, day: e.day });
+      }
+    }
+    if (e.kind === "used" && e.item) {
+      const v = vouchers.get(e.item);
+      if (v && !v.usedOn) v.usedOn = e.day;
+    }
     if (e.kind === "sitter") coins -= SITTER.price;
     if (e.kind === "buy" && e.item) {
       if (foodById(e.item)) {
@@ -398,10 +483,14 @@ export function petState({ home, pet, events, activity }: World, now: number, to
         // Both bought the same hat at once: only pay for one.
         coins -= n;
         owned.add(e.item);
+        if (themeById(e.item)) themePieces(e.item).forEach((d) => owned.add(d.id));
       }
     }
-    if (e.kind === "feed" && e.item && e.item !== KIBBLE.id) pantry[e.item] = Math.max(0, (pantry[e.item] ?? 0) - 1);
+    const eaten = e.kind === "feed" ? e.item : e.kind === "friend" ? e.item?.split(":")[1] : undefined;
+    if (eaten && eaten !== KIBBLE.id) pantry[eaten] = Math.max(0, (pantry[eaten] ?? 0) - 1);
   });
+  // Taken off the shelf. Vouchers already bought stay good.
+  all.forEach((e) => e.kind === "retract" && e.item && offers.delete(e.item));
   const since0 = activity.filter((a) => a.date >= home.startedOn && a.date <= today);
   const teamMiles = since0.reduce((s, a) => s + a.miles, 0);
 
@@ -415,6 +504,21 @@ export function petState({ home, pet, events, activity }: World, now: number, to
   if (streak.best >= 7) owned.add("streakbow");
   if (all.some((e) => e.kind === "evolve" && e.item?.startsWith("champion"))) owned.add("laurel");
   since0.forEach((a) => a.cat === "race" && a.result && RACE_MEDALS[a.date] && owned.add(RACE_MEDALS[a.date]));
+
+  const road = roadOf(home, activity, today);
+  road.arrivals.forEach((a) => a.stop.souvenir && owned.add(a.stop.souvenir));
+  const snacks = snacksShared(all);
+  keepsakesFrom(snacks).forEach((f) => owned.add(f.keepsake));
+
+  /* the room belongs to the home, too */
+  const room: RoomPlaces = { ...HOME_ROOM };
+  all.forEach((e) => {
+    if (e.kind !== "place" || !e.item) return;
+    const [place, id] = e.item.split(":") as [Place, string];
+    const d = id ? decorById(id) : undefined;
+    if (d && d.spot === spotOf(place) && (isFree(d) || owned.has(id))) room[place] = id;
+    else if (!id && spotOf(place) !== "wallpaper" && spotOf(place) !== "floor") delete room[place];
+  });
 
   const wear: Wear = {};
   mine.forEach((e) => {
@@ -475,6 +579,14 @@ export function petState({ home, pet, events, activity }: World, now: number, to
     age: diffDays(parseISO(lastDay), parseISO(min(pet.adoptedOn, lastDay))) + 1,
     chests: homeDays.filter((d) => d.team && !opened.has(d.date) && diffDays(parseISO(today), parseISO(d.date)) < CHEST_DAYS).map((d) => d.date),
     today: homeDays[homeDays.length - 1],
+    level: levelOf(xp),
+    teamDays: homeDays.filter((d) => d.team).length,
+    room,
+    road,
+    snacks,
+    claimed,
+    offers: [...offers.values()],
+    vouchers: [...vouchers.values()],
   };
 }
 
@@ -506,6 +618,9 @@ export function myDay(world: World, me: string, today: string) {
     gift: n("gift") === 0,
     cheer: n("cheer") === 0,
     tickets: Math.max(0, tickets - n("play")),
+    /** Games left today that pay coins. */
+    paidGames: Math.max(0, PAID_GAMES - n("play")),
+    letter: n("mail") === 0,
     stepsToTicket: STEPS_PER_TICKET - ((act?.steps ?? 0) % STEPS_PER_TICKET),
   };
 }
@@ -514,4 +629,14 @@ export function myDay(world: World, me: string, today: string) {
 export function dailySpecials(day: string): Record<string, number> {
   const pool = ACCESSORIES.filter((a) => a.price).sort((a, b) => seeded(day + a.id) - seeded(day + b.id));
   return Object.fromEntries(pool.slice(0, 3).map((a) => [a.id, Math.round((a.price! * 0.75) / 5) * 5]));
+}
+
+/** This month's front shelf, 25% off. Everything on it is sold all year at its full price. */
+export function monthlyShelf(day: string): Record<string, number> {
+  return Object.fromEntries(
+    (FEATURED[Number(day.slice(5, 7))] ?? []).flatMap((id) => {
+      const price = ACCESSORIES.find((a) => a.id === id)?.price ?? decorById(id)?.price ?? themeById(id)?.price;
+      return price ? [[id, Math.round((price * 0.75) / 5) * 5]] : [];
+    }),
+  );
 }

@@ -14,7 +14,7 @@ React + TypeScript (Vite) app that shows Kayla Zamora's 33-week SF Marathon plan
 npm run dev     # http://localhost:5183
 npm run data    # regenerate src/data/plan.generated.ts from data/*.csv
 npm run build   # type-check + production build to dist/
-npm test        # pet game rules + reminder rules and encryption (scripts/test-pet.mjs)
+npm test        # pet game rules + reminder rules and encryption (scripts/test-pet.mjs), then a whole simulated season (scripts/test-pet-year.mjs)
 ```
 
 Supabase env: copy `.env.example` → `.env.local` and fill in `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (restart `npm run dev` after). Without them the app shows a setup screen.
@@ -36,8 +36,8 @@ Supabase env: copy `.env.example` → `.env.local` and fill in `VITE_SUPABASE_UR
 ```
 src/
   design-system/   tokens.css, base.css, components.css, icons.tsx, category.ts, components/*, index.ts, pixel/* (the pet's art, drawn in code: painter, species, accessories, items, room, compose, render)
-  data/            types.ts, plan.generated.ts, napa.ts (Jan's plan + playbook tables), updates.ts (developer notes, newest first), petCatalog.ts (species, food, outfits, prices), petLines.ts (what the pet says)
-  lib/             mode.ts (DEMO flag for /demo/), supabase.ts (client + configError), dates.ts (local-date helpers), plan.ts (PLAN/setPlan, status/weekStats/totals/streak, ZONES, parseCircuit), fuel.ts, weather.ts (Open-Meteo current conditions, WMO code → kind/label, geolocation), garden.ts (bloomState, SPECIES, gardenStats, weekBouquet, weekBouquetSummary, newBouquets), pet.ts (all game rules, pure)
+  data/            types.ts, plan.generated.ts, napa.ts (Jan's plan + playbook tables), updates.ts (developer notes, newest first), petCatalog.ts (species, food, outfits, room pieces, themes, prices), petGoals.ts (levels, tricks, stickers, personality, what a claim pays), petRoad.ts (stops and friends), petLines.ts (what the pet says)
+  lib/             mode.ts (DEMO flag for /demo/), supabase.ts (client + configError), dates.ts (local-date helpers), plan.ts (PLAN/setPlan, status/weekStats/totals/streak, ZONES, parseCircuit), fuel.ts, weather.ts (Open-Meteo current conditions, WMO code → kind/label, geolocation), garden.ts (bloomState, SPECIES, gardenStats, weekBouquet, weekBouquetSummary, newBouquets), pet.ts (the pet's rules, pure), petRoad.ts (road, visiting friends), petGoals.ts (stickers, team quests, relay, the reward basket, personality), seeded.ts (same text → same random number on every phone)
   state/           store.ts (in-memory store), seenUpdates.ts (developer notes dismissed on this device), session.ts (auth: password sign-in, set password, email link/code fallback), sync.ts (write queue + save status), log.ts (load/write log, check-ins, profile, backup), useTheme.ts, useToday.ts, useWeather.ts (in-memory, refreshes every 30 min on focus; device location, falls back to SF), pet.ts (load/write the pet, activity mirror, usePet), petStore.ts, seenPet.ts (scenes watched on this device), steps.ts (Apple Health Shortcut key), push.ts (phone reminders), welcome.ts (when the welcome guide shows)
   components/      App-specific composites: Boot (splash/sign-in/load gate), DemoFrame (public demo inside a phone on desktop), SyncIndicator, UpdatesDialog (+ UpdateNote), Welcome (first-time guide), GreetingCard, WorkoutDetail, LogCard, CheckInCard, FuelCard, DayList, DaySheet, BridgeArt, BouquetCelebration, AppContext, pet/* (PetStage, PetSheets, PetCards, PetScenes, AdoptPet, TreatDash, PetConnect, PetTab, PetNote; dev only: PetDevStrip, SpriteGallery)
   views/           SignInView, TodayView, WeekView, CalendarView, PetView, PlanView, GardenView, KaylaView, JanView (Napa playbook; reuses Account + Backup from KaylaView)
@@ -86,6 +86,9 @@ All rows are keyed by `user_id` (= `auth.uid()`, RLS-protected).
 - **Pet:**
   - Kayla chooses every pet, including after one leaves (`PLAN.picksPet`, `canPick()` in `state/pet.ts`). Jan's side shows `WaitForPet` and joins with the code. Don't enforce this with a database policy on `pets`: both phones re-save the pet's row, and Postgres checks insert rules on those too.
   - Growth, meters, coins and mood are worked out by `petState` in `lib/pet.ts` from events + activity. Never store them; tune the constants at the top of that file and run `npm test`. Change event formats only in a backward-compatible way: old events are replayed forever.
+  - Rewards (levels, stickers, quests, relay prizes) are `claim` events; `claimCoins` in `data/petGoals.ts` says what each pays, once per item. `basket()` lists what's waiting.
+  - Quests and stickers never ask for more than the plan, count rest like running, never compare the two people, and never expire. `npm test` checks every week of both plans.
+  - Prices, stop distances and stage XP are balanced by `scripts/test-pet-year.mjs`: after changing any, run it and read the summary lines. Without a plan, each week's first two missed days count as rest (`freeRestDays`).
   - The partner sees `activity_days` only. Never copy notes, heart rate, RPE or mood into it, and never let one person read the other's `workout_logs`.
   - A planned rest day meets the goal by itself. Steps never lower anything. Neglect: empty tummy → 24h weak → 48h packed bag → 72h gone for good; the pet sitter pauses it.
   - Reminder rules live in `supabase/functions/nudge/decide.ts` (one a day, four a week, 8am–9pm, silent after three unanswered). Keep them gentle and covered by `npm test`; redeploy the function after changing them.

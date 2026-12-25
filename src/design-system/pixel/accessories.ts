@@ -1,7 +1,7 @@
 import type { Painter } from "./painter";
 import type { Anchors } from "./species";
 
-export type Slot = "head" | "face" | "neck" | "back";
+export type Slot = "head" | "face" | "neck" | "body" | "back" | "feet";
 export type Wear = Partial<Record<Slot, string>>;
 
 type Draw = (p: Painter, a: Anchors, wag: 0 | 1) => void;
