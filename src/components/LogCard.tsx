@@ -6,6 +6,7 @@ import type { PlanDay } from "../data/types";
 import { entry, logKey, setEntry, toggleDone, useLog } from "../state/log";
 import { retryAll, useSaveStatus } from "../state/sync";
 import { fmtMi } from "../lib/dates";
+import { PLAN } from "../lib/plan";
 import { DEMO } from "../lib/mode";
 
 /** Mark complete + actual miles, HR, RPE and notes. Saves to Supabase on change (optimistic, with status). */
@@ -111,7 +112,7 @@ export function LogCard({ day }: { day: PlanDay }) {
       )}
       <TextArea
         label="Notes & reflections"
-        placeholder={day.cat === "rest" ? "Sleep, soreness, study load…" : "How did it feel? Splits, fueling, soreness…"}
+        placeholder={day.cat === "rest" ? PLAN.restNotes : "How did it feel? Splits, fueling, soreness…"}
         value={notes}
         onChange={(ev) => {
           const v = ev.target.value;

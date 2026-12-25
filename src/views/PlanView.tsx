@@ -4,7 +4,7 @@ import { DayList } from "../components/DayList";
 import { useApp } from "../components/AppContext";
 import { useLog } from "../state/log";
 import { fmtMi, fmtRange } from "../lib/dates";
-import { CONTENT, DAYS, N_WEEKS, PHASE_NAMES, TOTAL_PLANNED, WEEKS, dateOf, totals, weekStats } from "../lib/plan";
+import { DAYS, N_WEEKS, PHASE_NAMES, PLAN, TOTAL_PLANNED, WEEKS, dateOf, totals, usedCategories, weekStats } from "../lib/plan";
 import type { Category } from "../data/types";
 
 export function PlanView() {
@@ -18,7 +18,7 @@ export function PlanView() {
     <section className="view">
       <Card size="lg" as="section">
         <SectionHeader
-          eyebrow="Dec 7, 2026 – Jul 25, 2027 · 2 stages · 5 phases"
+          eyebrow={PLAN.planEyebrow}
           title="The whole plan"
           meta={
             <>
@@ -32,7 +32,7 @@ export function PlanView() {
           }
         />
         <div className="phase-grid">
-          {CONTENT.phases.rows.map((r, i) => {
+          {PLAN.phases.map((p, i) => {
             const ph = i + 1;
             const ws = stats.filter((s) => s.w.phase === ph);
             const planned = ws.reduce((a, s) => a + s.w.miles, 0);
@@ -40,14 +40,14 @@ export function PlanView() {
             return (
               <div key={ph} className="phase-card" style={{ ["--ph" as string]: PHASE_COLOR[ph] }}>
                 <span className="t-eyebrow">
-                  {r[0].split("•")[0].trim()} · Phase {ph}
+                  {p.stage && `${p.stage} · `}Phase {ph}
                 </span>
                 <b>{PHASE_NAMES[ph]}</b>
-                <span className="t-muted">{r[1]}</span>
-                <p>{r[3]}</p>
+                <span className="t-muted">{p.dates}</span>
+                <p>{p.goal}</p>
                 <ProgressBar value={logged / planned} color={PHASE_COLOR[ph]} label={`Phase ${ph} progress`} />
                 <span className="phase-card__foot">
-                  {fmtMi(logged)} / {fmtMi(planned)} mi · {r[6]}
+                  {fmtMi(logged)} / {fmtMi(planned)} mi · {p.milestone}
                 </span>
               </div>
             );
@@ -79,7 +79,7 @@ export function PlanView() {
                 {s.statusLabel}
               </StatusPill>,
             ]),
-            [<b key="t">Total</b>, "5 phases", "33 weeks", "26.2", <b key="pl">{fmtMi(TOTAL_PLANNED)}</b>, <b key="a">{fmtMi(tt.miles)}</b>, `${tt.sessionsDone} / ${tt.sessionsTotal}`, "Finish target 4:45–5:00", ""],
+            [<b key="t">Total</b>, `${PLAN.phases.length} phases`, `${N_WEEKS} weeks`, "26.2", <b key="pl">{fmtMi(TOTAL_PLANNED)}</b>, <b key="a">{fmtMi(tt.miles)}</b>, `${tt.sessionsDone} / ${tt.sessionsTotal}`, `Finish target ${PLAN.finishTarget}`, ""],
           ]}
         />
       </Card>
@@ -91,7 +91,7 @@ export function PlanView() {
             <Chip onClick={() => setFilter(null)} selected={!filter}>
               All
             </Chip>
-            {CATEGORY_ORDER.filter((c) => c !== "race").map((c) => (
+            {usedCategories(CATEGORY_ORDER).filter((c) => c !== "race").map((c) => (
               <Chip key={c} dot={CATEGORY[c].dot} selected={filter === c} onClick={() => setFilter(filter === c ? null : c)}>
                 {CATEGORY[c].label}
               </Chip>
@@ -122,7 +122,7 @@ export function PlanView() {
           );
         })}
         <p className="t-muted" style={{ textAlign: "center", fontSize: "var(--fs-sm)" }}>
-          {N_WEEKS} weeks · {fmtMi(TOTAL_PLANNED)} planned miles · Race day July 25, 2027 at 5:15 AM
+          {N_WEEKS} weeks · {fmtMi(TOTAL_PLANNED)} planned miles · Race day {PLAN.raceText}
         </p>
       </section>
     </section>

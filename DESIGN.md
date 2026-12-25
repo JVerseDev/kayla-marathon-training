@@ -44,10 +44,12 @@ Each category has three tokens: `--cat-<x>` (dot / solid), `--cat-<x>-soft` (fil
 | `quality` | pink | Hill Repeats, Tempo, MP Intervals, Sharpening |
 | `recovery` | sky blue | Recovery Run, Active Recovery, Shakeout |
 | `pilates` | butter yellow | Full-Body / Runner-Focused Pilates & Calisthenics |
+| `speed` | pink (shares `--cat-quality*`) | Napa plan: Tempo, Intervals, Marathon Pace |
+| `strength` | butter yellow (shares `--cat-pilates*`) | Napa plan: Friday strength |
 | `rest` | gray | Rest / Mobility, Rest / Recovery, Carb-load rest |
 | `race` | orange | The San Francisco Marathon |
 
-Mapping from the CSV "Workout Type" column happens in `scripts/build-plan.mjs → category()`.
+Mapping from the CSV "Workout Type" column happens in `scripts/build-plan.mjs → category()`. Legends and filters show only the categories the current plan uses (`usedCategories()`).
 
 ### Phases & zones
 
@@ -144,7 +146,7 @@ The Garden tab is a playful habit tracker: every workout day is one square on a 
 | `rainbow` | logged ≥ plan + min(0.5 mi, 10%), or "✨ Went above & beyond" | flower whose fill cycles the category palette, with twinkling stars |
 | `rest` / `clover` | rest day / rest day checked off | tiny leaf / three-leaf clover |
 
-**Species by category** (`SPECIES`): easy = buttercup, long = rose (cupped bloom with a spiral heart, sepals, a thorn and one leaf), quality = tulip, recovery = sprig (baby's breath), pilates = daisy pair, race = big star bloom (drawn larger than its square).
+**Species by category** (`SPECIES`): easy = buttercup, long = rose (cupped bloom with a spiral heart, sepals, a thorn and one leaf), quality = tulip, recovery = sprig (baby's breath), pilates / strength = daisy pair, speed = tulip, race = big star bloom (drawn larger than its square).
 
 **Layout.** The garden is the centerpiece: the page holds only the title, two handwritten tabs and the bed. Everything aligns to the `--cell` grid — the page is 10 cells wide on desktop (pad · week · 7 days · pad, cells up to 72px, centered) and 9 on phones (week · 7 days · pad, so the squares stay big). Bed = 33 rows × 7 columns (Mon–Sun) under a `wk M T W T F S S` header row; the 1-cell week column shows the week number, plus a small bouquet sticker when every session that week has grown (gold wrapping when all are full bloom or better). No other labels sit in the bed.
 

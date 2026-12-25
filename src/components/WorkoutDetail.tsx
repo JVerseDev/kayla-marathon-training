@@ -6,7 +6,8 @@ import { PHASE_COLOR } from "../design-system";
 
 /** Title, miles, chips, description and coach note for one day. Shared by Today and the sheet. */
 export function WorkoutDetail({ day, size = "hero" }: { day: PlanDay; size?: "hero" | "sheet" }) {
-  const circuit = parseCircuit(day.desc);
+  // Only strength-style days hold a numbered circuit ("(Zone 1)" in a run would look like one).
+  const circuit = day.cat === "pilates" || day.cat === "strength" ? parseCircuit(day.desc) : null;
   return (
     <div className={`workout workout--${size}`}>
       <div className="workout__tags">
@@ -34,6 +35,7 @@ export function WorkoutDetail({ day, size = "hero" }: { day: PlanDay; size?: "he
             {day.terrain}
           </Chip>
         )}
+        {day.gear && <Chip>{day.gear}</Chip>}
       </div>
       {circuit ? (
         <div className="workout__circuit">

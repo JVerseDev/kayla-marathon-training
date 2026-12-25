@@ -10,19 +10,22 @@ import { WeekView } from "./views/WeekView";
 import { CalendarView } from "./views/CalendarView";
 import { PlanView } from "./views/PlanView";
 import { KaylaView } from "./views/KaylaView";
+import { JanView } from "./views/JanView";
 import { GardenView } from "./views/GardenView";
 import { useToday } from "./state/useToday";
 import { useTheme } from "./state/useTheme";
-import { clampIdx, dayIndexOf } from "./lib/plan";
+import { PLAN, clampIdx, dayIndexOf } from "./lib/plan";
 import logo from "./assets/logo.png";
 
+/** The last tab belongs to the athlete: #kayla or #jan, depending on the account's plan. */
+const athleteTab = (): TabItem => ({ id: PLAN.tab, label: PLAN.athlete, icon: <Icon.User /> });
+const viewOf = (h: string): ComponentType | undefined => (h === PLAN.tab ? (PLAN.id === "napa27" ? JanView : KaylaView) : VIEWS[h]);
 const TABS: TabItem[] = [
   { id: "today", label: "Today", icon: <Icon.Sun /> },
   { id: "week", label: "Week", icon: <Icon.Week /> },
   { id: "calendar", label: "Calendar", icon: <Icon.Calendar /> },
   { id: "plan", label: "Plan", icon: <Icon.Map /> },
   { id: "garden", label: "Garden", icon: <Icon.Flower /> },
-  { id: "kayla", label: "Kayla", icon: <Icon.User /> },
 ];
 const VIEWS: Record<string, ComponentType> = {
   today: TodayView,
@@ -30,11 +33,10 @@ const VIEWS: Record<string, ComponentType> = {
   calendar: CalendarView,
   plan: PlanView,
   garden: GardenView,
-  kayla: KaylaView,
 };
 const routeOf = () => {
   const h = location.hash.slice(1);
-  return VIEWS[h] ? h : "today";
+  return viewOf(h) ? h : "today";
 };
 
 export default function App() {
@@ -53,9 +55,18 @@ export default function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
 
+  useEffect(() => {
+    if (DEMO) return;
+    const prev = document.title;
+    document.title = PLAN.docTitle;
+    return () => {
+      document.title = prev;
+    };
+  }, []);
+
   const openDay = useCallback((i: number) => setSheet(clampIdx(i)), []);
   const ctx = useMemo(() => ({ today, todayIdx: dayIndexOf(today), openDay, sheetOpen: sheet !== null }), [today, openDay, sheet]);
-  const View = VIEWS[route];
+  const View = viewOf(route) ?? TodayView;
 
   return (
     <AppContext.Provider value={ctx}>
@@ -64,11 +75,11 @@ export default function App() {
           <a className="brand" href="#today">
             <img className="brand__mark" src={logo} alt="" width={40} height={40} />
             <span>
-              <b>Road to SF</b>
-              <small>4:45–5:00 · Jul 25, 2027</small>
+              <b>{PLAN.title}</b>
+              <small>{PLAN.subtitle}</small>
             </span>
           </a>
-          <TabBar items={TABS} current={route} />
+          <TabBar items={[...TABS, athleteTab()]} current={route} />
           <SyncIndicator />
           <IconButton label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={toggle}>
             {theme === "dark" ? <Icon.Sun /> : <Icon.Moon />}
@@ -80,7 +91,7 @@ export default function App() {
         <View key={route + ctx.todayIdx} />
       </main>
       <DaySheet index={sheet} onChange={openDay} onClose={() => setSheet(null)} />
-      {!DEMO && <UpdatesDialog route={route} />}
+      {!DEMO && PLAN.devNotes && <UpdatesDialog route={route} />}
     </AppContext.Provider>
   );
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Callout, Card, Icon, Spinner } from "../design-system";
 import App from "../App";
 import { SignInView } from "../views/SignInView";
+import { PLAN } from "../lib/plan";
 import { configError, friendlyError } from "../lib/supabase";
 import { clearLocal, loadAll } from "../state/log";
 import { signOut, startAuth, useSession } from "../state/session";
@@ -74,7 +75,7 @@ export function Boot() {
   if (load.state === "error")
     return <BootError title="Couldn't load your progress" message={load.message} onRetry={fetchAll} email={session.email} />;
   if (load.state !== "ready") return <SplashScreen />;
-  return <App />;
+  return <App key={PLAN.id} />;
 }
 
 function BootError({ title, message, onRetry, email }: { title: string; message: string; onRetry?: () => void; email?: string }) {

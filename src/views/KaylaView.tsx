@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Accordion, Button, Callout, DataTable, Icon, KeyValueGrid, SectionHeader, TextField, ZONE_COLOR } from "../design-system";
-import { CONTENT, DAYS, ZONES, parseCircuit } from "../lib/plan";
+import { CONTENT, DAYS } from "../data/plan.generated";
+import { ZONES, parseCircuit } from "../lib/plan";
 import { exportAll, importAll, resetAll } from "../state/log";
 import { setPassword, signOut, useSession } from "../state/session";
 import { DEMO } from "../lib/mode";
@@ -35,7 +36,7 @@ function Splits() {
   );
 }
 
-function Account() {
+export function Account() {
   const session = useSession();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -133,7 +134,7 @@ function PasswordForm({ email }: { email: string }) {
   );
 }
 
-function Backup() {
+export function Backup() {
   const [text, setText] = useState("");
   const [msg, setMsg] = useState<Msg>(null);
   const [armed, setArmed] = useState(false);

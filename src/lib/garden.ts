@@ -12,6 +12,8 @@ export const SPECIES: Record<Category, Species> = {
   quality: "tulip",
   recovery: "sprig",
   pilates: "daisy",
+  speed: "tulip",
+  strength: "daisy",
   rest: "buttercup",
   race: "star",
 };

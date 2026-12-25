@@ -1,4 +1,4 @@
-export type Category = "easy" | "long" | "quality" | "recovery" | "pilates" | "rest" | "race";
+export type Category = "easy" | "long" | "quality" | "recovery" | "pilates" | "speed" | "strength" | "rest" | "race";
 
 export interface PlanDay {
   i: number;
@@ -14,6 +14,8 @@ export interface PlanDay {
   note: string;
   terrain: string;
   zones: number[];
+  /** Suggested shoe / gear, when the plan lists one. */
+  gear?: string;
 }
 
 export interface PlanWeek {

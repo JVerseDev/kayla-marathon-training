@@ -4,7 +4,7 @@ import { useApp } from "../components/AppContext";
 import { profileStore, setProfile, useLog } from "../state/log";
 import { BouquetCelebration } from "../components/BouquetCelebration";
 import { fmtDate, fmtMi } from "../lib/dates";
-import { DAYS, N_WEEKS, WEEKS, clampIdx, currentWeek, dateOf } from "../lib/plan";
+import { DAYS, N_WEEKS, PLAN, WEEKS, clampIdx, currentWeek, dateOf, usedCategories } from "../lib/plan";
 import { SPECIES, STATE_LABEL, bloomState, gardenStats, isGrown, newBouquets, weekBouquet } from "../lib/garden";
 import type { Category } from "../data/types";
 
@@ -16,7 +16,7 @@ const LEGEND: Array<{ state: BloomState; label: string }> = [
   { state: "rainbow", label: "rainbow (above & beyond)" },
   { state: "clover", label: "rest day" },
 ];
-const SPECIES_LEGEND: Category[] = ["easy", "long", "quality", "recovery", "pilates"];
+const SPECIES_LEGEND: Category[] = ["easy", "long", "quality", "speed", "recovery", "pilates", "strength"];
 
 function Bouquet({ kind }: { kind: "bouquet" | "gold" }) {
   return (
@@ -102,7 +102,7 @@ export function GardenView() {
       <NotebookPage className={cx("garden", `garden--${page}`)}>
         <header className="garden__head">
           <Hand as="h2" className="garden__title">
-            Kayla&rsquo;s Garden
+            {PLAN.athlete}&rsquo;s Garden
           </Hand>
           <div className="garden__tabs" role="tablist" aria-label="Garden pages">
             {(["garden", "notes"] as Page[]).map((p) => (
@@ -251,7 +251,7 @@ export function GardenView() {
             <div className="note-block">
               <Hand as="h3">who grows where</Hand>
               <ul className="legend-list">
-                {SPECIES_LEGEND.map((c) => (
+                {usedCategories(SPECIES_LEGEND).map((c) => (
                   <li key={c}>
                     <Flower species={SPECIES[c]} state="bloom" size={30} />
                     <Hand>{CATEGORY[c].label.toLowerCase()}</Hand>

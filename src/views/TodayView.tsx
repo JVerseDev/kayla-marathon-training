@@ -9,7 +9,7 @@ import { DayList } from "../components/DayList";
 import { useApp } from "../components/AppContext";
 import { useLog } from "../state/log";
 import { fmtDate, fmtMi } from "../lib/dates";
-import { DAYS, N_WEEKS, TOTAL_PLANNED, WEEKS, clampIdx, currentWeek, dateOf, totals, weekStats } from "../lib/plan";
+import { DAYS, N_WEEKS, PLAN, TOTAL_PLANNED, WEEKS, clampIdx, currentWeek, dateOf, totals, weekStats } from "../lib/plan";
 
 export function TodayView() {
   const { todayIdx } = useApp();
@@ -32,7 +32,7 @@ export function TodayView() {
         <b>
           Training starts in {-todayIdx} day{-todayIdx === 1 ? "" : "s"}
         </b>{" "}
-        — Monday, Dec 7. Here is your first workout so you can get ready.
+        — {PLAN.startText}. Here is your first workout so you can get ready.
       </Callout>
     );
   else if (todayIdx >= DAYS.length)
