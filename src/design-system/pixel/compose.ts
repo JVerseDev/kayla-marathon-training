@@ -69,6 +69,8 @@ export function drawPet(look: PetLook, pose: Partial<Pose> = {}): Painter {
   }
   const q: Pose = { ...BASE, ...pose };
   const body = bodyOf(look.stage);
+  // A baby is nearly all head: a deep nod would hide the rest of it.
+  if (body === "baby") q.head = q.eyes === "sleep" || q.mouth === "sad" ? q.head >> 1 : Math.min(q.head, 1);
   const f = frameOf(look.species, body);
   const art = SPECIES_ART[look.species];
   const a = anchorsOf(look.species, body);
