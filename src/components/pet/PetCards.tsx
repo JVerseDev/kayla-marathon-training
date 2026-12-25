@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Button, Card, Icon, PET_CROP, PixelItem, PixelSprite, ProgressBar, TextField, type PetLook } from "../../design-system";
 import { accessoryById, foodById } from "../../data/petCatalog";
+import { gameById } from "../../data/petGames";
 import { STAGES, STEP_GOAL, goalMet, myDay, petState, type Activity, type PetEvent, type PetRow, type PetState, type World } from "../../lib/pet";
 import { fmtMi, fmtShort, iso, parseISO } from "../../lib/dates";
+import { played } from "../../lib/petPlays";
 import { CATEGORY } from "../../design-system";
 import { DEMO } from "../../lib/mode";
 import { myId, petDo, setSteps } from "../../state/pet";
@@ -123,7 +125,7 @@ function sentence(e: PetEvent, w: World, me: string | null, n: number): string |
     case "bath":
       return `${who} gave ${pet} a bath`;
     case "play":
-      return `${who} played Treat Dash${e.amount ? ` and won ${e.amount} coins` : ""}`;
+      return `${who} ${gameById(played(e)?.game ?? "dash")!.did}${e.amount ? ` and won ${e.amount} coins` : ""}`;
     case "buy":
       return foodById(e.item ?? "") ? null : `${who} bought the ${accessoryById(e.item ?? "")?.name.toLowerCase()}`;
     case "chest":

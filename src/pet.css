@@ -185,16 +185,56 @@ button.pet-tag:first-child { flex-direction: column; align-items: flex-start; ga
   .pet-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* ---- Treat Dash ---- */
-.pet-dash { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--px-sky); color: var(--px-ink); outline: none; -webkit-user-select: none; user-select: none; }
-.pet-dash__top { display: flex; align-items: center; gap: var(--sp-2); padding: calc(var(--sp-3) + env(safe-area-inset-top, 0px)) var(--sp-4) var(--sp-3); }
-.pet-dash__top > :last-child { margin-left: auto; }
-.pet-dash__field { flex: 1; min-height: 260px; overflow: hidden; display: flex; align-items: flex-end; touch-action: none; cursor: pointer; }
-.pet-dash__field canvas { image-rendering: pixelated; flex: none; }
-.pet-dash__panel { min-height: 230px; padding: var(--sp-5) var(--sp-5) calc(var(--sp-6) + env(safe-area-inset-bottom, 0px)); background: var(--px-cream); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); text-align: center; }
-.pet-dash__panel > .ds-btn { max-width: 360px; }
-.pet-dash__panel h2, .pet-dash__hint { font-family: var(--font-pixel); font-weight: 600; font-size: var(--fs-2xl); }
-.pet-dash__panel .ds-btn--ghost { color: var(--px-ink); }
+/* ---- mini-games ---- */
+.pet-game { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; background: var(--px-cream); color: var(--px-ink); outline: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pet-game > * { width: 100%; max-width: 520px; }
+.pet-game__top { display: flex; align-items: center; gap: var(--sp-2); padding: calc(var(--sp-3) + env(safe-area-inset-top, 0px)) var(--sp-4) var(--sp-3); }
+.pet-game__top > :last-child { margin-left: auto; }
+.pet-game__hearts { gap: 2px; }
+.pet-game__hearts .is-lost { opacity: 0.25; filter: grayscale(1); }
+.pet-game__roll { background: var(--px-yellow); color: var(--px-ink); font-weight: 700; }
+.pet-game__play { flex: 1; min-height: 0; display: flex; flex-direction: column; touch-action: none; cursor: pointer; }
+.pet-game__field { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.pet-game__field canvas { display: block; image-rendering: pixelated; position: absolute; left: 0; bottom: 0; }
+.pet-game__pop { position: absolute; font-family: var(--font-pixel); font-weight: 700; font-size: var(--fs-xl); color: var(--px-white); white-space: nowrap; pointer-events: none; -webkit-text-stroke: 5px var(--px-ink); paint-order: stroke fill; transform: translate(-50%, -100%); animation: pet-game-pop 0.9s ease-out both; }
+.pet-game__pop.is-bad { color: var(--px-pink); }
+@keyframes pet-game-pop {
+  from { opacity: 0; transform: translate(-50%, -60%) scale(0.7); }
+  20% { opacity: 1; transform: translate(-50%, -110%) scale(1.1); }
+  70% { opacity: 1; }
+  to { opacity: 0; transform: translate(-50%, -210%) scale(1); }
+}
+.pet-game__bar { padding: var(--sp-3) var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom, 0px)); text-align: center; }
+/* Always one line: a second one would nudge the picture in the middle of a jump. */
+.pet-game__bar p { min-height: 1.4em; font-family: var(--font-pixel); font-weight: 600; font-size: min(var(--fs-xl), 4.9vw); line-height: 1.4; white-space: nowrap; }
+.pet-game__moves { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); margin-top: var(--sp-3); }
+.pet-game__moves button { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); min-height: 84px; padding: var(--sp-3) 0 var(--sp-2); border: 2px solid var(--px-ink); border-radius: var(--r-md); background: var(--px-white); color: var(--px-ink); font: inherit; font-family: var(--font-pixel); font-weight: 600; touch-action: none; cursor: pointer; transition: transform 0.08s, opacity 0.15s; }
+.pet-game__moves button:active { transform: translateY(3px); }
+.pet-game__moves button[aria-disabled="true"] { opacity: 0.45; }
+.pet-game__panel { min-height: 230px; padding: var(--sp-5) var(--sp-5) calc(var(--sp-6) + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); text-align: center; }
+.pet-game__panel--full { flex: 1; }
+.pet-game__panel > .ds-btn { max-width: 360px; }
+.pet-game__panel h2 { font-family: var(--font-pixel); font-weight: 600; font-size: var(--fs-2xl); }
+.pet-game__panel .ds-btn--ghost { color: var(--px-ink); }
+.pet-game__day { font-family: var(--font-pixel); font-weight: 600; color: var(--px-bark-2); }
+.pet-game__small { font-size: var(--fs-sm); color: var(--px-bark-2); }
+/* A phone on its side: the picture on the left, the words and buttons on the right. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .pet-game { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+  .pet-game > * { max-width: none; }
+  .pet-game__top, .pet-game__play:last-child { grid-column: 1 / -1; }
+  .pet-game__play { flex-direction: row; }
+  .pet-game__bar { flex: 1; align-self: center; }
+  .pet-game__bar p { font-size: var(--fs-lg); }
+  .pet-game__panel { min-height: 0; overflow-y: auto; justify-content: safe center; padding-block: var(--sp-2); gap: var(--sp-2); }
+}
+@keyframes pet-game-pop-still { from, 80% { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  /* base.css stops all animation; these words still have to go away, so they only fade. */
+  .pet-game__pop { animation: pet-game-pop-still 0.9s linear both !important; }
+  /* Nothing floats away, so only the newest word shows. */
+  .pet-game__pop:not(:last-child) { display: none; }
+}
 
 /* ---- setup: codes, keys, Shortcut recipe ---- */
 .pet-copy { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 8px 8px 8px 14px; border-radius: var(--r-md); background: var(--surface-3); color: var(--fg); }

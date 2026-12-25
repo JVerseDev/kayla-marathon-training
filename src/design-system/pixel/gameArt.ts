@@ -1,0 +1,88 @@
+import { Painter } from "./painter";
+
+/** Bigger pieces for the mini-games. Each is drawn once; the rules in lib/games know nothing about them. */
+
+const art = (w: number, h: number, draw: (p: Painter) => void) => () => {
+  const p = new Painter(w, h);
+  draw(p);
+  return p;
+};
+/** A striped bar on two legs, `h` tall. */
+const fence = (h: number) =>
+  art(16, h + 2, (p) => {
+    p.part(p.rect(3, 5, 2, h - 4), "bark", { shade: false });
+    p.part(p.rect(11, 5, 2, h - 4), "bark", { shade: false });
+    for (let y = 1; y < h - 8; y += 12) {
+      p.part(p.rect(1, y, 14, 4), "white", { shade: false });
+      p.patch(p.or(p.rect(1, y, 3, 4), p.rect(7, y, 3, 4), p.rect(13, y, 2, 4)), "red");
+    }
+  });
+const leaf = (p: Painter, x: number, y: number, r: number) => p.patch(p.ell(x, y, r, r * 0.7), "green-2");
+
+export const GAME_ART = {
+  hurdle: fence(15),
+  tall: fence(33),
+  /** A tree with one low bough. The bough hangs at head height. */
+  treeBack: art(60, 100, (p) => {
+    p.part(p.rect(38, 20, 8, 79), "bark", { depth: 2 });
+    p.part(p.limb(42, 40, 24, 32, 2.6), "bark", { shade: false });
+    p.patch(p.or(p.rect(40, 60, 1, 5), p.rect(43, 74, 1, 6)), "bark-2");
+  }),
+  bough: art(60, 60, (p) => {
+    p.part(p.or(p.ell(22, 34, 15, 9), p.ell(10, 27, 8, 7), p.ell(34, 24, 15, 11), p.ell(24, 16, 14, 11), p.ell(42, 14, 14, 11)), "green", { depth: 2 });
+    [[14, 32, 3], [26, 36, 3], [30, 20, 4], [18, 16, 3], [44, 12, 4], [38, 28, 3]].forEach(([x, y, r]) => leaf(p, x, y, r));
+    p.dots([[16, 22], [28, 11], [40, 6], [48, 18], [21, 29]], "white");
+  }),
+  gull: art(18, 12, (p) => {
+    p.part(p.ell(9, 8, 5, 2.6), "white");
+    p.part(p.ell(4, 6.6, 2, 1.8), "white", { shade: false });
+    p.part(p.poly([[8, 8], [14, 0.5], [13, 8]]), "white-2", { shade: false });
+    p.dots([[1, 7], [2, 7]], "orange");
+    p.dot(4, 6, "ink");
+  }),
+  gull2: art(18, 12, (p) => {
+    p.part(p.ell(9, 5, 5, 2.6), "white");
+    p.part(p.ell(4, 3.6, 2, 1.8), "white", { shade: false });
+    p.part(p.poly([[8, 5], [14, 11.5], [13, 5]]), "white-2", { shade: false });
+    p.dots([[1, 4], [2, 4]], "orange");
+    p.dot(4, 3, "ink");
+  }),
+  /** The balloon, without the basket. The pet hangs right under it. */
+  envelope: art(44, 44, (p) => {
+    const m = p.part(p.or(p.ell(22, 18, 19, 17), p.poly([[4.5, 24], [39.5, 24], [28, 41], [16, 41]])), "red", { depth: 2 });
+    p.patch(p.ell(22, 18, 11.5, 40), "yellow", m);
+    p.patch(p.ell(22, 18, 4.5, 40), "red", m);
+    p.patch(p.ell(9, 10, 2, 4, 2, 30), "white", m);
+  }),
+  basket: art(34, 15, (p) => {
+    p.part(p.rect(2, 3, 30, 11), "straw", { depth: 2 });
+    for (let x = 4; x < 31; x += 4) p.dots([[x, 7], [x + 2, 10]], "straw-2");
+    p.part(p.rect(1, 1, 32, 3), "bark", { shade: false });
+  }),
+  bubble: art(18, 18, (p) => {
+    const m = p.ell(9, 9, 7, 7);
+    p.outline = "lilac-2";
+    p.part(m, "lilac", { shade: "pink", depth: 2 });
+    p.outline = "ink";
+    p.patch(p.ell(6, 6, 2.2, 1.8), "white");
+    p.dots([[11, 5], [12, 6]], "white");
+  }),
+  /** A little wind sock, blowing right. */
+  sock: art(20, 30, (p) => {
+    p.part(p.rect(2, 2, 1.9, 27), "bark", { shade: false });
+    const m = p.part(p.poly([[4, 2], [18, 4], [18, 8], [4, 10]]), "orange", { shade: false });
+    p.patch(p.or(p.rect(8, 0, 3, 12), p.rect(14, 0, 3, 12)), "white", m);
+  }),
+  rock: art(18, 16, (p) => {
+    p.part(p.or(p.ell(8, 10, 6.6, 5), p.ell(12, 8, 4.4, 5)), "coal-1", { shade: "coal", depth: 2 });
+    p.dots([[6, 7], [7, 7], [11, 5]], "white-2");
+  }),
+  print: art(12, 12, (p) => {
+    p.patch(p.or(p.ell(6, 8, 3, 2.4), p.ell(2.2, 5.2, 1.1, 1.4), p.ell(4.6, 2.8, 1.1, 1.4), p.ell(7.6, 2.8, 1.1, 1.4), p.ell(10, 5.2, 1.1, 1.4)), "bark");
+  }),
+  flag: art(14, 20, (p) => {
+    p.part(p.rect(3, 2, 1.9, 17), "bark", { shade: false });
+    p.part(p.poly([[5, 2], [13, 5.5], [5, 9]]), "red", { shade: false });
+  }),
+};
+export type GameArt = keyof typeof GAME_ART;

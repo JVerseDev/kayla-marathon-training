@@ -2,6 +2,7 @@ import { DECOR, KIBBLE, SETS, SPOTS, THEMES, decorById, isFree, speciesInfo, spo
 import { LEVEL_XP, STICKERS, TRICKS, claimCoins, stickerById, type StatId, type Sticker, type TraitId } from "../data/petGoals";
 import { addDays, diffDays, iso, parseISO } from "./dates";
 import { PETS_PER_DAY, STEP_GOAL, freeRestDays, goalMet, isBedtime, localHour, type Activity, type PetEvent, type PetState, type World } from "./pet";
+import { played } from "./petPlays";
 import { keepsakesFrom, mondayOf } from "./petRoad";
 import { seeded } from "./seeded";
 
@@ -17,8 +18,8 @@ const MIN = 60000;
 const since = ({ home, activity }: World, today: string) => activity.filter((a) => a.date >= home.startedOn && a.date <= today);
 const worked = (a: Activity) => !!a.result && a.result !== "clover";
 
-/** `dash:62` → 62. Games from before scores were saved have none. */
-const score = (e: PetEvent, game: "dash" | "relay") => (e.kind === "play" && e.item?.startsWith(game + ":") ? Number(e.item.split(":")[1]) || 0 : undefined);
+/** `relay:40` → 40. */
+const score = (e: PetEvent, game: "relay") => (e.kind === "play" && e.item?.startsWith(game + ":") ? Number(e.item.split(":")[1]) || 0 : undefined);
 
 /* ---------- levels ---------- */
 
@@ -96,7 +97,7 @@ function stats(world: World, state: PetState, today: string): Record<StatId, num
   restKeys.forEach((k) => restDates.set(k.slice(-10), (restDates.get(k.slice(-10)) ?? 0) + 1));
   const petted = new Map<string, number>();
   of("pet").forEach((e) => petted.set(e.userId + e.day, (petted.get(e.userId + e.day) ?? 0) + 1));
-  const dash = events.map((e) => score(e, "dash") ?? 0);
+  const games = events.flatMap((e) => played(e) ?? []);
   const done = logged.filter((a) => a.doneAt).map((a) => ({ who: a.userId, date: a.date, at: ms(a.doneAt!) }));
   const snacks = new Map<string, Set<string>>();
   feeds.forEach((e) => e.item && e.item !== KIBBLE.id && snacks.set(e.day + e.item, (snacks.get(e.day + e.item) ?? new Set()).add(e.userId)));
@@ -125,7 +126,8 @@ function stats(world: World, state: PetState, today: string): Record<StatId, num
     level: state.level,
     teamDays: state.teamDays,
     relays: relays(world).filter((r) => r.done).length,
-    dashBest: Math.max(0, ...dash),
+    gameBest: Math.max(0, ...games.map((g) => g.treats ?? 0)),
+    gameKinds: new Set(games.map((g) => g.game)).size,
     postcards: state.road.arrivals.length,
     keepsakes: keepsakesFrom(state.snacks).length,
     sets: SETS.filter((s) => s.items.every((id) => state.owned.has(id))).length,
@@ -135,7 +137,7 @@ function stats(world: World, state: PetState, today: string): Record<StatId, num
     sleepy: of("pet").some((e) => isBedtime(home.tz, ms(e.at))) ? 1 : 0,
     bubbles: of("bath").some((e) => done.some((d) => ms(e.at) >= d.at && ms(e.at) - d.at <= 30 * MIN)) ? 1 : 0,
     twins: [...snacks.values()].some((who) => who.size > 1) ? 1 : 0,
-    exact26: dash.includes(26) ? 1 : 0,
+    exact26: games.some((g) => g.treats === 26) ? 1 : 0,
     dressed: Object.values(state.wear).filter(Boolean).length,
   };
 }
@@ -225,7 +227,7 @@ export function questsFor(world: World, monday: string, today: string): Quest[] 
     { label: "Serve its favorite snack", have: count("feed", (e) => e.item === favorite), need: 1 },
     { label: "Give 6 cuddles", have: count("pet"), need: 6 },
     { label: "Give it 2 baths", have: count("bath"), need: 2 },
-    { label: "Play Treat Dash 3 times", have: count("play", (e) => !e.item?.startsWith("relay")), need: 3 },
+    { label: "Play 3 mini-games", have: count("play", (e) => !!played(e)), need: 3 },
     { label: "Change its outfit", have: count("equip"), need: 1 },
   ];
   if (pair)

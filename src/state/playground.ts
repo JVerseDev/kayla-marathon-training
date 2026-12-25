@@ -1,6 +1,7 @@
 import type { AnimId } from "../design-system";
 import { ACCESSORY_ART } from "../design-system/pixel/accessories";
 import { SPECIES } from "../data/petCatalog";
+import type { GameId } from "../data/petGames";
 import { iso } from "../lib/dates";
 import { PLAYGROUND } from "../lib/mode";
 import type { World } from "../lib/pet";
@@ -20,6 +21,8 @@ interface Playground {
   weather: WeatherKind;
   /** A movement to play right away. */
   play?: AnimId;
+  /** A mini-game to try, ticket or not. */
+  game?: GameId;
 }
 const store = createStore<Playground>({ weather: "clear" });
 /** Null everywhere but in the playground. */
@@ -114,12 +117,18 @@ export function setWeather(weather: WeatherKind) {
 }
 export const playMove = (play: AnimId) => store.set({ ...store.get(), play });
 export const movePlayed = () => store.set({ ...store.get(), play: undefined });
+export const tryGame = (game: GameId) => store.set({ ...store.get(), game });
+export const gameClosed = () => store.set({ ...store.get(), game: undefined });
 
 /** Brings back the daily things: gift, chest, free kibble, cuddles and six game tickets. */
 export function freshDay() {
   const today = iso(clock());
-  put({ events: petStore.get().events.filter((e) => !(e.day === today && (e.kind === "gift" || e.kind === "chest"))) });
+  const had = worldState(petStore.get())?.coins ?? 0;
+  const drop = ["gift", "chest", "play"];
+  put({ events: petStore.get().events.filter((e) => !(e.day === today && drop.includes(e.kind))) });
   setPet({});
+  // What those paid stays in your pocket.
+  addCoins(had - (worldState(petStore.get())?.coins ?? 0));
   setSteps(today, 12500);
 }
 

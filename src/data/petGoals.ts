@@ -20,7 +20,7 @@ export type TraitId = "earlybird" | "explorer" | "player" | "napper" | "foodie" 
 export const TRAITS: Record<TraitId, { name: string; blurb: string; lines: string[] }> = {
   earlybird: { name: "Early bird", blurb: "Raised on morning runs.", lines: ["The sun and I have a meeting.", "I was up before the fog!", "Mornings smell like shoes."] },
   explorer: { name: "Explorer", blurb: "Raised on long walks.", lines: ["What's around THAT corner?", "I drew us a map. It's mostly snacks.", "Let's go the long way."] },
-  player: { name: "Player", blurb: "Raised on Treat Dash.", lines: ["Best of three?", "I've been practicing my jumps.", "The hurdles are scared of me."] },
+  player: { name: "Player", blurb: "Raised on mini-games.", lines: ["Best of three?", "I've been practicing for today's game.", "The hurdles are scared of me."] },
   napper: { name: "Zen napper", blurb: "Raised on proper rest days.", lines: ["Resting is a sport. I'm a pro.", "Breathe in… breathe out… snack.", "No rush. We'll get there."] },
   foodie: { name: "Foodie", blurb: "Raised on very good snacks.", lines: ["I'd pair this with a melon.", "Notes of oat. Hints of oat.", "Is there a dessert menu?"] },
   cuddler: { name: "Cuddler", blurb: "Raised on cuddles.", lines: ["One more cuddle. For science.", "You're warm. I'm staying.", "Hugs are carbs for the heart."] },
@@ -50,7 +50,7 @@ export type StatId =
   | "rests" | "recoveries" | "restTogether"
   | "tenK" | "tenKTogether" | "steps"
   | "careDays" | "cuddles" | "favorites" | "foods" | "level"
-  | "teamDays" | "relays" | "dashBest"
+  | "teamDays" | "relays" | "gameBest" | "gameKinds"
   | "postcards" | "keepsakes" | "sets" | "themes" | "spots"
   | "inSync" | "sleepy" | "bubbles" | "twins" | "exact26" | "dressed";
 
@@ -98,7 +98,8 @@ export const STICKERS: Sticker[] = [
   { id: "teamdays", page: "together", name: "Goal met!", how: "Everyone meets their goal on {n} days", stat: "teamDays", at: [5, 30, 90], icon: "chest" },
   { id: "cheers", page: "together", name: "Biggest fan", how: "Send {n} high-fives", stat: "cheers", at: [10, 40, 100], icon: "hand", pair: true },
   { id: "relays", page: "together", name: "Pass the baton", how: "Finish {n} relays", stat: "relays", at: [1, 5, 20], icon: "baton", pair: true },
-  { id: "dash", page: "together", name: "Treat hunter", how: "Catch {n} treats in one Treat Dash", stat: "dashBest", at: [20, 35, 50], icon: "ticket" },
+  { id: "dash", page: "together", name: "Treat hunter", how: "Win {n} treats in one mini-game", stat: "gameBest", at: [20, 35, 50], icon: "ticket" },
+  { id: "games", page: "together", name: "Game week", how: "Try {n} different mini-games", stat: "gameKinds", at: [3, 7], icon: "copycat" },
 
   { id: "postcards", page: "road", name: "Pen pal", how: "Collect {n} postcards", stat: "postcards", at: [1, 6, 13], icon: "postcard" },
   { id: "keepsakes", page: "road", name: "Good host", how: "Get keepsakes from {n} friends", stat: "keepsakes", at: [1, 3, 6], icon: "gift" },
@@ -110,7 +111,7 @@ export const STICKERS: Sticker[] = [
   { id: "sleepy", page: "secret", name: "Sweet dreams", how: "Someone cuddled it while it was asleep", stat: "sleepy", at: [1], icon: "moon" },
   { id: "bubbles", page: "secret", name: "Straight to the tub", how: "A bath within half an hour of a workout", stat: "bubbles", at: [1], icon: "soap" },
   { id: "twins", page: "secret", name: "Great minds", how: "You both picked the same snack on the same day", stat: "twins", at: [1], icon: "apple", pair: true },
-  { id: "exact26", page: "secret", name: "Twenty-six and a bit", how: "Exactly 26 treats in one Treat Dash", stat: "exact26", at: [1], icon: "ticket" },
+  { id: "exact26", page: "secret", name: "Twenty-six and a bit", how: "Exactly 26 treats in one mini-game", stat: "exact26", at: [1], icon: "ticket" },
   { id: "dressed", page: "secret", name: "Head to toe", how: "Something on every part of it at once", stat: "dressed", at: [6], icon: "crown" },
 ];
 export const stickerById = (id: string) => STICKERS.find((s) => s.id === id);
