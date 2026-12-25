@@ -74,6 +74,10 @@ export interface TabItem {
   id: string;
   label: string;
   icon: ReactNode;
+  /** The star of the bar: a round button lifted above the others on phones. */
+  raised?: boolean;
+  /** Small dot: something is waiting there. */
+  badge?: boolean;
 }
 
 /** Top pill nav on desktop; floating bottom bar on phones. Uses hash links. */
@@ -81,9 +85,14 @@ export function TabBar({ items, current }: { items: TabItem[]; current: string }
   return (
     <nav className="ds-tabs" aria-label="Sections">
       {items.map((t) => (
-        <a key={t.id} href={`#${t.id}`} aria-current={t.id === current ? "page" : undefined}>
-          {t.icon}
-          {t.label}
+        <a key={t.id} href={`#${t.id}`} aria-current={t.id === current ? "page" : undefined} className={t.raised ? "ds-tabs__raised" : undefined}>
+          {t.raised ? <span className="ds-tabs__bump">{t.icon}</span> : t.icon}
+          <span className="ds-tabs__label">{t.label}</span>
+          {t.badge && (
+            <i className="ds-tabs__dot">
+              <span className="sr-only">Something new</span>
+            </i>
+          )}
         </a>
       ))}
     </nav>

@@ -1,0 +1,517 @@
+import { ACCESSORIES, KIBBLE, RACE_MEDALS, SITTER, foodById, speciesInfo } from "../data/petCatalog";
+import type { Slot, Wear } from "../design-system/pixel/accessories";
+import type { StageId } from "../design-system/pixel/compose";
+import type { SpeciesId } from "../design-system/pixel/species";
+import type { Category } from "../data/types";
+import { addDays, diffDays, iso, parseISO } from "./dates";
+
+/**
+ * The pet game's rules. Pure: everything (growth, meters, coins, mood) is worked out from what people
+ * did, never stored, so two phones always agree and undoing a workout just lowers what it earned.
+ * All the numbers to tune are in the block below.
+ */
+
+/* ---------- tuning ---------- */
+
+export const STAGES: Array<{ id: StageId; xp: number; label: string }> = [
+  { id: "egg", xp: 0, label: "Egg" },
+  { id: "baby", xp: 20, label: "Baby" },
+  { id: "junior", xp: 250, label: "Junior" },
+  { id: "adult", xp: 2600, label: "Adult" },
+  { id: "champion", xp: 7000, label: "Champion" },
+];
+export const STEP_GOAL = 10000;
+const STEP_HALF = 5000;
+const WELCOME_XP = 6;
+const WELCOME_COINS = 30;
+/** Waking hours from a full tummy to an empty one. */
+const TUMMY_HOURS = 30;
+const HEART_HOURS = 72;
+/** Hours with an empty tummy until each step of neglect. */
+export const WEAK_H = 24;
+export const BAG_H = 48;
+export const LEAVE_H = 72;
+const WAKE = 7;
+const BED = 22;
+const MUD_H = 36;
+export const PETS_PER_DAY = 3;
+const MAX_TICKETS = 6;
+const STEPS_PER_TICKET = 2500;
+/** Unopened team chests stay claimable this long. */
+const CHEST_DAYS = 7;
+const RADIANT_GLOW = 75;
+
+/* ---------- shapes ---------- */
+
+export interface Member {
+  id: string;
+  name: string;
+  /** First day this person's effort counts. */
+  joinedOn: string;
+}
+export interface Home {
+  id: string;
+  code: string;
+  /** IANA timezone the pet lives in, so bedtime is the same on both phones. */
+  tz: string;
+  startedOn: string;
+  members: Member[];
+}
+export interface PetRow {
+  id: string;
+  species: SpeciesId;
+  name: string;
+  adoptedAt: string;
+  adoptedOn: string;
+  departedAt?: string | null;
+}
+export type EventKind = "evolve" | "feed" | "pet" | "bath" | "play" | "buy" | "equip" | "gift" | "chest" | "sitter" | "cheer";
+export interface PetEvent {
+  id: string;
+  petId: string;
+  userId: string;
+  kind: EventKind;
+  item?: string;
+  amount?: number;
+  at: string;
+  /** Local date it happened on. */
+  day: string;
+}
+export type ActivityResult = "sprout" | "bloom" | "rainbow" | "clover";
+export interface Activity {
+  userId: string;
+  date: string;
+  plan: "session" | "rest" | "none";
+  cat?: Category;
+  result?: ActivityResult;
+  miles: number;
+  steps: number;
+  /** When the workout was marked done. */
+  doneAt?: string;
+}
+export interface World {
+  home: Home;
+  pet: PetRow;
+  events: PetEvent[];
+  activity: Activity[];
+}
+
+export type Mood = "happy" | "ok" | "hungry" | "sad" | "weak" | "leaving" | "asleep" | "egg" | "gone";
+
+export interface DayScore {
+  date: string;
+  /** Everyone met their goal. */
+  team: boolean;
+  glow: number;
+  xp: number;
+  coins: number;
+}
+export interface PetState {
+  stage: StageId;
+  stageIdx: number;
+  radiant: boolean;
+  xp: number;
+  /** Progress to the next stage, 0–1. */
+  progress: number;
+  next?: { id: StageId; label: string; xp: number };
+  /** Enough XP for the next stage: the evolution scene is waiting. */
+  evolveReady: boolean;
+  /** The next stage would be the radiant look. */
+  radiantNext: boolean;
+  tummy: number;
+  heart: number;
+  glow: number;
+  mood: Mood;
+  asleep: boolean;
+  muddy: boolean;
+  /** When the tummy ran (or will run) empty, and when the pet would leave. Epoch ms. */
+  emptyAt?: number;
+  leavesAt?: number;
+  isEmpty: boolean;
+  departedAt?: number;
+  sitterUntil?: number;
+  coins: number;
+  pantry: Record<string, number>;
+  owned: Set<string>;
+  wear: Wear;
+  streak: { current: number; best: number };
+  teamMiles: number;
+  teamSteps: number;
+  /** Days since adoption, counting the first. */
+  age: number;
+  /** Dates with a team chest still to open, oldest first. */
+  chests: string[];
+  today: DayScore;
+}
+
+/* ---------- small helpers ---------- */
+
+const H = 36e5;
+const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
+const ms = (s: string) => new Date(s).getTime();
+
+/** Same text → same number in 0–1, on every phone. */
+export function seeded(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  h ^= h >>> 15;
+  h = Math.imul(h, 2246822507);
+  h ^= h >>> 13;
+  return (h >>> 0) / 4294967296;
+}
+export const giftCoins = (day: string, userId: string) => 1 + Math.floor(seeded(`gift ${day} ${userId}`) * 8);
+/** 5–25, with the big ones rarer. */
+export const chestCoins = (day: string, homeId: string) => 5 + Math.floor(Math.pow(seeded(`chest ${day} ${homeId}`), 1.7) * 21);
+
+const fmts = new Map<string, Intl.DateTimeFormat>();
+const offsets = new Map<string, number>();
+/** Minutes to add to UTC for this timezone around this moment. */
+function offsetMin(tz: string, t: number): number {
+  const key = tz + Math.floor(t / (6 * H));
+  let v = offsets.get(key);
+  if (v === undefined) {
+    let f = fmts.get(tz);
+    if (!f) {
+      f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+      fmts.set(tz, f);
+    }
+    const base = Math.floor(t / (6 * H)) * 6 * H;
+    const p = Object.fromEntries(f.formatToParts(base).map((x) => [x.type, Number(x.value)]));
+    v = Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - base) / 60000);
+    offsets.set(key, v);
+  }
+  return v;
+}
+const localHour = (tz: string, t: number) => {
+  const l = t + offsetMin(tz, t) * 60000;
+  return (((l % 864e5) + 864e5) % 864e5) / H;
+};
+export const isBedtime = (tz: string, t: number) => {
+  const h = localHour(tz, t);
+  return h >= BED || h < WAKE;
+};
+/** The next time it turns `hour` o'clock in the home's timezone. */
+function nextHour(tz: string, t: number, hour: number) {
+  const h = localHour(tz, t);
+  return t + (h < hour ? hour - h : 24 - h + hour) * H;
+}
+
+type Span = [number, number];
+const pausedAt = (t: number, pauses: Span[]) => pauses.find(([a, b]) => t >= a && t < b);
+
+/** Walk forward from `t`, spending waking hours (or any hours) while not paused, until `hours` are used or `until` is reached. */
+function spend(tz: string, t: number, until: number, hours: number, pauses: Span[], awakeOnly: boolean): { t: number; used: number } {
+  let used = 0;
+  for (let guard = 0; t < until && used < hours - 1e-9 && guard < 4000; guard++) {
+    const p = pausedAt(t, pauses);
+    if (p) {
+      t = Math.min(until, p[1]);
+      continue;
+    }
+    if (awakeOnly && isBedtime(tz, t)) {
+      t = Math.min(until, nextHour(tz, t, WAKE) + 1);
+      continue;
+    }
+    let end = Math.min(until, t + (hours - used) * H);
+    if (awakeOnly) end = Math.min(end, nextHour(tz, t, BED));
+    pauses.forEach(([a]) => a > t && (end = Math.min(end, a)));
+    used += (end - t) / H;
+    t = end + (end === t ? 1 : 0);
+  }
+  return { t, used };
+}
+
+/* ---------- effort ---------- */
+
+/** Rest days count without doing anything; otherwise the workout or 10,000 steps does it. */
+export function goalMet(a: Activity | undefined): boolean {
+  return !!a && (a.plan === "rest" || !!a.result || a.steps >= STEP_GOAL);
+}
+function consistency(a: Activity | undefined): number {
+  if (!a) return 0;
+  if (a.plan === "rest") return 1;
+  if (a.result) return a.result === "sprout" ? 0.8 : 1;
+  if (a.steps >= STEP_GOAL) return 0.8;
+  return a.steps >= STEP_HALF ? 0.4 : 0;
+}
+export function effort(a: Activity): { xp: number; coins: number } {
+  let xp = 0;
+  let coins = 0;
+  if (a.result === "clover") {
+    xp += 4;
+    coins += 3;
+  } else if (a.result) {
+    xp += a.cat === "race" ? 60 : a.cat === "long" ? 16 : 10;
+    coins += a.cat === "race" ? 50 : a.cat === "long" ? 15 : 10;
+    if (a.result !== "sprout") {
+      xp += a.result === "rainbow" ? 4 : 2;
+      coins += a.result === "rainbow" ? 5 : 3;
+    }
+  }
+  if (a.steps >= STEP_GOAL) {
+    xp += 8;
+    coins += 10;
+  } else if (a.steps >= STEP_HALF) {
+    xp += 3;
+    coins += 4;
+  }
+  return { xp, coins };
+}
+
+/** Every day from `from` to `to`: who met their goal, the 7-day glow and what the day earned. */
+function scoreDays(home: Home, activity: Activity[], from: string, to: string, today: string): DayScore[] {
+  const by = new Map(activity.map((a) => [a.userId + a.date, a]));
+  const n = diffDays(parseISO(to), parseISO(from));
+  const raw: Array<{ date: string; score: number | null }> = [];
+  const out: DayScore[] = [];
+  for (let i = 0; i <= n; i++) {
+    const date = iso(addDays(parseISO(from), i));
+    const here = home.members.filter((m) => m.joinedOn <= date);
+    const acts = here.map((m) => by.get(m.id + date));
+    const mean = here.length ? acts.reduce((s, a) => s + consistency(a), 0) / here.length : 0;
+    // Today only counts once there's something to count, so the glow doesn't dip every morning.
+    raw.push({ date, score: date === today && mean === 0 ? null : mean });
+    const week = raw.slice(-7).filter((r) => r.score !== null);
+    // Days before the pet arrived are neutral.
+    const missing = Math.max(0, 7 - raw.length);
+    const glow = (week.reduce((s, r) => s + r.score!, 0) + missing * 0.6) / (week.length + missing);
+    const team = here.length > 0 && acts.every(goalMet);
+    const e = acts.reduce((s, a) => (a ? { xp: s.xp + effort(a).xp, coins: s.coins + effort(a).coins } : s), { xp: 0, coins: 0 });
+    out.push({ date, team, glow: Math.round(glow * 100), xp: Math.round((e.xp + (team ? 6 : 0)) * (1 + 0.25 * glow)), coins: e.coins });
+  }
+  return out;
+}
+
+/* ---------- the whole state ---------- */
+
+const CARE: EventKind[] = ["feed", "pet", "bath", "play"];
+
+export function petState({ home, pet, events, activity }: World, now: number, today: string): PetState {
+  const all = [...events].sort((a, b) => ms(a.at) - ms(b.at) || (a.id < b.id ? -1 : 1)).filter((e) => ms(e.at) <= now + 5 * 60000);
+  const mine = all.filter((e) => e.petId === pet.id);
+  const hatch = mine.find((e) => e.kind === "evolve" && e.item?.startsWith("baby"));
+  const pauses: Span[] = all.filter((e) => e.kind === "sitter").map((e) => [ms(e.at), ms(e.at) + SITTER.days * 24 * H]);
+
+  /* meters: replay care in order, letting them drain in between */
+  let tummy = 70;
+  let heart = 70;
+  let emptySince: number | undefined;
+  let departedAt = pet.departedAt ? ms(pet.departedAt) : undefined;
+  let lastBath = 0;
+  let lastWorkout = 0;
+  if (hatch) {
+    let t = ms(hatch.at);
+    const petted = new Map<string, number>();
+    const kibbled = new Set<string>();
+    const leaveAt = () => spend(home.tz, emptySince!, Infinity, LEAVE_H, pauses, false).t;
+    const drain = (to: number) => {
+      if (to <= t) return;
+      if (emptySince === undefined) {
+        const r = spend(home.tz, t, to, (tummy / 100) * TUMMY_HOURS, pauses, true);
+        tummy = clamp(tummy - (r.used / TUMMY_HOURS) * 100);
+        if (tummy < 0.01) {
+          tummy = 0;
+          emptySince = r.t;
+        }
+      }
+      const weakFrom = emptySince === undefined ? Infinity : spend(home.tz, emptySince, Infinity, WEAK_H, pauses, false).t;
+      const slow = spend(home.tz, t, Math.min(to, Math.max(t, weakFrom)), Infinity, pauses, false).used;
+      const fast = weakFrom < to ? spend(home.tz, Math.max(t, weakFrom), to, Infinity, pauses, false).used : 0;
+      heart = clamp(heart - ((slow + fast * 2) / HEART_HOURS) * 100);
+      t = to;
+    };
+    type Beat = { at: number; e?: PetEvent };
+    const beats: Beat[] = [
+      ...mine.filter((e) => CARE.includes(e.kind) || e.kind === "cheer").map((e) => ({ at: ms(e.at), e })),
+      ...activity.filter((a) => a.doneAt && a.result && a.result !== "clover").map((a) => ({ at: ms(a.doneAt!) })),
+    ]
+      .filter((b) => b.at >= t && b.at <= now)
+      .sort((a, b) => a.at - b.at);
+    for (const b of beats) {
+      drain(b.at);
+      if (departedAt === undefined && emptySince !== undefined && leaveAt() <= b.at) departedAt = leaveAt();
+      if (departedAt !== undefined && departedAt <= b.at) break;
+      const e = b.e;
+      if (!e) {
+        heart = clamp(heart + 14);
+        lastWorkout = b.at;
+      } else if (e.kind === "feed") {
+        const f = foodById(e.item ?? "");
+        const key = e.userId + e.day;
+        if (!f || (f.id === KIBBLE.id && kibbled.has(key))) continue;
+        if (f.id === KIBBLE.id) kibbled.add(key);
+        tummy = clamp(tummy + f.tummy);
+        emptySince = undefined;
+        heart = clamp(heart + f.heart + (f.id === speciesInfo(pet.species).favorite ? 15 : 0));
+      } else if (e.kind === "pet") {
+        const key = e.userId + e.day;
+        const n = petted.get(key) ?? 0;
+        petted.set(key, n + 1);
+        if (n < PETS_PER_DAY) heart = clamp(heart + 6);
+      } else if (e.kind === "bath") {
+        heart = clamp(heart + (lastWorkout > lastBath ? 20 : 3));
+        lastBath = b.at;
+      } else heart = clamp(heart + (e.kind === "play" ? 12 : 4));
+    }
+    if (departedAt === undefined) {
+      drain(now);
+      if (emptySince !== undefined && leaveAt() <= now) departedAt = leaveAt();
+    }
+  }
+
+  /* growth */
+  const lastDay = departedAt !== undefined ? min(iso(new Date(departedAt)), today) : today;
+  const petDays = scoreDays(home, activity, min(pet.adoptedOn, lastDay), lastDay, today);
+  const xp = WELCOME_XP + petDays.reduce((s, d) => s + d.xp, 0);
+  const evolved = mine.filter((e) => e.kind === "evolve");
+  const stageIdx = evolved.reduce((m, e) => Math.max(m, STAGES.findIndex((s) => s.id === e.item?.split(":")[0])), 0);
+  const stage = STAGES[stageIdx];
+  const next = STAGES[stageIdx + 1];
+  const latest = evolved.find((e) => e.item?.split(":")[0] === stage.id);
+  const since = latest?.day ?? pet.adoptedOn;
+  const during = petDays.filter((d) => d.date >= since);
+  const avgGlow = during.length ? during.reduce((s, d) => s + d.glow, 0) / during.length : 0;
+  const glow = petDays[petDays.length - 1]?.glow ?? 60;
+
+  /* coins, pantry and closet belong to the home, so they outlive a pet */
+  const homeDays = scoreDays(home, activity, min(home.startedOn, today), today, today);
+  let coins = WELCOME_COINS + homeDays.reduce((s, d) => s + d.coins, 0);
+  const pantry: Record<string, number> = {};
+  const owned = new Set<string>();
+  const once = new Set<string>();
+  const opened = new Set<string>();
+  const first = (key: string) => !once.has(key) && !!once.add(key);
+  all.forEach((e) => {
+    const n = e.amount ?? 0;
+    if (e.kind === "gift" && first("gift" + e.userId + e.day)) coins += giftCoins(e.day, e.userId);
+    if (e.kind === "chest" && e.item && first("chest" + e.item)) {
+      opened.add(e.item);
+      coins += chestCoins(e.item, home.id);
+    }
+    if (e.kind === "play") coins += clamp(n, 0, 10);
+    if (e.kind === "sitter") coins -= SITTER.price;
+    if (e.kind === "buy" && e.item) {
+      if (foodById(e.item)) {
+        coins -= n;
+        pantry[e.item] = (pantry[e.item] ?? 0) + 1;
+      } else if (!owned.has(e.item)) {
+        // Both bought the same hat at once: only pay for one.
+        coins -= n;
+        owned.add(e.item);
+      }
+    }
+    if (e.kind === "feed" && e.item && e.item !== KIBBLE.id) pantry[e.item] = Math.max(0, (pantry[e.item] ?? 0) - 1);
+  });
+  const since0 = activity.filter((a) => a.date >= home.startedOn && a.date <= today);
+  const teamMiles = since0.reduce((s, a) => s + a.miles, 0);
+
+  /* care streak: any care, by anyone, each day */
+  const careDays = [...new Set(mine.filter((e) => CARE.includes(e.kind)).map((e) => e.day))].sort();
+  const streak = runs(careDays, today);
+
+  /* earned, not bought */
+  if (since0.some((a) => a.cat === "long" && a.result)) owned.add("bandana");
+  if (teamMiles >= 100) owned.add("cap100");
+  if (streak.best >= 7) owned.add("streakbow");
+  if (all.some((e) => e.kind === "evolve" && e.item?.startsWith("champion"))) owned.add("laurel");
+  since0.forEach((a) => a.cat === "race" && a.result && RACE_MEDALS[a.date] && owned.add(RACE_MEDALS[a.date]));
+
+  const wear: Wear = {};
+  mine.forEach((e) => {
+    if (e.kind !== "equip" || !e.item) return;
+    const [slot, id] = e.item.split(":");
+    if (id && owned.has(id) && ACCESSORIES.some((a) => a.id === id && a.slot === slot)) wear[slot as Slot] = id;
+    else delete wear[slot as Slot];
+  });
+
+  /* what comes next if nobody feeds it */
+  let emptyAt: number | undefined;
+  let leavesAt: number | undefined;
+  if (hatch && departedAt === undefined) {
+    emptyAt = emptySince ?? spend(home.tz, now, Infinity, (tummy / 100) * TUMMY_HOURS, pauses, true).t;
+    leavesAt = spend(home.tz, emptyAt, Infinity, LEAVE_H, pauses, false).t;
+  }
+  const hungryFor = emptySince === undefined ? 0 : spend(home.tz, emptySince, now, Infinity, pauses, false).used;
+  const asleep = !!hatch && isBedtime(home.tz, now);
+  const mood: Mood =
+    departedAt !== undefined ? "gone"
+    : !hatch ? "egg"
+    : hungryFor >= BAG_H ? "leaving"
+    : hungryFor >= WEAK_H ? "weak"
+    : asleep ? "asleep"
+    : tummy < 20 ? "hungry"
+    : heart < 20 ? "sad"
+    : heart >= 60 && tummy >= 40 ? "happy"
+    : "ok";
+  const sitter = pausedAt(now, pauses);
+
+  return {
+    stage: stage.id,
+    stageIdx,
+    radiant: !!latest?.item?.endsWith(":radiant"),
+    xp,
+    progress: next ? clamp((xp - stage.xp) / (next.xp - stage.xp), 0, 1) : 1,
+    next,
+    evolveReady: !!next && xp >= next.xp && departedAt === undefined,
+    radiantNext: avgGlow >= RADIANT_GLOW && stageIdx > 0,
+    tummy: Math.round(tummy),
+    heart: Math.round(heart),
+    glow,
+    mood,
+    asleep,
+    muddy: !!hatch && lastWorkout > lastBath && now - lastWorkout < MUD_H * H,
+    emptyAt,
+    leavesAt,
+    isEmpty: emptySince !== undefined,
+    departedAt,
+    sitterUntil: sitter?.[1],
+    coins: Math.max(0, coins),
+    pantry,
+    owned,
+    wear,
+    streak,
+    teamMiles,
+    teamSteps: since0.reduce((s, a) => s + a.steps, 0),
+    age: diffDays(parseISO(lastDay), parseISO(min(pet.adoptedOn, lastDay))) + 1,
+    chests: homeDays.filter((d) => d.team && !opened.has(d.date) && diffDays(parseISO(today), parseISO(d.date)) < CHEST_DAYS).map((d) => d.date),
+    today: homeDays[homeDays.length - 1],
+  };
+}
+
+const min = (a: string, b: string) => (a < b ? a : b);
+
+/** Current run (ending today or yesterday) and the best run of consecutive dates. */
+function runs(days: string[], today: string) {
+  let best = 0;
+  let run = 0;
+  let prev: string | undefined;
+  days.forEach((d) => {
+    run = prev && diffDays(parseISO(d), parseISO(prev)) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = d;
+  });
+  return { current: prev && diffDays(parseISO(today), parseISO(prev)) <= 1 ? run : 0, best };
+}
+
+/* ---------- what one person can still do today ---------- */
+
+export function myDay(world: World, me: string, today: string) {
+  const ev = world.events.filter((e) => e.userId === me && e.day === today);
+  const n = (k: EventKind) => ev.filter((e) => e.kind === k).length;
+  const act = world.activity.find((a) => a.userId === me && a.date === today);
+  const tickets = Math.min(MAX_TICKETS, 1 + Math.floor((act?.steps ?? 0) / STEPS_PER_TICKET));
+  return {
+    kibble: !ev.some((e) => e.kind === "feed" && e.item === KIBBLE.id && e.petId === world.pet.id),
+    pets: Math.max(0, PETS_PER_DAY - ev.filter((e) => e.kind === "pet" && e.petId === world.pet.id).length),
+    gift: n("gift") === 0,
+    cheer: n("cheer") === 0,
+    tickets: Math.max(0, tickets - n("play")),
+    stepsToTicket: STEPS_PER_TICKET - ((act?.steps ?? 0) % STEPS_PER_TICKET),
+  };
+}
+
+/** Three accessories at 25% off each day, the same for both people. Ones you own just drop out. */
+export function dailySpecials(day: string): Record<string, number> {
+  const pool = ACCESSORIES.filter((a) => a.price).sort((a, b) => seeded(day + a.id) - seeded(day + b.id));
+  return Object.fromEntries(pool.slice(0, 3).map((a) => [a.id, Math.round((a.price! * 0.75) / 5) * 5]));
+}

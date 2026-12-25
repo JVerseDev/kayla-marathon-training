@@ -32,5 +32,6 @@ export const Icon = {
   Info: (p: P) => (<svg {...base(p)}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>),
   Mountain: (p: P) => (<svg {...base(p)}><path d="M3 19l6-10 4 6 2-3 6 7z" /></svg>),
   Flower: (p: P) => (<svg {...base(p)}><circle cx="12" cy="9" r="2" /><path d="M12 7c-1-3 2-4 2-1M14 9c3-1 4 2 1 2M12 11c1 3-2 4-2 1M10 9c-3 1-4-2-1-2M12 11v10M12 17c-2-2-5-1-5-1s1 3 5 2M12 19c2-2 5-1 5-1s-1 3-5 2" /></svg>),
+  Paw: (p: P) => (<svg {...base(p)} fill="currentColor" strokeWidth={0}><ellipse cx="12" cy="16" rx="5" ry="4.2" /><ellipse cx="5.2" cy="11.2" rx="2" ry="2.6" /><ellipse cx="9.4" cy="7" rx="2.1" ry="2.8" /><ellipse cx="14.6" cy="7" rx="2.1" ry="2.8" /><ellipse cx="18.8" cy="11.2" rx="2" ry="2.6" /></svg>),
   Book: (p: P) => (<svg {...base(p)}><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5" /></svg>),
 };

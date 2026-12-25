@@ -4,6 +4,7 @@ import { currentUserId } from "./session";
 import { supabase } from "../lib/supabase";
 import { DEMO } from "../lib/mode";
 import { setPlan } from "../lib/plan";
+import { petStore } from "./petStore";
 import type { PlanDay } from "../data/types";
 
 export interface LogEntry {
@@ -94,6 +95,7 @@ export function loadDemo() {
     logStore.set(o.log ?? {});
     checkinStore.set(o.checkins ?? {});
     profileStore.set({ theme: null, gardenSeen: {}, bouquetsSeen: null, ...o.profile });
+    if (o.pet) petStore.set(o.pet);
   } catch {
     /* unreadable — start fresh */
   }
@@ -101,7 +103,7 @@ export function loadDemo() {
 
 function saveDemo(keys: string[]) {
   try {
-    localStorage.setItem(DEMO_KEY, JSON.stringify({ log: logStore.get(), checkins: checkinStore.get(), profile: profileStore.get() }));
+    localStorage.setItem(DEMO_KEY, JSON.stringify({ log: logStore.get(), checkins: checkinStore.get(), profile: profileStore.get(), pet: petStore.get() }));
     markSaved(keys);
   } catch {
     /* storage full or blocked — the demo keeps working in memory */
@@ -109,7 +111,7 @@ function saveDemo(keys: string[]) {
 }
 
 /** Save one row: to this browser in the demo, otherwise through the Supabase write queue. */
-function persist(key: string, build: Parameters<typeof queueWrite>[1]) {
+export function persist(key: string, build: Parameters<typeof queueWrite>[1]) {
   if (DEMO) saveDemo([key]);
   else queueWrite(key, build);
 }
@@ -147,6 +149,7 @@ export function clearLocal() {
   logStore.reset();
   checkinStore.reset();
   profileStore.reset();
+  petStore.reset();
 }
 
 /* ---------- writes (optimistic, queued) ---------- */

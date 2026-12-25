@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Card, Chip, Flower, Icon, RatingScale, SaveStatus, TextArea, TextField } from "../design-system";
 import { SPECIES, bloomState, weekBouquet } from "../lib/garden";
 import { useApp } from "./AppContext";
+import { PetNote } from "./pet/PetNote";
 import type { PlanDay } from "../data/types";
 import { entry, logKey, setEntry, toggleDone, useLog } from "../state/log";
 import { retryAll, useSaveStatus } from "../state/sync";
@@ -75,6 +76,7 @@ export function LogCard({ day }: { day: PlanDay }) {
           </span>
         </a>
       )}
+      {e.done && <PetNote />}
       {run && (
         <div className="fields-2">
           <TextField

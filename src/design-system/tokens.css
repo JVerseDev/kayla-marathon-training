@@ -57,6 +57,7 @@
   /* ---- Type ---- */
   --font-display: "Fredoka", "Nunito", ui-rounded, system-ui, sans-serif;
   --font-body: "Nunito", ui-rounded, -apple-system, system-ui, sans-serif;
+  --font-pixel: "Pixelify Sans", "Fredoka", ui-monospace, monospace; /* Pet tab only */
   --fs-xs: 11px;
   --fs-sm: 13px;
   --fs-md: 15px;
@@ -99,6 +100,46 @@
   --soil: #c8a98a;
   --tape: rgba(183, 170, 240, 0.45);
   --font-hand: "Caveat", "Bradley Hand", "Segoe Print", cursive;
+
+  /* ---- Pixel pet (see DESIGN.md §6 Pet). Sprites look the same in light and dark mode. ----
+     Read by design-system/pixel/render.ts: palette key "gold" → --px-gold; "-2" is the shade. */
+  --px-ink: #43302e;        --px-shine: #8d7470;
+  --px-white: #fffaf1;      --px-white-2: #e5dccf;
+  --px-blush: #f7a7a3;      --px-tongue: #f2828b;     --px-nose: #ee8b98;
+  --px-gold: #f2bd62;       --px-gold-2: #d99a41;     --px-ear: #cf8a3a;       --px-ear-2: #b0702b;
+  --px-cream: #fde8bf;      --px-cream-2: #eccb93;
+  --px-capy: #c08d5d;       --px-capy-2: #9f6f45;     --px-capy-3: #d3a577;
+  --px-bark: #87593a;       --px-bark-2: #6d462d;
+  --px-wool: #fff3dd;       --px-wool-2: #e8d3b0;     --px-face: #f3d3a6;      --px-face-2: #d9b283;
+  --px-rust: #da7440;       --px-rust-2: #b4552b;     --px-rust-3: #8f4224;    --px-soot: #55383a;
+  --px-otter: #9a6c50;      --px-otter-2: #7b533c;    --px-otter-3: #64422f;   --px-sand: #edd3af;
+  --px-shell: #f9b3a7;      --px-shell-2: #e38b80;
+  --px-navy: #4d5f8a;       --px-navy-2: #38476b;     --px-beak: #f9a94b;      --px-beak-2: #dc842f;
+  --px-bun: #e9dfe6;        --px-bun-2: #cbbccb;
+  --px-mud: #8a6a4c;
+  /* Radiant coats: how a pet looks when it grew up with great consistency. */
+  --px-gold-r: #ffdf9e;     --px-gold-r2: #f3b96f;    --px-ear-r: #f0a472;     --px-ear-r2: #d5814f;
+  --px-capy-r: #e2a98a;     --px-capy-r2: #c5836a;    --px-capy-r3: #f3c8ac;
+  --px-wool-r: #ffe4e8;     --px-wool-r2: #f2b9c6;
+  --px-rust-r: #f27c86;     --px-rust-r2: #cf5668;
+  --px-otter-r: #8fa3c4;    --px-otter-r2: #6d80a5;
+  --px-navy-r: #858be0;     --px-navy-r2: #6266bd;
+  --px-bun-r: #dccffb;      --px-bun-r2: #b7a4ea;
+  /* Accessories, food and icons */
+  --px-red: #e8635f;        --px-red-2: #c24648;      --px-orange: #f78f43;    --px-orange-2: #d86f27;
+  --px-yellow: #ffd257;     --px-yellow-2: #e5a930;   --px-green: #7cc47f;     --px-green-2: #56a063;
+  --px-teal: #4fc6cf;       --px-teal-2: #2f9fab;     --px-blue: #6d9fe6;      --px-blue-2: #4a7cc4;
+  --px-lilac: #b9a2f2;      --px-lilac-2: #947ad4;    --px-pink: #ff9dbd;      --px-pink-2: #e37199;
+  --px-straw: #f0d28c;      --px-straw-2: #d1ab5d;
+  /* The pet's room, day and night (-n) */
+  --px-wall: #dff1ee;       --px-wall-2: #d2e8e5;     --px-trim: #fffaf1;
+  --px-floor: #e9c79b;      --px-floor-2: #d9b182;    --px-rug: #f6b7c1;       --px-rug-2: #fbd7dc;
+  --px-frame: #fffaf1;      --px-frame-2: #a08a7c;
+  --px-sky: #a9def5;        --px-sky-g: #c4d5de;      --px-hill: #8ecb95;
+  --px-wall-n: #46507c;     --px-wall-2-n: #3f4871;   --px-trim-n: #7f86b0;
+  --px-floor-n: #6d5e7c;    --px-floor-2-n: #5d5070;  --px-rug-n: #8a6694;     --px-rug-2-n: #a583ad;
+  --px-frame-n: #a9aed2;    --px-frame-2-n: #2e3559;
+  --px-sky-n: #232b52;      --px-hill-n: #2f4a5c;     --px-cloud-n: #5d678f;   --px-moon: #fff1b8;
 
   /* ---- Device frame (public demo on desktop): natural titanium + black glass ---- */
   --device-rim: #b7b2a9;
