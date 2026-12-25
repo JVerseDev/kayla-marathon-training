@@ -6,14 +6,16 @@ import { EvolveScene, FarewellScene } from "../components/pet/PetScenes";
 import { ClosetSheet, FeedSheet, RenameForm, ShopSheet } from "../components/pet/PetSheets";
 import { PetStage, type Reaction } from "../components/pet/PetStage";
 import { HealthSheet, InviteCard, JoinCard, RemindersCard, SyncSteps, useStepKey } from "../components/pet/PetConnect";
-import { TreatDash } from "../components/pet/TreatDash";
+import { PlayGame } from "../components/pet/PlayGame";
 import { speciesInfo, type Food } from "../data/petCatalog";
+import { gameById } from "../data/petGames";
 import { BATHED, CLEAN, FAVORITE, FED, FULL, LINES, PETTED_OUT } from "../data/petLines";
 import { STAGES, chestCoins, giftCoins, localHour, myDay, seeded, type PetState, type World } from "../lib/pet";
 import type { Life } from "../lib/petLife";
+import { bestOf, gameAfter, gameOn, played } from "../lib/petPlays";
 import { DEMO } from "../lib/mode";
 import { canPick, loadPet, myId, petDo, usePet } from "../state/pet";
-import { movePlayed, usePlayground } from "../state/playground";
+import { gameClosed, movePlayed, usePlayground } from "../state/playground";
 import { markPetSeen, usePetSeen } from "../state/seenPet";
 import { isIdle } from "../state/sync";
 import { replayWelcome } from "../state/welcome";
@@ -108,10 +110,15 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
     muddy: state.muddy,
   };
 
+  const test = usePlayground();
+  // Today's game, or one the playground wants to try.
+  const tryOut = egg ? undefined : gameById(test?.game ?? "");
+  const game = tryOut ?? gameOn(today);
+
   const takes = useRef(Math.floor(Math.random() * 3));
   const react = (r: Omit<Reaction, "key">) => setReaction({ key: ++takes.current, ...r });
 
-  const asked = usePlayground()?.play;
+  const asked = test?.play;
   useEffect(() => {
     if (!asked) return;
     react({ anim: asked, ms: lengthOf(look, asked) });
@@ -161,7 +168,7 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
   };
   const onPlay = () => {
     if (can.tickets) return setOpen("play");
-    react({ anim: "look", ms: 2600, line: `No tickets left! ${can.stepsToTicket.toLocaleString()} more steps for another.` });
+    react({ anim: "look", ms: 2600, line: can.stepsToTicket ? `No tickets left! ${can.stepsToTicket.toLocaleString()} more steps for another.` : `That was a lot of games! Tomorrow: ${gameAfter(today).name}.` });
   };
   const onGift = () => {
     petDo("gift");
@@ -269,7 +276,7 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
               <Meter icon="glow" label="Glow" value={state.glow} color="var(--px-yellow)" />
               <div className="pet-actions">
                 <Action icon="kibble" label="Feed" onClick={() => setOpen("feed")} nudge={state.tummy < 35} />
-                <Action icon="ball" label="Play" onClick={onPlay} note={can.tickets ? String(can.tickets) : undefined} />
+                <Action icon={game.icon} label="Play" onClick={onPlay} note={can.tickets ? String(can.tickets) : undefined} />
                 <Action icon="soap" label="Bath" onClick={onBath} nudge={state.muddy} />
                 <Action icon="shop" label="Shop" onClick={() => setOpen("shop")} />
                 <Action icon="hanger" label="Closet" onClick={() => setOpen("closet")} />
@@ -327,7 +334,20 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
         )}
       </Sheet>
       {!DEMO && <HealthSheet open={open === "health"} onClose={() => setOpen(null)} info={steps.key} onChanged={steps.refresh} />}
-      {open === "play" && <TreatDash look={look} name={pet.name} tickets={can.tickets} onFinish={(coins) => petDo("play", undefined, coins)} onClose={() => setOpen(null)} />}
+      {(open === "play" || tryOut) && (
+        <PlayGame
+          game={game}
+          day={today}
+          look={look}
+          name={pet.name}
+          plays={world.events.filter((e) => e.userId === me && e.day === today && played(e)?.game === game.id).length}
+          best={bestOf(world.events, game.id, me)}
+          tickets={tryOut ? undefined : can.tickets}
+          paid={can.paidGames}
+          onFinish={(treats, coins) => petDo("play", `${game.id}:${treats}`, coins)}
+          onClose={() => (tryOut ? gameClosed() : setOpen(null))}
+        />
+      )}
       {scene && <EvolveScene from={{ ...look, mud: false, stage: scene.from, radiant: false }} to={{ ...look, mud: false, stage: scene.to, radiant: scene.radiant }} name={pet.name} onDone={endScene} />}
     </section>
   );

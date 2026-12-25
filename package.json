@@ -6,7 +6,7 @@
   "scripts": {
     "data": "node scripts/build-plan.mjs",
     "dev": "vite",
-    "test": "node scripts/test-pet.mjs && node scripts/test-pet-year.mjs && node scripts/test-pet-motion.mjs",
+    "test": "node scripts/test-pet.mjs && node scripts/test-pet-year.mjs && node scripts/test-pet-motion.mjs && node scripts/test-pet-games.mjs",
     "build": "tsc -b && vite build",
     "playground": "tsc -b && vite build --config vite.playground.config.ts",
     "preview": "vite preview"

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 process.env.TZ = "America/Los_Angeles";
 const srv = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
 const load = (p) => srv.ssrLoadModule(p);
-const [P, G, C, D, R, SF, NAPA] = await Promise.all(["/src/lib/pet.ts", "/src/lib/petGoals.ts", "/src/data/petCatalog.ts", "/src/lib/dates.ts", "/src/lib/petRoad.ts", "/src/data/plan.generated.ts", "/src/data/napa.ts"].map(load));
+const [P, G, C, D, R, SF, NAPA, PLAYS] = await Promise.all(["/src/lib/pet.ts", "/src/lib/petGoals.ts", "/src/data/petCatalog.ts", "/src/lib/dates.ts", "/src/lib/petRoad.ts", "/src/data/plan.generated.ts", "/src/data/napa.ts", "/src/lib/petPlays.ts"].map(load));
 const { iso, addDays, parseISO, diffDays } = D;
 
 let fails = 0;
@@ -73,7 +73,11 @@ function play(name, o) {
       ev(u, "feed", day, 19.1, "kibble");
       for (let c = 0; c < 3; c++) ev(u, "pet", day, 19.2 + c / 100);
       const g = Math.floor(o.play + rnd("play" + u + day));
-      for (let c = 0; c < g; c++) ev(u, "play", day, 19.4 + c / 100, "dash:" + Math.round(8 + rnd("s" + u + day + c) * 26), 7);
+      // The game of the day, getting better over the season: see the averages in test-pet-games.mjs.
+      for (let c = 0; c < g; c++) {
+        const treats = Math.round(12 + rnd("s" + u + day + c) * 22 + Math.min(18, i / 8));
+        ev(u, "play", day, 19.4 + c / 100, `${PLAYS.gameOn(day).id}:${treats}`, PLAYS.coinsFor(treats));
+      }
       if (rnd("cheer" + u + day) < 0.4) ev(u, "cheer", day, 19.5, u === "j" ? "k" : "j");
       if (rnd("bath" + u + day) < 0.25) ev(u, "bath", day, 19.6);
     }

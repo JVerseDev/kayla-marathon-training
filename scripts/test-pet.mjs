@@ -169,7 +169,7 @@ ok("quests stay the same all week", differs === 0, differs);
 ok("quests vary", kinds.size >= 10, [...kinds].join(" · "));
 
 /* stickers */
-ok("36 stickers, 6 of them secret, with ids and icons of their own", GD.STICKERS.length === 36 && GD.STICKERS.filter((x) => x.page === "secret").length === 6 && new Set(GD.STICKERS.map((x) => x.id)).size === 36);
+ok("37 stickers, 6 of them secret, with ids and icons of their own", GD.STICKERS.length === 37 && GD.STICKERS.filter((x) => x.page === "secret").length === 6 && new Set(GD.STICKERS.map((x) => x.id)).size === 37);
 const all = (id, w, now = noon) => G.stickerBook(w, P.petState(w, at(now).getTime(), now.slice(0, 10)), now.slice(0, 10)).find((x) => x.sticker.id === id);
 const doneAt = (t) => at(t).toISOString();
 const pairRun = [act("j", "2026-12-26", { result: "bloom", doneAt: doneAt("2026-12-26T09:00:00") }), act("k", "2026-12-26", { result: "bloom", doneAt: doneAt("2026-12-26T09:08:00") })];
@@ -178,6 +178,8 @@ ok("secret: straight to the tub", all("bubbles", world([ev("bath", "2026-12-26T0
 ok("secret: sweet dreams", all("sleepy", world([ev("pet", "2026-12-25T23:30:00")], [])).tier === 1 && all("sleepy", world([ev("pet", "2026-12-25T13:30:00")], [])).tier === 0);
 ok("secret: great minds", all("twins", world([ev("feed", noon, { item: "apple" }), ev("feed", noon, { item: "apple", userId: "k" })], [])).tier === 1);
 ok("secret: twenty-six and a bit", all("exact26", world([ev("play", noon, { item: "dash:26" })], [])).tier === 1);
+ok("any mini-game counts for the treat sticker, relays don't", all("dash", world([ev("play", noon, { item: "balloon:36" }), ev("play", noon, { item: "relay:90" })], [])).tier === 2);
+ok("games from before scores were saved are Treat Dash", all("games", world([ev("play", noon), ev("play", noon, { item: "stack:9" }), ev("play", noon, { item: "trail:20" }), ev("play", noon, { item: "relay:20" })], [])).tier === 1);
 const dress = ["head:yuzu", "face:glasses", "neck:scarf", "body:tutu", "back:cape", "feet:socks"];
 s = all("dressed", world([hatch, ...dress.flatMap((d) => [ev("buy", noon, { item: d.split(":")[1], amount: 1 }), ev("equip", noon, { item: d })])], []));
 ok("secret: head to toe", s.tier === 1, s.value);
