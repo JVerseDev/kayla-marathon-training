@@ -4,6 +4,7 @@ import { AppContext } from "./components/AppContext";
 import { DaySheet } from "./components/DaySheet";
 import { SyncIndicator } from "./components/SyncIndicator";
 import { UpdatesDialog } from "./components/UpdatesDialog";
+import { Welcome } from "./components/Welcome";
 import { DEMO } from "./lib/mode";
 import { TodayView } from "./views/TodayView";
 import { WeekView } from "./views/WeekView";
@@ -17,6 +18,7 @@ import { PetFace, petBadge } from "./components/pet/PetTab";
 import { usePet, usePetKeeper, type PetView as PetInfo } from "./state/pet";
 import { useToday } from "./state/useToday";
 import { useTheme } from "./state/useTheme";
+import { useWelcome } from "./state/welcome";
 import { PLAN, clampIdx, dayIndexOf } from "./lib/plan";
 import logo from "./assets/logo.png";
 
@@ -58,6 +60,7 @@ export default function App() {
   const [sheet, setSheet] = useState<number | null>(null);
   const pet = usePet();
   usePetKeeper(pet);
+  const welcome = useWelcome(pet, route, sheet !== null);
 
   useEffect(() => {
     const on = () => {
@@ -105,7 +108,8 @@ export default function App() {
         <View key={route + ctx.todayIdx} />
       </main>
       <DaySheet index={sheet} onChange={openDay} onClose={() => setSheet(null)} />
-      {!DEMO && PLAN.devNotes && <UpdatesDialog route={route} />}
+      {welcome.open && <Welcome pet={pet} />}
+      {!DEMO && PLAN.devNotes && <UpdatesDialog route={route} hold={welcome.pending} />}
     </AppContext.Provider>
   );
 }

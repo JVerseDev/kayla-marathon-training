@@ -3,11 +3,37 @@ import { Button, Callout, Card, Icon, PixelSprite, SectionHeader, TextField, cx 
 import { SPECIES, speciesInfo } from "../../data/petCatalog";
 import type { SpeciesId } from "../../design-system";
 import { DEMO } from "../../lib/mode";
+import { PLAN } from "../../lib/plan";
 import { adopt } from "../../state/pet";
 import { JoinCard } from "./PetConnect";
 
-/** Pick an egg, name it, take it home. Also where the second person joins with a code. */
-export function AdoptPet({ canJoin, again }: { canJoin: boolean; again: boolean }) {
+/** All seven, side by side. */
+export const PetLineup = () => (
+  <div className="pet-lineup" role="img" aria-label="Golden retriever, capybara, alpaca, red panda, sea otter, penguin and bunny">
+    {SPECIES.map((s) => (
+      <PixelSprite key={s.id} look={{ species: s.id, stage: "junior" }} scale={2} crop={{ x: 2, y: 11, w: 36, h: 39 }} />
+    ))}
+  </div>
+);
+
+/** Jan's side of adopting: Kayla chooses every pet. `joined`: already share a home, so the new egg turns up by itself. */
+export function WaitForPet({ joined }: { joined: boolean }) {
+  return (
+    <>
+      <SectionHeader eyebrow={joined ? "A fresh start" : "New family member"} title={`${PLAN.partner} chooses the pet`} />
+      <PetLineup />
+      <p className="t-secondary pet-lede">
+        {joined
+          ? "The new egg shows up here as soon as it's picked."
+          : `Once it's picked and named, an invite code shows up on ${PLAN.partner}'s Pet tab. Type it in here and you'll raise it together.`}
+      </p>
+      {!joined && <JoinCard />}
+    </>
+  );
+}
+
+/** Pick an egg, name it, take it home. Kayla's side only (see `canPick`). */
+export function AdoptPet({ again }: { again: boolean }) {
   const [species, setSpecies] = useState<SpeciesId | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -74,7 +100,6 @@ export function AdoptPet({ canJoin, again }: { canJoin: boolean; again: boolean 
           </Button>
         </Card>
       )}
-      {canJoin && !DEMO && <JoinCard />}
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Button, Callout, Card, Icon, PixelItem, Sheet, Spinner, TextField } from "../../design-system";
 import { DEMO } from "../../lib/mode";
+import { PLAN } from "../../lib/plan";
 import { joinHome } from "../../state/pet";
 import { disablePush, enablePush, pushState, testPush, type PushState } from "../../state/push";
 import { PUBLIC_KEY, RUN_SHORTCUT, SHORTCUT_LINK, SHORTCUT_NAME, STEPS_URL, getStepKey, newStepKey, type StepKey } from "../../state/steps";
@@ -35,7 +36,7 @@ export function InviteCard({ code, name }: { code: string; name: string }) {
   return (
     <Card size="lg" variant="tint">
       <h2 className="h-card">Raise {name} together</h2>
-      <p className="t-secondary">On the other phone, open the Pet tab, find “Have an invite code?” and type this in.</p>
+      <p className="t-secondary">On {PLAN.partner}'s phone, open the Pet tab, find “Have an invite code?” and type this in.</p>
       <CopyRow label="Invite code" value={code} />
     </Card>
   );
@@ -65,7 +66,7 @@ export function JoinCard({ leaving }: { leaving?: string }) {
   return (
     <Card size="lg">
       <h3 className="h-card">Have an invite code?</h3>
-      <p className="t-secondary">{leaving ? "Join the pet on the other phone instead of raising this one." : "If a pet is already waiting for you, type the code from the other phone instead of adopting a new one."}</p>
+      <p className="t-secondary">{leaving ? "Join the pet on the other phone instead of raising this one." : `Type the code from ${PLAN.partner}'s Pet tab.`}</p>
       <form className="pet-inline" onSubmit={submit}>
         <TextField
           label="Invite code"

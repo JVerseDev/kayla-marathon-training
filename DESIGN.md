@@ -105,7 +105,8 @@ Numbers use `font-variant-numeric: tabular-nums` globally.
 | `TextField` / `TextArea` | `label` + native props | Log form |
 | `DayRow` | `day`, `state`, `isToday`, `miles`, `onOpen`, `onToggle`, `unsaved` | Any list of workouts. `unsaved` = red edge + NOT SAVED tag |
 | `Accordion` | `title`, `subtitle`, `defaultOpen` | Long reference content, day-by-day weeks |
-| `Dialog` | `open`, `onClose`, `label`, `footer` | Centered pop-up for a short one-off message (developer notes). Escape, scrim and × close it; footer buttons go full-width on phones |
+| `Dialog` | `open`, `onClose`, `label`, `footer`, `sticky` | Centered pop-up for a short one-off message (developer notes, welcome guide). Escape, scrim and × close it; `sticky` ignores the scrim, for things people should finish or skip on purpose. Footer buttons go full-width on phones |
+| `StepDots` | `step`, `count` | Where you are in a short series of pages (welcome guide) |
 | `Sheet` | `open`, `onClose`, `eyebrow`, `actions` | Day detail (side on desktop, bottom on phone) |
 | `TabBar` | `items` (each may have `raised`, `badge`), `current` | Main nav (top pills on desktop, floating bottom bar ≤760px). One `raised` tab at most: a 60px circle lifted above the bar on phones, a normal pill on desktop. `badge` = small dot, something is waiting |
 | `PixelSprite` | `look: {species, stage, wear, radiant, mud}`, `anim`, `scale`, `crop`, `still`, `label` | The pet in any pose (Pet tab, tab bar, pet note in Log it). Whole-number `scale` only |

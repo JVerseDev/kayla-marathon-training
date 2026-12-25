@@ -266,6 +266,11 @@ textarea.ds-field__input { min-height: 88px; resize: vertical; }
   .ds-dialog__foot .ds-btn { flex: 1; }
 }
 
+/* ---- StepDots ---- */
+.ds-dots { display: flex; justify-content: center; gap: 6px; }
+.ds-dots i { width: 8px; height: 8px; border-radius: 4px; background: var(--line); transition: width var(--dur) var(--ease), background var(--dur); }
+.ds-dots .is-on { width: 22px; background: var(--accent); }
+
 /* ---- DeviceFrame (drawn iPhone Pro; public demo on desktop) ---- */
 .ds-device { position: relative; width: calc(402px + 28px); height: calc(874px + 28px); padding: 11px; border-radius: 68px; background: var(--device-bezel); box-shadow: 0 0 0 3px var(--device-rim), 0 0 0 4px var(--device-rim-edge), var(--shadow-lg); }
 .ds-device__btn { position: absolute; width: 4px; background: var(--device-rim); border-radius: 2px; }

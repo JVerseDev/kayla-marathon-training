@@ -4,6 +4,7 @@ import { CONTENT, DAYS } from "../data/plan.generated";
 import { ZONES, parseCircuit } from "../lib/plan";
 import { exportAll, importAll, resetAll } from "../state/log";
 import { setPassword, signOut, useSession } from "../state/session";
+import { replayWelcome } from "../state/welcome";
 import { DEMO } from "../lib/mode";
 import { friendlyError } from "../lib/supabase";
 import { UPDATES } from "../data/updates";
@@ -53,6 +54,9 @@ export function Account() {
       )}
       <PasswordForm email={session.email} />
       <div className="chips">
+        <Button variant="soft" onClick={replayWelcome}>
+          Replay the welcome guide
+        </Button>
         <Button
           variant="soft"
           loading={busy}

@@ -217,8 +217,12 @@ const fail = (e: { message?: string } | null) => {
   if (e) throw new Error(friendlyError(e.message ?? ""));
 };
 
+/** Only Kayla's side chooses a pet. (The public demo has one visitor, who does.) */
+export const canPick = () => DEMO || PLAN.picksPet;
+
 /** Start a new egg (and the home, the first time). Throws a readable error. */
 export async function adopt(species: SpeciesId, name: string): Promise<void> {
+  if (!canPick()) throw new Error(`${PLAN.partner} chooses the pet.`);
   const now = clock();
   const day = iso(now);
   const pet: PetRow = { id: uuid(), species, name: name.trim().slice(0, 16), adoptedAt: now.toISOString(), adoptedOn: day, departedAt: null };

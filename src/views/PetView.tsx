@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Callout, Card, Icon, PixelItem, ProgressBar, Sheet, Spinner, cx } from "../design-system";
-import { AdoptPet } from "../components/pet/AdoptPet";
+import { AdoptPet, WaitForPet } from "../components/pet/AdoptPet";
 import { AlbumCard, GrowthCard, LatelyCard, TeamCard, factsOf, lookOf } from "../components/pet/PetCards";
 import { EvolveScene, FarewellScene } from "../components/pet/PetScenes";
 import { ClosetSheet, FeedSheet, RenameForm, ShopSheet } from "../components/pet/PetSheets";
@@ -12,9 +12,10 @@ import { speciesInfo, type Food } from "../data/petCatalog";
 import { BATHED, CLEAN, FAVORITE, FED, FULL, LINES, PETTED_OUT } from "../data/petLines";
 import { STAGES, chestCoins, giftCoins, myDay, seeded, type PetState, type World } from "../lib/pet";
 import { DEMO } from "../lib/mode";
-import { loadPet, myId, petDo, usePet } from "../state/pet";
+import { canPick, loadPet, myId, petDo, usePet } from "../state/pet";
 import { markPetSeen, usePetSeen } from "../state/seenPet";
 import { isIdle } from "../state/sync";
+import { replayWelcome } from "../state/welcome";
 
 type Open = "feed" | "shop" | "outfits" | "closet" | "settings" | "health" | "play" | null;
 const pick = (list: string[], seed: string | number) => list[Math.floor(seeded(String(seed)) * list.length)];
@@ -61,7 +62,7 @@ export function PetView() {
   if (!world || !state)
     return (
       <section className="view">
-        <AdoptPet canJoin={!data.home} again={false} />
+        {canPick() ? <AdoptPet again={false} /> : <WaitForPet joined={!!data.home} />}
       </section>
     );
 
@@ -71,7 +72,7 @@ export function PetView() {
     return (
       <section className="view">
         {seen[world.pet.id] !== "bye" && <FarewellScene pet={world.pet} look={lookOf(world.pet, state)} facts={facts} onDone={() => markPetSeen(world.pet.id, "bye")} />}
-        <AdoptPet canJoin={false} again />
+        {canPick() ? <AdoptPet again /> : <WaitForPet joined />}
         <AlbumCard world={world} past={data.pets} now={now} today={today} />
       </section>
     );
@@ -281,9 +282,19 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
             {solo && (
               <>
                 <InviteCard code={world.home.code} name={pet.name} />
-                <JoinCard leaving={pet.name} />
+                {!canPick() && <JoinCard leaving={pet.name} />}
               </>
             )}
+            <Button
+              variant="ghost"
+              block
+              onClick={() => {
+                setOpen(null);
+                replayWelcome();
+              }}
+            >
+              Replay the welcome guide
+            </Button>
           </>
         )}
       </Sheet>

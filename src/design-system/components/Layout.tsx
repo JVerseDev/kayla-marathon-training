@@ -107,10 +107,23 @@ export interface DialogProps {
   children: ReactNode;
   /** Footer actions, right-aligned (stacked full-width on phones). */
   footer?: ReactNode;
+  /** A stray tap outside doesn't close it: for content people should finish or skip on purpose. */
+  sticky?: boolean;
+}
+
+/** Where you are in a few steps. */
+export function StepDots({ step, count }: { step: number; count: number }) {
+  return (
+    <span className="ds-dots" role="img" aria-label={`Step ${step + 1} of ${count}`}>
+      {Array.from({ length: count }, (_, i) => (
+        <i key={i} className={i === step ? "is-on" : undefined} />
+      ))}
+    </span>
+  );
 }
 
 /** Centered pop-up for short, one-off messages. Escape, scrim and Close dismiss it. */
-export function Dialog({ open, onClose, label, children, footer }: DialogProps) {
+export function Dialog({ open, onClose, label, children, footer, sticky }: DialogProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -128,7 +141,7 @@ export function Dialog({ open, onClose, label, children, footer }: DialogProps) 
   if (!open) return null;
   return (
     <>
-      <div className="ds-scrim" onClick={onClose} />
+      <div className="ds-scrim" onClick={sticky ? undefined : onClose} />
       <div className="ds-dialog" role="dialog" aria-modal="true" aria-label={label}>
         <IconButton className="ds-dialog__close" label="Close" plain onClick={onClose} ref={closeRef}>
           <Icon.Close />
