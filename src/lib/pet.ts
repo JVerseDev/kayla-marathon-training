@@ -76,7 +76,7 @@ export interface PetRow {
   departedAt?: string | null;
 }
 /**
- * What `item` holds: evolve `stage[:radiant]` · feed food · play `dash:62` or `relay:40` (none = Treat Dash) · buy anything in the catalog ·
+ * What `item` holds: evolve `stage[:radiant]` · feed food · play `dash:62` (game and treats, see data/petGames.ts) or `relay:40` (none = Treat Dash) · buy anything in the catalog ·
  * equip `slot:id` · chest date · cheer who · claim see claimCoins · place `spot:id` · friend `friend:food` · mail the text ·
  * offer the treat's name (amount = price) · retract offer event · redeem offer event · used redeem event.
  * Old events are replayed forever: add kinds and formats, never change them.
@@ -634,7 +634,8 @@ export function myDay(world: World, me: string, today: string) {
     /** Games left today that pay coins. */
     paidGames: Math.max(0, PAID_GAMES - n("play")),
     letter: n("mail") === 0,
-    stepsToTicket: STEPS_PER_TICKET - ((act?.steps ?? 0) % STEPS_PER_TICKET),
+    /** 0 once the day's last ticket is in. */
+    stepsToTicket: tickets < MAX_TICKETS ? STEPS_PER_TICKET - ((act?.steps ?? 0) % STEPS_PER_TICKET) : 0,
   };
 }
 

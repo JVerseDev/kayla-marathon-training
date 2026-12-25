@@ -20,7 +20,7 @@ export const UPDATES: Update[] = [
       "See the new button in the middle of the bar? That's where our pet lives. Kayla, you're the one who chooses it. Then Jan joins with the invite code.",
       "It grows from what we already do: workouts, rest days and 10,000-step days. The steadier we are, the better it grows.",
       "Give it a little food every day (there's free kibble), a cuddle, and a bath after a run. If nobody feeds it for about four days it packs its bag and leaves for good, so keep an eye on it! Going away? Book the pet sitter in the shop.",
-      "Earn coins for snacks and outfits, open a team chest when we both meet our goal, and play Treat Dash.",
+      "Earn coins for snacks and outfits, open a team chest when we both meet our goal, and play a mini-game. There are seven, a different one every day of the week, and we both get the same one.",
       "Tap the pet's name to set up automatic steps and gentle reminders. At most one a day, and never at night.",
     ],
   },

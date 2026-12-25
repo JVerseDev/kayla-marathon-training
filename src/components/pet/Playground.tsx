@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { Button, Chip, Icon, IconButton, PET_CROP, PixelItem, PixelSprite, Sheet, type AnimId, type SpeciesId, type StageId } from "../../design-system";
 import { SPECIES } from "../../data/petCatalog";
+import { GAMES } from "../../data/petGames";
 import { STAGES } from "../../lib/pet";
+import { DOW } from "../../lib/dates";
 import type { TestMood } from "../../lib/petTest";
 import { LIVELY } from "../../lib/petLife";
 import type { WeatherKind } from "../../lib/weather";
 import { usePet } from "../../state/pet";
-import { addCoins, emptyCloset, freshDay, ownEverything, partNow, playMove, setPart, setPet, setWeather, startOver, usePlayground, type Part } from "../../state/playground";
+import { addCoins, emptyCloset, freshDay, ownEverything, partNow, playMove, setPart, setPet, setWeather, startOver, tryGame, usePlayground, type Part } from "../../state/playground";
 
 const MOODS: Array<[TestMood, string]> = [
   ["happy", "Happy"],
@@ -173,6 +175,21 @@ export default function Playground() {
                     }}
                   >
                     {named(m)}
+                  </Chip>
+                ))}
+              </Group>
+            )}
+            {!gone && !egg && (
+              <Group title="Mini-games" note="A different one each day. Here you can play any of them, no ticket needed.">
+                {GAMES.map((g) => (
+                  <Chip
+                    key={g.id}
+                    onClick={() => {
+                      location.hash = "#pet";
+                      tryGame(g.id);
+                    }}
+                  >
+                    <PixelItem id={g.icon} scale={1} /> {DOW[g.day]}: {g.name}
                   </Chip>
                 ))}
               </Group>

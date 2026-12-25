@@ -205,6 +205,36 @@ export const ITEM_ART: Record<string, Draw> = {
     p.part(p.rect(3, 8, 2, 7), "bark", { shade: false });
     p.part(p.rect(11, 8, 2, 7), "bark", { shade: false });
   },
+  /* ---- mini-games ---- */
+  balloon(p) {
+    p.part(p.or(p.ell(8, 5.6, 5.4, 5), p.poly([[4, 8], [12, 8], [9.6, 12], [6.4, 12]])), "red");
+    p.patch(p.or(p.rect(7, 1.4, 2, 10)), "yellow");
+    p.part(p.rect(6, 13, 4, 2), "bark", { shade: false });
+  },
+  paw(p) {
+    p.part(p.ell(8, 8, 6.9, 6.9), "cream");
+    p.patch(p.or(p.ell(8, 10.2, 2.9, 2.3), p.ell(4.2, 7.4, 1.1, 1.4), p.ell(6.6, 5, 1.1, 1.4), p.ell(9.6, 5, 1.1, 1.4), p.ell(12, 7.4, 1.1, 1.4)), "bark");
+  },
+  copycat(p) {
+    p.part(p.ell(4.6, 12, 2.4, 1.9), "lilac");
+    p.part(p.ell(11.6, 10.4, 2.4, 1.9), "lilac");
+    p.part(p.rect(6, 3.4, 1.4, 9), "lilac", { shade: false });
+    p.part(p.rect(13, 2, 1.4, 9), "lilac", { shade: false });
+    p.part(p.poly([[6, 3.4], [14.4, 1.4], [14.4, 4.4], [6, 6.4]]), "lilac", { shade: false });
+  },
+  hop(p) {
+    p.part(p.or(p.poly([[8, 1], [14.6, 8], [1.4, 8]]), p.rect(5.5, 7, 5, 7.5)), "yellow");
+  },
+  bow(p) {
+    p.part(p.or(p.poly([[8, 15], [14.6, 8], [1.4, 8]]), p.rect(5.5, 1.5, 5, 7.5)), "pink");
+  },
+  spin(p) {
+    p.part(p.minus(p.minus(p.ell(7.6, 8.4, 6, 6), p.ell(7.6, 8.4, 2.9, 2.9)), p.poly([[8, 8], [16, 0], [16, 9.5]])), "teal");
+    p.part(p.poly([[9.4, 8.6], [15.6, 8.6], [13, 3.4]]), "teal", { shade: false });
+  },
+  shake(p) {
+    p.part(p.or(p.rect(4, 6, 8, 4), p.poly([[0.8, 8], [5.6, 3], [5.6, 13]]), p.poly([[15.2, 8], [10.4, 3], [10.4, 13]])), "lilac");
+  },
 };
 
 export function drawItem(id: string): Painter {
