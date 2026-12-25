@@ -5,6 +5,7 @@ import { ACCESSORY_ART } from "../../design-system/pixel/accessories";
 import { ITEM_ART } from "../../design-system/pixel/items";
 import { dailySpecials, type PetState } from "../../lib/pet";
 import { petDo, renamePet } from "../../state/pet";
+import { play } from "../../state/sound";
 
 const Coins = ({ n }: { n: number }) => (
   <span className="pet-coins">
@@ -59,6 +60,7 @@ export function ShopSheet({ open, onClose, state, look, today, tab: initial = "f
   const buy = (id: string, price: number, name: string) => {
     if (state.coins < price) return;
     petDo("buy", id, price);
+    play("buy", { who: look });
     setSaid(`Got it: ${name}`);
   };
   const model: PetLook = look.stage === "egg" ? { species: look.species, stage: "junior" } : look;
@@ -104,7 +106,14 @@ export function ShopSheet({ open, onClose, state, look, today, tab: initial = "f
                 <b>{pick.name}</b>
                 <small className="t-muted">{SLOT_LABEL[pick.slot]}</small>
                 {state.owned.has(pick.id) ? (
-                  <Button size="sm" variant="soft" onClick={() => petDo("equip", `${pick.slot}:${pick.id}`)}>
+                  <Button
+                    size="sm"
+                    variant="soft"
+                    onClick={() => {
+                      if (look.wear?.[pick.slot] !== pick.id) play("wear", { who: look });
+                      petDo("equip", `${pick.slot}:${pick.id}`);
+                    }}
+                  >
                     {look.wear?.[pick.slot] === pick.id ? "Wearing it" : "Put it on"}
                   </Button>
                 ) : (
@@ -145,7 +154,15 @@ export function ShopSheet({ open, onClose, state, look, today, tab: initial = "f
               {state.sitterUntil ? `Looking after everything until ${new Date(state.sitterUntil).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}.` : "Going away or feeling ill? For 7 days nobody gets hungry."}
             </small>
           </div>
-          <Button size="sm" variant="primary" disabled={!!state.sitterUntil || state.coins < SITTER.price || look.stage === "egg"} onClick={() => petDo("sitter")}>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={!!state.sitterUntil || state.coins < SITTER.price || look.stage === "egg"}
+            onClick={() => {
+              petDo("sitter");
+              play("bell", { who: look });
+            }}
+          >
             <Coins n={SITTER.price} />
           </Button>
         </div>
@@ -163,6 +180,10 @@ export function ClosetSheet({ open, onClose, state, look, onShop }: { open: bool
   const mine = ACCESSORIES.filter((a) => state.owned.has(a.id));
   const toEarn = ACCESSORIES.filter((a) => a.earn && !state.owned.has(a.id));
   const wearing = (a: Accessory) => look.wear?.[a.slot] === a.id;
+  const wear = (a: Accessory) => {
+    play(wearing(a) ? "takeOff" : "wear", { who: look });
+    petDo("equip", `${a.slot}:${wearing(a) ? "" : a.id}`);
+  };
   const model = { species: look.species, stage: look.stage === "egg" ? ("junior" as const) : look.stage, radiant: look.radiant };
   return (
     <Sheet open={open} onClose={onClose} eyebrow="Closet" label="Closet">
@@ -172,7 +193,7 @@ export function ClosetSheet({ open, onClose, state, look, onShop }: { open: bool
       {mine.length ? (
         <div className="pet-grid">
           {mine.map((a) => (
-            <button type="button" className={cx("pet-tile", wearing(a) && "pet-tile--on")} key={a.id} aria-pressed={wearing(a)} onClick={() => petDo("equip", `${a.slot}:${wearing(a) ? "" : a.id}`)}>
+            <button type="button" className={cx("pet-tile", wearing(a) && "pet-tile--on")} key={a.id} aria-pressed={wearing(a)} onClick={() => wear(a)}>
               <PixelSprite look={{ ...model, wear: { [a.slot]: a.id } }} scale={2} still crop={TILE_CROP} />
               <b>{a.name}</b>
               <small>{wearing(a) ? "Tap to take off" : SLOT_LABEL[a.slot]}</small>
@@ -207,7 +228,7 @@ export function ClosetSheet({ open, onClose, state, look, onShop }: { open: bool
 
 /* ---------- settings ---------- */
 
-export function RenameForm({ name }: { name: string }) {
+export function RenameForm({ name, onSaved }: { name: string; onSaved: () => void }) {
   const [v, setV] = useState(name);
   const changed = v.trim() && v.trim() !== name;
   return (
@@ -215,7 +236,9 @@ export function RenameForm({ name }: { name: string }) {
       className="pet-inline"
       onSubmit={(e) => {
         e.preventDefault();
-        if (changed) renamePet(v);
+        if (!changed) return;
+        renamePet(v);
+        onSaved();
       }}
     >
       <TextField label="Pet's name" value={v} maxLength={16} onChange={(e) => setV(e.target.value)} />

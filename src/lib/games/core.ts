@@ -1,3 +1,4 @@
+import type { GameSound } from "../../data/petSounds";
 import { seeded } from "../seeded";
 
 /**
@@ -48,6 +49,8 @@ export interface Pop {
   good: boolean;
 }
 
+export type Cue = [sound: GameSound, step?: number];
+
 export interface Base {
   /** Seconds played. */
   t: number;
@@ -59,10 +62,12 @@ export interface Base {
   /** Until when a bump can't hurt again. */
   safeTill: number;
   pops: Pop[];
+  /** What should be heard since the screen last looked, and how high up. The rules only say it happened. */
+  cues: Cue[];
   /** The line under the game. */
   hint: string;
 }
-export const base = (hint: string): Base => ({ t: 0, treats: 0, hearts: HEARTS, over: false, streak: 0, safeTill: 0, pops: [], hint });
+export const base = (hint: string): Base => ({ t: 0, treats: 0, hearts: HEARTS, over: false, streak: 0, safeTill: 0, pops: [], cues: [], hint });
 
 export interface Game<S extends Base> {
   start: (seed: string) => S;
@@ -90,16 +95,25 @@ export const pop = (s: Base, x: number, y: number, text: string, good = true) =>
   const up = s.pops.filter((p) => p.at === s.t).length;
   s.pops = s.pops.filter((p) => s.t - p.at < 1).concat({ x, y: y - up * 14, text, at: s.t, good });
 };
+/** Something to hear. Only the last few are kept, for when nobody is listening. */
+export const cue = (s: Base, sound: GameSound, step?: number) => {
+  if (s.cues.length > 7) s.cues.shift();
+  s.cues.push([sound, step]);
+};
 export const rolling = (s: Base) => s.streak >= ROLL;
 /** Caught `n` treats: twice as many while on a roll. */
 export const win = (s: Base, n: number, x: number, y: number) => {
   const got = rolling(s) ? n * 2 : n;
   s.treats += got;
   pop(s, x, y, "+" + got);
+  // One note higher for every clean move; a golden snack a little higher still.
+  cue(s, "treat", s.streak + n - 1);
 };
 /** One clean move more. */
 export const clean = (s: Base, x: number, y: number) => {
-  if (++s.streak === ROLL) pop(s, x, y, "On a roll!");
+  if (++s.streak !== ROLL) return;
+  pop(s, x, y, "On a roll!");
+  cue(s, "roll");
 };
 /** Loses a heart, and the roll. True when that was the last one. */
 export const ouch = (s: Base, x: number, y: number, safe: number) => {
@@ -107,6 +121,7 @@ export const ouch = (s: Base, x: number, y: number, safe: number) => {
   s.streak = 0;
   s.safeTill = s.t + safe;
   pop(s, x, y, "Oops!", false);
+  cue(s, "oops");
   if (s.hearts <= 0) s.over = true;
   return s.over;
 };

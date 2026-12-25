@@ -5,7 +5,9 @@ import type { SpeciesId } from "../../design-system";
 import { DEMO } from "../../lib/mode";
 import { PLAN } from "../../lib/plan";
 import { adopt } from "../../state/pet";
+import { play } from "../../state/sound";
 import { JoinCard } from "./PetConnect";
+import { SoundButton } from "./SoundButton";
 
 /** Fits every young animal, ears and horns included; the picker leaves room for jumps too. */
 const LINEUP_CROP = artCrop(1, 3, 38, 40);
@@ -51,12 +53,18 @@ export function AdoptPet({ again }: { again: boolean }) {
     if (species) eggRef.current?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
   }, [species]);
 
+  /** Every animal says something when it's picked. */
+  const choose = (id: SpeciesId) => {
+    setSpecies(id);
+    play("voice", { who: { species: id, stage: "junior" } });
+  };
   const go = async () => {
     if (!species) return;
     setBusy(true);
     setError("");
     try {
       await adopt(species);
+      play("home", { who: { species, stage: "egg" } });
       window.scrollTo(0, 0);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
@@ -68,12 +76,15 @@ export function AdoptPet({ again }: { again: boolean }) {
   return (
     <>
       <SectionHeader eyebrow={again ? "A fresh start" : "New family member"} title={again ? "Pick a new egg" : "Who's coming home?"} />
-      <p className="t-secondary pet-lede">
-        {DEMO ? "Your workouts and steps help it grow." : "You'll raise it together: both of your workouts and steps help it grow."} It hatches in a day or two.
-      </p>
+      <div className="pet-lede-row">
+        <p className="t-secondary pet-lede">
+          {DEMO ? "Your workouts and steps help it grow." : "You'll raise it together: both of your workouts and steps help it grow."} It hatches in a day or two.
+        </p>
+        <SoundButton who={{ species: species ?? "golden", stage: "junior" }} />
+      </div>
       <div className="pet-pick">
         {SPECIES.map((s, i) => (
-          <button type="button" key={s.id} className={cx("pet-tile pet-tile--pick", species === s.id && "pet-tile--on")} aria-pressed={species === s.id} onClick={() => setSpecies(s.id)}>
+          <button type="button" key={s.id} className={cx("pet-tile pet-tile--pick", species === s.id && "pet-tile--on")} aria-pressed={species === s.id} onClick={() => choose(s.id)}>
             <PixelSprite look={{ species: s.id, stage: "junior" }} anim={species === s.id ? "signature" : "idle"} scale={3} crop={PICK_CROP} style={species === s.id ? undefined : outOfStep(i)} />
             <b>{s.name}</b>
             <small>{s.blurb}</small>

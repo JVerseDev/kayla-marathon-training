@@ -1,4 +1,4 @@
-import { HEARTS, STEP, base, clamp, clean, dice, ouch, ramp, win, type Base, type Dice, type Game } from "./core";
+import { HEARTS, STEP, base, clamp, clean, cue, dice, ouch, ramp, win, type Base, type Dice, type Game } from "./core";
 
 /** Balloon Ride. Hold to rise, let go to sink, and float through the gaps. */
 export const BALLOON = {
@@ -93,6 +93,7 @@ export const balloon: Game<BalloonState> = {
   step(s, i) {
     s.t += STEP;
     const gust = s.gusts.find((g) => s.t >= g.at && s.t < g.till);
+    if (gust && s.t - gust.at < STEP) cue(s, "wind");
     // It floats in place until the first press, so nobody sinks while reading.
     if (s.t > 0.6 || i.held) s.vy = clamp(s.vy + ((i.held ? -BALLOON.lift : BALLOON.sink) + (gust ? gust.dir * BALLOON.gust : 0)) * STEP, -BALLOON.max, BALLOON.max);
     s.y += s.vy * STEP;

@@ -6,6 +6,9 @@ import type { GameId, GameInfo } from "../../../data/petGames";
 import { DOW_LONG, parseISO } from "../../../lib/dates";
 import { RULES, layoutOf } from "../../../lib/games";
 import { FIELD, HEARTS, STEP, idle, rolling, type Base, type Game, type Input, type Pop } from "../../../lib/games/core";
+import { GAME_SOUNDS } from "../../../data/petSounds";
+import { play, prepare } from "../../../state/sound";
+import { SoundButton } from "../SoundButton";
 import { COINS_MAX, TREATS_PER_COIN, coinsFor, gameAfter } from "../../../lib/petPlays";
 import { balloonScreen } from "./balloon";
 import { DANCES, copycatScreen } from "./copycat";
@@ -85,14 +88,20 @@ export function GameShell(props: GameProps) {
 
   /** Pays once per round, however it ends. */
   const settle = () => {
-    if (saved.current) return;
+    if (saved.current) return false;
     saved.current = true;
     const { treats } = state.current;
     const paid = finish.current.paid > 0;
     const coins = paid ? coinsFor(treats) : 0;
-    setResult({ treats, coins, paid, record: treats > record.current && record.current > 0 });
+    const better = treats > record.current && record.current > 0;
+    setResult({ treats, coins, paid, record: better });
     record.current = Math.max(record.current, treats);
     finish.current.onFinish(treats, coins);
+    return better;
+  };
+  /** Plays what the rules said happened since the last frame. */
+  const speak = () => {
+    for (const [id, step] of state.current.cues.splice(0)) play(id, { who: look, step, game: true });
   };
 
   useEffect(() => {
@@ -134,6 +143,8 @@ export function GameShell(props: GameProps) {
     return () => watch.disconnect();
   }, [game.id, look]);
 
+  useEffect(() => prepare([...GAME_SOUNDS[game.id], "end", "best"], look), [game.id, look]);
+
   useEffect(() => {
     if (phase !== "run") return;
     let raf = 0;
@@ -142,6 +153,7 @@ export function GameShell(props: GameProps) {
     let shown = "";
     let words = state.current.pops;
     let endedAt = 0;
+    let better = false;
     const show = () => {
       const s = state.current;
       const turn = game.id === "copycat" && (s as unknown as { phase: string }).phase === "echo";
@@ -162,13 +174,14 @@ export function GameShell(props: GameProps) {
       const s = state.current;
       if (s.over) {
         // Rules stop, the last movement plays out.
-        settle();
+        better ||= settle();
         show();
         s.t += dt;
         endedAt ||= s.t;
         redraw.current();
         if (s.t - endedAt > LINGER) {
           cancelAnimationFrame(raf);
+          play(better ? "best" : "end", { who: look, game: true });
           setPhase("done");
         }
         return;
@@ -180,7 +193,8 @@ export function GameShell(props: GameProps) {
         i.tap = i.release = false;
         i.pick = undefined;
       }
-      if (s.over) settle();
+      if (s.over) better = settle();
+      speak();
       show();
       redraw.current();
     };
@@ -271,6 +285,7 @@ export function GameShell(props: GameProps) {
           </span>
         )}
         {hud.roll && phase === "run" && ROLLS.includes(game.id) && <b className="pet-tag pet-num pet-game__roll">×2</b>}
+        <SoundButton who={look} onDone={() => root.current?.focus({ preventScroll: true })} />
         <IconButton label="Close" onClick={close}>
           <Icon.Close />
         </IconButton>

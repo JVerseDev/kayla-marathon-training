@@ -2,12 +2,14 @@ import { useState, type ReactNode } from "react";
 import { Button, Chip, Icon, IconButton, PET_CROP, PixelItem, PixelSprite, Sheet, type AnimId, type SpeciesId, type StageId } from "../../design-system";
 import { SPECIES } from "../../data/petCatalog";
 import { GAMES } from "../../data/petGames";
+import type { SoundId } from "../../data/petSounds";
 import { STAGES } from "../../lib/pet";
 import { DOW } from "../../lib/dates";
 import type { TestMood } from "../../lib/petTest";
 import { LIVELY } from "../../lib/petLife";
 import type { WeatherKind } from "../../lib/weather";
 import { usePet } from "../../state/pet";
+import { play, setSound, useSoundOn, wake } from "../../state/sound";
 import { addCoins, emptyCloset, freshDay, ownEverything, partNow, playMove, setPart, setPet, setWeather, startOver, tryGame, usePlayground, type Part } from "../../state/playground";
 
 const MOODS: Array<[TestMood, string]> = [
@@ -50,6 +52,13 @@ const MOVE_NAME: Partial<Record<AnimId, string>> = {
   happy: "Bounce",
   proud: "Stand proud",
 };
+/** Every sound there is (data/petSounds.ts): what it's for, and how high up for the ones that climb. */
+const SOUNDS: Array<[title: string, list: Array<[label: string, id: SoundId, step?: number]>]> = [
+  ["Its voice", [["Says hello", "voice"], ["Enough cuddles", "hush"], ["No, thanks", "nope"], ["Yawn", "yawn"], ["Stretch", "stretch"], ["Hiccup", "hiccup"], ["Sigh", "sigh"], ["Tummy", "tummy"]]],
+  ["Taking care", [["Eating", "eat"], ["Favorite food", "yum"], ["Bath", "bath"], ["Gift or chest", "gift"], ["Buying", "buy"], ["Put on", "wear"], ["Take off", "takeOff"], ["Pet sitter", "bell"]]],
+  ["Big moments", [["Tap the egg", "knock"], ["Tap from inside", "tap"], ["Egg comes home", "home"], ["Hatching", "hatching"], ["Growing", "growing"], ["Ta-da!", "tune"], ["Gets its name", "named"], ["Goodbye", "bye"]]],
+  ["Mini-games", [["Treat 1", "treat", 0], ["Treat 3", "treat", 2], ["Treat 5", "treat", 4], ["On a roll", "roll"], ["Oops", "oops"], ["Round over", "end"], ["New best", "best"], ["Hop", "hop"], ["Pancake", "plop"], ["Perfect drop", "perfect", 1], ["Wind", "wind"], ["Throw", "throw"], ["Catch", "catch", 1], ["Bullseye", "perfect", 4], ["Trail step", "step", 3], ["Map solved", "solved"], ["Dance: hop", "move", 0], ["Dance: spin", "move", 1], ["Dance: bow", "move", 2], ["Dance: shake", "move", 3]]],
+];
 const named = (a: AnimId) => MOVE_NAME[a] ?? a[0].toUpperCase() + a.slice(1);
 const movesOf = (stage: StageId): AnimId[] =>
   stage === "egg"
@@ -82,6 +91,7 @@ export default function Playground() {
   const test = usePlayground();
   const [open, setOpen] = useState(true);
   const [all, setAll] = useState(false);
+  const sound = useSoundOn();
   const gone = !world || !state || !!world.pet.departedAt;
   const species = world?.pet.species ?? "golden";
   const stage = gone ? "junior" : state.stage;
@@ -194,6 +204,25 @@ export default function Playground() {
                 ))}
               </Group>
             )}
+            <Group title="Sounds" note={`For the animal and stage you picked${sound ? "" : ". The sound is off now; tapping one turns it on"}.`}>
+              {SOUNDS.map(([title, list]) => (
+                <div key={title} className="pg-sounds">
+                  <b>{title}</b>
+                  {list.map(([label, id, step]) => (
+                    <Chip
+                      key={label}
+                      onClick={() => {
+                        if (sound) wake();
+                        else setSound(true);
+                        play(id, { who: { species, stage }, step });
+                      }}
+                    >
+                      {label}
+                    </Chip>
+                  ))}
+                </div>
+              ))}
+            </Group>
             <Group title="The day">
               <Chip onClick={freshDay}>New gift, chest and game tickets</Chip>
               <Chip

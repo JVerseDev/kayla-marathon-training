@@ -196,6 +196,16 @@ The Pet tab is one shared Tamagotchi-style pet raised by real training. Mood of 
   - What helps and what hurts must differ in shape, not only in color. Obstacles are outlined and drawn in full color; scenery is paler and flat.
   - One thumb, anywhere on the screen. Only Copycat has buttons (84px tall, each with its own picture and word). Everything also works with Space and the arrow keys, and Esc leaves.
   - Good things float up in white, bumps say "Oops!" in pink. No flashing and no shaking screen. Under `prefers-reduced-motion` the scenery stands still and only the newest word shows, fading out in place.
+- **Sound** (soft retro game sounds, made in code like the art). It supports the pet, it never leads:
+  - A sound answers something you did to the pet, or marks a big moment. Tabs, sheets, browsing the shop, typing and walking stay silent, and so does everything outside the pet. No background music.
+  - Sound never carries information alone: everything it says also shows on screen.
+  - Every note comes from one five-note scale (`note()` in `data/petSounds.ts`), so any two sounds fit together. Round tones, soft starts and ends, nothing shrill.
+  - Short: most are under a third of a second. Only growing up, naming and goodbye get a tune. Quiet: pick a level from `LOUD`; the more often it's heard, the quieter it is.
+  - Vary the pitch a little each time (`vary`), or take turns between versions (`takes`).
+  - At most four at once. A new pet sound fades out the last one, and quick petting lets it finish its word first.
+  - By itself the pet is heard at most once a minute, very softly, never right after another sound, and never asleep, weak or scrolled away.
+  - Voices: one per animal, high as a baby and deeper with every stage. Crunches and splashes land on the frames in `motion.ts`.
+  - On by default, with a speaker button (`SoundButton`) in the bottom-left corner of the room, beside the intro when choosing an egg, and in every game's top bar. Keep that corner of the room free. Each phone remembers its own choice.
 - **Adding art:** draw it in the matching file, add any color to the "Pixel pet" block in `tokens.css`, and check it on every animal at `/demo/?sprites` (dev server only). All art is drawn here, never copied.
 
 ## 7. Responsive

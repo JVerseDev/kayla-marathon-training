@@ -6,6 +6,7 @@ import { fmtMi } from "../../lib/dates";
 import { speciesInfo } from "../../data/petCatalog";
 import { STAGES, isNamed, seeded, type PetRow } from "../../lib/pet";
 import { PLAN } from "../../lib/plan";
+import { play } from "../../state/sound";
 import { NamePet } from "./NamePet";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -83,6 +84,13 @@ export function EvolveScene({ from, to, pet, names, onDone }: { from: PetLook; t
     [hatch, from.species],
   );
   const done = step === "reveal";
+  // Two sounds: one while it changes (its last notes are the flash), one for the new pet.
+  const sounds = useRef<Array<() => void>>([]);
+  useEffect(() => {
+    if (step !== "flash") sounds.current.push(play(step === "reveal" ? "tune" : hatch ? "hatching" : "growing", { who: to }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+  useEffect(() => () => sounds.current.forEach((stop) => stop()), []);
   return (
     <Scene label={hatch ? "The egg is hatching" : `${name} is growing`} canClose={done} onClose={close} tone="night">
       <div className="pet-scene__art" data-step={step}>
@@ -169,7 +177,12 @@ export function FarewellScene({ pet, look, facts, onDone }: { pet: PetRow; look:
   const [letter, setLetter] = useState(reduced);
   useEffect(() => {
     const t = window.setTimeout(() => setLetter(true), 4200);
-    return () => window.clearTimeout(t);
+    const stop = play("bye", { who: look });
+    return () => {
+      window.clearTimeout(t);
+      stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <Scene label={`${pet.name} has left`} canClose={letter} onClose={onDone} tone="dawn">

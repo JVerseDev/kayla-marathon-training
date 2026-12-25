@@ -13,6 +13,16 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: "2026-12-25-pet-sounds",
+    date: "2026-12-25",
+    title: "Our pet has a voice now",
+    points: [
+      "Give it a cuddle and listen. Every animal has its own little voice, and it gets deeper as our pet grows up.",
+      "Snacks crunch, baths splash, and the mini-games have soft sounds too. In Copycat every dance move has its own note, which helps you remember the dance.",
+      "Want it quiet? Tap the little speaker in the pet's room. It only changes your phone. On an iPhone, silent mode keeps it quiet too.",
+    ],
+  },
+  {
     id: "2026-12-25-name-the-pet",
     date: "2026-12-25",
     title: "Our pet gets its name when it hatches",
