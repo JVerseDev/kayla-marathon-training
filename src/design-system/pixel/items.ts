@@ -9,7 +9,7 @@ export const ITEM_ART: Record<string, Draw> = {
   /* ---- food ---- */
   kibble(p) {
     p.part(p.ell(8, 7.5, 5, 2.8), "bark");
-    p.dots([[5, 6], [8, 5], [10, 7], [7, 7]], "capy-3");
+    p.dots([[5, 6], [8, 5], [10, 7], [7, 7]], "capy-1");
     p.part(p.poly([[1.5, 8], [14.5, 8], [13, 14], [3, 14]]), "red");
     p.hline(6, 11, 4, "white");
   },
@@ -47,15 +47,27 @@ export const ITEM_ART: Record<string, Draw> = {
     p.hline(9, 8, 3, "green-2");
     p.part(p.ell(12.6, 3, 2.4, 1.2, 2, -30), "green", { shade: false });
   },
-  clam(p) {
-    p.part(p.or(p.ell(8, 7.4, 6.4, 5), p.poly([[3, 9], [13, 9], [10, 14], [6, 14]])), "shell", { depth: 2 });
-    for (let i = 0; i < 6; i++) p.dots([[8 - 0.5, 4 + i], [4 + i * 0.4, 5 + i], [11 - i * 0.4, 5 + i]], "shell-2");
+  corn(p) {
+    p.part(p.ell(8, 6.6, 3.2, 6), "yellow");
+    p.dots([[6, 3], [8, 3], [7, 5], [9, 5], [6, 7], [8, 7], [7, 9], [9, 9]], "yellow-2");
+    p.dots([[7, 1], [6, 5]], "white");
+    p.part(p.poly([[2.4, 5.6], [5.4, 9], [8, 15], [5, 14.6], [2.6, 11]]), "green");
+    p.part(p.poly([[13.6, 5.6], [10.6, 9], [8, 15], [11, 14.6], [13.4, 11]]), "green");
   },
-  fish(p) {
-    p.part(p.poly([[11, 8], [15, 4], [15, 12]]), "teal");
-    p.part(p.ell(7, 8, 5.6, 3.8), "teal");
-    p.dot(4, 7, "ink");
-    p.dots([[7, 6], [8, 7], [8, 8], [7, 9]], "teal-2");
+  oats(p) {
+    p.part(p.ell(8, 7, 6, 2.6), "cream");
+    p.dots([[5, 6], [7, 7], [10, 6], [11, 7], [8, 5]], "cream-2");
+    p.dots([[6, 6], [9, 6], [9, 7]], "blue-2");
+    p.dots([[7, 5], [10, 7]], "red");
+    p.part(p.poly([[1.5, 8], [14.5, 8], [12, 14], [4, 14]]), "teal");
+    p.hline(5, 10, 6, "white");
+  },
+  berries(p) {
+    p.part(p.ell(5, 10, 3.4, 3.4), "blue");
+    p.part(p.ell(11, 10.6, 3.4, 3.4), "blue");
+    p.part(p.ell(8.4, 5.6, 3.2, 3.2), "red");
+    p.dots([[4, 8], [10, 9], [7, 4]], "white");
+    p.part(p.ell(11.4, 2.8, 2.2, 1.2, 2, -24), "green", { shade: false });
   },
   carrot(p) {
     p.part(p.ell(6, 2.8, 1.2, 2.6, 2, -26), "green", { shade: false });

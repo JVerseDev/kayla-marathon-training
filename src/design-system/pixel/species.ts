@@ -1,10 +1,13 @@
 import { Painter, type Mask } from "./painter";
 
 /**
- * The seven pets, drawn with the painter on a 40×44 grid (feet on y = 41) plus some head room. Each species has three bodies
- * (baby, junior, adult); a champion is an adult with a laurel. All art is original.
+ * The eight pets, drawn with the painter on a 40×44 grid (feet on y = 41) plus some head room. Each species has three
+ * bodies (baby, junior, adult); a champion is an adult with a laurel. All art is drawn here from scratch.
+ *
+ * House style: a big round head on a small sitting body, dark brown outline, a light rim along the top, shade down the
+ * sides and underneath, block eyes with a light lid, block blush, and the neck left open so head and body are one shape.
  */
-export type SpeciesId = "golden" | "capybara" | "alpaca" | "redpanda" | "otter" | "penguin" | "bunny";
+export type SpeciesId = "golden" | "pig" | "panda" | "highland" | "capybara" | "alpaca" | "redpanda" | "bunny";
 export type BodyId = "baby" | "junior" | "adult";
 export type Eyes = "open" | "blink" | "happy" | "sad" | "sleep" | "wow";
 export type Mouth = "smile" | "open" | "sad" | "none" | "chew";
@@ -33,17 +36,23 @@ export interface Pose {
 
 export interface Frame {
   cx: number;
-  /** Head center and radii. */
+  /** Head center, radii and squareness. */
   hy: number;
   hrx: number;
   hry: number;
+  hn: number;
   /** Body center and radii. */
   by: number;
   brx: number;
   bry: number;
-  /** Eye line (relative to nothing: absolute y) and half distance between the eyes. */
+  /** Top row of the eyes, and how far each eye is from the middle. */
   eye: number;
   gap: number;
+  /** Front legs: width, and the row where they start to show. */
+  leg: number;
+  legTop: number;
+  /** Half the width of the open neck. */
+  neck: number;
   big: boolean;
 }
 
@@ -61,89 +70,108 @@ export interface Anchors {
 }
 
 const FRAMES: Record<BodyId, Frame> = {
-  baby: { cx: 20, hy: 31, hrx: 9, hry: 7.5, by: 38, brx: 6, bry: 3.6, eye: 32, gap: 4, big: false },
-  junior: { cx: 20, hy: 25, hrx: 10, hry: 8.3, by: 35.6, brx: 7, bry: 5.8, eye: 26, gap: 4.5, big: true },
-  adult: { cx: 20, hy: 19.5, hrx: 11, hry: 9, by: 33, brx: 9, bry: 8.4, eye: 20.5, gap: 5, big: true },
+  baby: { cx: 20, hy: 29.5, hrx: 10.5, hry: 8.2, hn: 2.5, by: 37.4, brx: 6.6, bry: 3.4, eye: 29, gap: 5, leg: 2, legTop: 39, neck: 3, big: false },
+  junior: { cx: 20, hy: 25, hrx: 12, hry: 9.8, hn: 2.5, by: 36, brx: 7.4, bry: 4.8, eye: 25, gap: 6, leg: 2, legTop: 38, neck: 4, big: true },
+  adult: { cx: 20, hy: 19.4, hrx: 13, hry: 11, hn: 2.5, by: 34, brx: 8.8, bry: 6.8, eye: 19, gap: 6, leg: 3, legTop: 36, neck: 5, big: true },
 };
 
 /* ---------- shared face ---------- */
 
-const EYE: Record<Eyes, string[]> = {
-  open: ["kk.", "kwk", "kkk", "kkk"],
-  blink: ["...", "...", "kkk", "..."],
-  happy: ["...", ".k.", "k.k", "..."],
-  sad: ["...", "kk.", "kwk", "kkk"],
-  sleep: ["...", "...", "k.k", ".k."],
-  wow: [".k.", "kwk", "kkk", ".k."],
-};
-const EYE_S: Record<Eyes, string[]> = {
-  open: ["kw", "kk", "kk"],
-  blink: ["..", "..", "kk"],
-  happy: [".k", "k.", ".."],
-  sad: ["..", "kw", "kk"],
-  sleep: ["..", "k.", ".k"],
-  wow: ["kw", "kk", "kk"],
-};
+/** A stamp centered on `cx` (even widths only, so it stays symmetrical). */
+const mid = (p: Painter, cx: number, y: number, rows: string[], map: Record<string, string>) => p.stamp(cx - rows[0].length / 2, y, rows, map);
 
-function eyes(p: Painter, f: Frame, pose: Pose, o: { dy?: number; gap?: number; sclera?: string } = {}) {
-  const set = f.big ? EYE : EYE_S;
-  const rows = set[pose.eyes];
-  const w = rows[0].length;
-  const y = f.eye - 2 + (o.dy ?? 0);
-  const g = o.gap ?? f.gap;
-  const map = { k: "ink", w: "white" };
-  // The eyes mirror each other, but the glint stays on the same side.
-  const lit = pose.eyes === "open" || pose.eyes === "wow" || pose.eyes === "sad";
-  const mirror = (r: string) => (r === "kk." ? ".kk" : r);
-  p.stamp(f.cx - g - w / 2 - 0.5 + pose.turn, y, lit ? rows.map(mirror) : rows, map);
-  p.stamp(f.cx + g - w / 2 + 0.5 + pose.turn, y, rows, map, !lit);
-  if (pose.eyes === "sad" && f.big) {
-    // Worried brows: high in the middle.
-    p.dots([[f.cx - g + 0.5 + pose.turn, y - 1], [f.cx - g - 0.5 + pose.turn, y - 1], [f.cx + g - 1 + pose.turn, y - 1], [f.cx + g + pose.turn, y - 1]], "ink");
+/** Block eyes: 2×3 with a light lid above and a little shade below. `coat` is the fur they sit on. */
+function eyes(p: Painter, f: Frame, pose: Pose, coat: string, o: { ink?: string; dy?: number } = {}) {
+  const ink = o.ink ?? p.outline;
+  const y = f.eye + (o.dy ?? 0);
+  ([-1, 1] as const).forEach((s) => {
+    const x = f.cx + (s < 0 ? -f.gap - 1 : f.gap - 1) + pose.turn;
+    /** Column counted from the inner edge of the eye outward. */
+    const col = (n: number) => (s < 0 ? x + 1 - n : x + n);
+    switch (pose.eyes) {
+      case "open":
+        p.hline(x, y - 1, 2, coat + "-1");
+        p.box(x, y, 2, 3, ink);
+        p.hline(x, y + 3, 2, coat + "-2");
+        break;
+      case "wow":
+        p.box(x, y - 1, 2, 4, ink);
+        p.dot(x, y - 1, "white");
+        p.hline(x, y + 3, 2, coat + "-2");
+        break;
+      case "blink":
+        p.hline(x, y + 2, 2, ink);
+        p.hline(x, y + 1, 2, coat + "-1");
+        break;
+      case "happy":
+        p.hline(x, y, 2, ink);
+        p.dots([[x - 1, y + 1], [x + 2, y + 1]], ink);
+        break;
+      case "sleep":
+        p.dots([[x - 1, y + 1], [x + 2, y + 1]], ink);
+        p.hline(x, y + 2, 2, ink);
+        break;
+      case "sad":
+        p.box(x, y + 1, 2, 2, ink);
+        // Worried brows: high in the middle.
+        p.dots([[col(-1), y - 2], [col(0), y - 1], [col(1), y - 1]], ink);
+        p.hline(x, y + 3, 2, coat + "-2");
+        break;
+    }
+  });
+}
+
+function blush(p: Painter, f: Frame, pose: Pose, head: Mask, key = "blush", o: { dy?: number; out?: number } = {}) {
+  const w = f.big ? 3 : 2;
+  const y = f.eye + (o.dy ?? 3);
+  const out = f.gap + (o.out ?? 1);
+  p.patch(p.or(p.rect(f.cx - out - w + pose.turn, y, w, 2), p.rect(f.cx + out + pose.turn, y, w, 2)), key, head);
+}
+
+/** The mouth under a nose, top row at `y`. `grin`: smiles with its mouth open, like a happy dog. */
+function mouth(p: Painter, cx: number, y: number, pose: Pose, o: { grin?: boolean; ink?: string } = {}) {
+  const map = { k: o.ink ?? p.outline, r: "tongue" };
+  const m = pose.mouth === "smile" && o.grin ? "grin" : pose.mouth;
+  if (m === "smile") mid(p, cx, y, ["k..kk..k", ".kk..kk."], map);
+  else if (m === "grin") mid(p, cx, y, ["k..kk..k", ".kkrrkk.", "..krrk..", "...kk..."], map);
+  else if (m === "open") mid(p, cx, y, ["k..kk..k", ".kkkkkk.", ".krrrrk.", "..krrk..", "...kk..."], map);
+  else if (m === "chew") mid(p, cx, y, ["..kk..", ".kkkk."], map);
+  else if (m === "sad") mid(p, cx, y, ["..kk..", ".k..k."], map);
+}
+
+/** Let head and body flow into each other: clears the chin line in the middle. */
+function openNeck(p: Painter, f: Frame, head: Mask, key: string, half = f.neck) {
+  const oy = Math.round(p.oy);
+  for (let x = f.cx - half; x < f.cx + half; x++) {
+    let y = Math.round(f.hy);
+    while (y < 43 && head[(y + oy) * p.w + x]) y++;
+    const edge = x === f.cx - half || x === f.cx + half - 1;
+    p.dot(x, y - 1, key);
+    p.dot(x, y, edge ? key + "-2" : key);
   }
 }
 
-function blush(p: Painter, f: Frame, pose: Pose, dy = 3, gap = f.gap + 3) {
-  const y = f.eye + dy;
-  p.hline(f.cx - gap - 1 + pose.turn, y, 2, "blush");
-  p.hline(f.cx + gap - 1 + pose.turn, y, 2, "blush");
-}
+/* ---------- shared body ---------- */
 
-/** Little animal mouth under a nose at (cx, y). */
-function mouth(p: Painter, cx: number, y: number, pose: Pose, big: boolean, flat = false) {
-  switch (pose.mouth) {
-    case "smile":
-      if (flat) {
-        p.dots([[cx - 3, y], [cx + 2, y]], "ink");
-        p.hline(cx - 2, y + 1, 4, "ink");
-      } else if (big) p.dots([[cx - 3, y], [cx - 2, y + 1], [cx - 1, y], [cx, y], [cx + 1, y + 1], [cx + 2, y]], "ink");
-      else p.dots([[cx - 2, y], [cx - 1, y + 1], [cx, y + 1], [cx + 1, y]], "ink");
-      break;
-    case "open":
-      p.hline(cx - 2, y, 4, "ink");
-      p.dots([[cx - 2, y + 1], [cx + 1, y + 1], [cx - 1, y + (big ? 3 : 2)], [cx, y + (big ? 3 : 2)]], "ink");
-      p.hline(cx - 1, y + 1, 2, "tongue");
-      if (big) {
-        p.dots([[cx - 2, y + 2], [cx + 1, y + 2]], "ink");
-        p.hline(cx - 1, y + 2, 2, "tongue");
-      }
-      break;
-    case "chew":
-      p.hline(cx - 1, y + 1, 2, "ink");
-      break;
-    case "sad":
-      p.dots([[cx - 2, y + 1], [cx - 1, y], [cx, y], [cx + 1, y + 1]], "ink");
-      break;
-  }
-}
+/** Narrow shoulders, wide seat. */
+const pear = (p: Painter, f: Frame) => p.or(p.ell(f.cx, f.by - f.bry * 0.3, f.brx * 0.8, f.bry * 0.8, 2.2), p.ell(f.cx, f.by + f.bry * 0.38, f.brx, f.bry * 0.64, 2.7));
 
-/** Two small front feet. */
-function feet(p: Painter, f: Frame, pose: Pose, key: string, o: { gap?: number; rx?: number; ry?: number; shade?: string | false } = {}) {
-  const g = o.gap ?? f.brx * 0.52;
-  const rx = o.rx ?? (f.big ? 3 : 2.4);
-  const ry = o.ry ?? 1.9;
-  p.part(p.ell(f.cx - g, 40 - (pose.step === 1 ? 2 : 0), rx, ry, 2.4), key, { shade: o.shade });
-  p.part(p.ell(f.cx + g, 40 - (pose.step === 2 ? 2 : 0), rx, ry, 2.4), key, { shade: o.shade });
+/** Two straight front legs with a line on each side. `paw` colors the toes. */
+function legs(p: Painter, f: Frame, pose: Pose, key: string, o: { paw?: string; gap?: number } = {}) {
+  const g = o.gap ?? 1;
+  const w = f.leg;
+  p.box(f.cx - g, f.legTop, g * 2, 41 - f.legTop, key + "-2");
+  ([-1, 1] as const).forEach((s) => {
+    const x = s < 0 ? f.cx - g - 1 - w : f.cx + g + 1;
+    const up = pose.step === (s < 0 ? 1 : 2) ? 2 : 0;
+    const foot = 40 - up;
+    if (up) p.erase(p.rect(x, foot + 1, w, 6));
+    p.box(x, f.legTop, w, foot - f.legTop + 1, key);
+    p.vline(x - 1, f.legTop, 41 - f.legTop, p.outline);
+    p.vline(x + w, f.legTop, 41 - f.legTop, p.outline);
+    p.hline(x, foot, w, o.paw ?? key + "-2");
+    p.hline(x, foot + 1, w, p.outline);
+  });
 }
 
 function withHead(p: Painter, pose: Pose, draw: () => void) {
@@ -156,145 +184,331 @@ function withHead(p: Painter, pose: Pose, draw: () => void) {
 export interface SpeciesDef {
   /** Drawn in order: tail → body → (neck accessory) → head → (face, head accessories). */
   tail: (p: Painter, f: Frame, pose: Pose) => void;
+  /** Returns the body's shape, so tops can follow it. */
   body: (p: Painter, f: Frame, pose: Pose) => Mask;
-  head: (p: Painter, f: Frame, pose: Pose) => void;
+  /** `bare`: nothing around the neck, so it can stay open. */
+  head: (p: Painter, f: Frame, pose: Pose, bare: boolean) => void;
   frames?: Partial<Record<BodyId, Partial<Frame>>>;
-  /** Tweaks to where hats and glasses sit. */
+  /** Tweaks to where hats sit. */
   hat?: Partial<Record<BodyId, number>>;
+  outline?: string;
 }
 
 /* ---------- golden retriever ---------- */
 
 const golden: SpeciesDef = {
   tail(p, f, pose) {
-    const up = pose.wag ? 2 : 0;
     const x = f.cx + f.brx;
-    if (!f.big) p.part(p.ell(x + 1, f.by - 1 - up, 3.2, 1.8, 2, pose.wag ? -50 : -25), "gold");
-    else {
-      const t = p.part(p.ell(x + 2.6, f.by - 0.5 - up, 5, 2.7, 2, pose.wag ? -58 : -32), "gold");
-      p.patch(p.ell(x + 4, f.by - 3 - up * 1.5, 2.2, 1.4, 2, -45), "cream", t);
-    }
+    const s = f.big ? 1 : 0.75;
+    const lift = pose.wag ? 1.5 : 0;
+    p.fur(p.or(p.ell(x + 1.6, 37.4, 3 * s, 1.7 * s, 2, -20), p.ell(x + 3.6 * s, 35 - lift, 1.7 * s, 3.4 * s, 2, 14 + lift * 8)), "gold", { out: 1 });
   },
   body(p, f, pose) {
-    const b = p.part(p.ell(f.cx, f.by, f.brx, f.bry, 2.3), "gold", { depth: 2 });
-    p.patch(p.ell(f.cx, f.by - 1, f.brx * 0.58, f.bry * 0.85), "cream", b);
-    if (f.big) p.dots([[f.cx - 3, f.by + 2], [f.cx + 2, f.by + 2], [f.cx - 1, f.by + 4], [f.cx, f.by + 4]], "cream-2");
-    feet(p, f, pose, "cream");
+    const b = p.fur(pear(p, f), "gold");
+    legs(p, f, pose, "gold");
+    return b;
+  },
+  head(p, f, pose, bare) {
+    const top = f.hy - f.hry;
+    const lift = pose.wag ? 0.8 : 0;
+    ([-1, 1] as const).forEach((s) => {
+      const at = (x: number, y: number): [number, number] => [f.cx + s * f.hrx * x, top + f.hry * 2 * y];
+      const flap = p.poly([at(0.6, 0.06), at(0.94, 0.06), at(1.16, 0.2 - lift / 20), at(1.4, 0.42 - lift / 12), at(1.45, 0.58 - lift / 12), at(1.34, 0.71 - lift / 14), at(1.04, 0.72), at(0.8, 0.7)]);
+      p.fur(flap, "ear", { out: s });
+    });
+    const h = p.fur(p.ell(f.cx, f.hy, f.hrx, f.hry, f.hn), "gold");
+    const cx = f.cx + pose.turn;
+    p.patch(p.ell(cx, f.eye + 4, 4.6, 3.4, 2.3), "gold-1", h);
+    if (f.big && pose.eyes !== "sad")
+      ([-1, 1] as const).forEach((s) => {
+        p.hline(cx + s * f.gap - 1, f.eye - 5, 2, "gold-1");
+        p.hline(cx + s * f.gap - 1, f.eye - 4, 2, p.outline);
+      });
+    eyes(p, f, pose, "gold");
+    blush(p, f, pose, h);
+    mid(p, cx, f.eye + 1, ["kkkk", "kkkk"], { k: p.outline });
+    mouth(p, cx, f.eye + 3, pose, { grin: true });
+    if (bare) openNeck(p, f, h, "gold");
+  },
+};
+
+/* ---------- pig ---------- */
+
+const pig: SpeciesDef = {
+  frames: {
+    baby: { hrx: 10.8, hn: 2.8, gap: 6 },
+    junior: { hrx: 12.4, hry: 9.4, hn: 2.8, gap: 7 },
+    adult: { hrx: 13.6, hry: 10.4, hn: 2.8, gap: 7, brx: 9 },
+  },
+  tail(p, f, pose) {
+    // A curl.
+    const x = f.cx + f.brx + 1;
+    const y = 35 - pose.wag;
+    p.stamp(x - 1, y, ["..kkk.", ".kpppk", ".kpkpk", "kkkppk", "ppppk.", "kkkk.."], { k: p.outline, p: "pig" });
+  },
+  body(p, f, pose) {
+    const b = p.fur(pear(p, f), "pig");
+    legs(p, f, pose, "pig", { paw: "snout-2" });
+    return b;
+  },
+  head(p, f, pose, bare) {
+    const h = p.fur(p.ell(f.cx, f.hy, f.hrx, f.hry, f.hn), "pig");
+    const top = f.hy - f.hry;
+    const k = f.big ? 1 : 0.8;
+    // Ears that fold over at the corners.
+    ([-1, 1] as const).forEach((s) => {
+      const flop = pose.wag && s > 0 ? 1 : 0;
+      const at = (x: number, y: number): [number, number] => [f.cx + s * (f.hrx + x * k), top + y * k + flop];
+      p.fur(p.poly([at(-7.5, 1.6), at(-1, -2.4), at(2.4, -1.4), at(2.6, 6), at(0.4, 7.6), at(-3, 4.6)]), "pig", { out: s });
+      p.patch(p.poly([at(-3.4, 2), at(0.6, 0.6), at(0.8, 5.4)]), "snout");
+    });
+    const cx = f.cx + pose.turn;
+    eyes(p, f, pose, "pig");
+    blush(p, f, pose, h, "snout-1", { dy: 4 });
+    const y = f.eye + 2;
+    const w = f.big ? 4 : 3.4;
+    const sn = p.part(p.ell(cx, y + 2, w, 2.5, 2.8), "snout", { shade: false });
+    p.patch(p.and(sn, p.rect(0, y + 3, 40, 4)), "snout-2");
+    p.hline(cx - 2, y - 2, 4, "pig-1");
+    p.box(cx - 2, y + 1, 1, 2, p.outline);
+    p.box(cx + 1, y + 1, 1, 2, p.outline);
+    if (pose.mouth === "open") mid(p, cx, y + 6, ["kkkk", "krrk", ".kk."], { k: p.outline, r: "tongue" });
+    else if (pose.mouth === "sad") mid(p, cx, y + 6, [".kk.", "k..k"], { k: p.outline });
+    else if (pose.mouth === "chew") mid(p, cx, y + 6, ["kk"], { k: p.outline });
+    else p.hline(cx - 3, y + 6, 6, "pig-2");
+    if (bare) openNeck(p, f, h, "pig");
+  },
+};
+
+/* ---------- panda ---------- */
+
+const panda: SpeciesDef = {
+  outline: "line",
+  frames: { baby: { gap: 5 }, junior: { gap: 5, hrx: 12.2 }, adult: { gap: 6, hrx: 13.2, brx: 8.6 } },
+  tail() {},
+  body(p, f, pose) {
+    const b = p.fur(pear(p, f), "coal");
+    const t = p.fur(p.ell(f.cx, f.by + 0.6, f.brx * 0.6, f.bry * 0.98, 2.4), "snow", { light: false });
+    p.patch(p.and(t, p.rect(0, 40, 40, 9)), "snow-2");
+    // Feet out to the sides, soles showing.
+    const r = f.big ? 3.4 : 2.6;
+    ([-1, 1] as const).forEach((s) => {
+      const x = f.cx + s * (f.brx + (f.big ? 1.4 : 0.6));
+      const y = 41 - r - (pose.step === (s < 0 ? 1 : 2) ? 2 : 0);
+      p.fur(p.ell(x, y, r, r + 0.4, 2.8), "coal");
+      const l = Math.round(x) - 1;
+      p.box(l, y, 2, 2, "pad");
+      p.dots([[l - 1, y - 2], [l + 2, y - 2]], "pad");
+      if (f.big) p.hline(l, y + 1, 2, "pad-2");
+    });
     return b;
   },
   head(p, f, pose) {
-    const h = p.part(p.ell(f.cx, f.hy, f.hrx, f.hry, 2.1), "gold", { depth: 2 });
-    // Lighter brow blaze and muzzle.
-    p.patch(p.ell(f.cx + pose.turn, f.eye + f.hry * 0.42, f.hrx * 0.5, f.hry * 0.46), "cream", h);
-    p.patch(p.ell(f.cx + pose.turn * 0.5, f.hy - f.hry + 1.5, 1.6, 2.6), "cream", h);
-    // Soft folded ears.
-    const ex = f.hrx - (f.big ? 0.2 : -0.6);
-    const ey = f.hy - f.hry * 0.12;
-    const ew = f.big ? 2.8 : 2;
-    const swing = pose.wag ? 6 : 0;
-    p.part(p.ell(f.cx - ex, ey + 0.8, ew, f.hry * 0.7, 2.2, 10 + swing), "ear");
-    p.part(p.ell(f.cx + ex, ey + 0.8, ew, f.hry * 0.7, 2.2, -10 - swing), "ear");
-    eyes(p, f, pose, { gap: f.gap - 0.2 });
-    const ny = f.eye + 2;
+    const top = f.hy - f.hry;
+    const r = f.big ? 4 : 3.4;
+    ([-1, 1] as const).forEach((s) => {
+      const x = f.cx + s * (f.hrx * 0.82);
+      const y = top + 1.6 - (pose.wag && s < 0 ? 0.8 : 0);
+      p.fur(p.ell(x, y, r, r), "coal");
+      p.patch(p.ell(x + s * 0.2, y + 0.6, r * 0.45, r * 0.5), "pad-2");
+    });
+    const h = p.fur(p.ell(f.cx, f.hy, f.hrx, f.hry, f.hn), "snow", { from: 0.45, lit: 0.5 });
     const cx = f.cx + pose.turn;
-    if (f.big) {
-      p.hline(cx - 2, ny, 4, "ink");
-      p.hline(cx - 1, ny + 1, 2, "ink");
-      p.dot(cx - 1, ny, "shine");
-      mouth(p, cx, ny + 2, pose, true);
-    } else {
-      p.hline(cx - 1, ny, 2, "ink");
-      mouth(p, cx, ny + 1, pose, false);
-    }
-    blush(p, f, pose, 3, f.gap + 2.5);
+    const ink = p.outline;
+    // Patches lean outward, like sleepy raindrops.
+    ([-1, 1] as const).forEach((s) => {
+      const m = p.and(p.ell(cx + s * (f.gap + 0.5), f.eye + 1.4, f.big ? 3.2 : 2.7, f.big ? 4.6 : 3.8, 2.1, s * -24), h);
+      p.patch(m, "coal");
+      p.patch(p.minus(m, p.ell(cx + s * (f.gap + 0.5), f.eye + 2.4, 9, f.big ? 4.6 : 3.8)), "coal-1");
+    });
+    ([-1, 1] as const).forEach((s) => {
+      const x = cx + s * f.gap - 1;
+      const y = f.eye;
+      const inner = s < 0 ? x + 1 : x;
+      if (pose.eyes === "open" || pose.eyes === "wow" || pose.eyes === "sad") {
+        const tall = pose.eyes === "sad" ? 2 : 3;
+        p.box(x - (s < 0 ? 1 : 0), y + 3 - tall, 3, tall, "snow-1");
+        p.box(x, y + 3 - Math.min(2, tall), 2, Math.min(2, tall), ink);
+        if (pose.eyes === "open") p.dot(inner, y, ink);
+        if (pose.eyes === "sad") p.hline(x - (s < 0 ? 1 : 0), y, 3, "coal-2");
+      } else if (pose.eyes === "happy") {
+        p.hline(x, y, 2, "snow-1");
+        p.dots([[x - 1, y + 1], [x + 2, y + 1]], "snow-1");
+      } else {
+        if (pose.eyes === "sleep") p.dots([[x - 1, y + 1], [x + 2, y + 1]], "snow-2");
+        p.hline(x, y + 2, 2, "snow-2");
+      }
+    });
+    p.hline(cx - 2, f.eye + 2, 4, "snow-1");
+    mid(p, cx, f.eye + 3, ["kkkk", ".kk."], { k: ink });
+    mouth(p, cx, f.eye + 5, pose, { grin: f.big });
   },
+};
+
+/* ---------- highland cow ---------- */
+
+const highland: SpeciesDef = {
+  frames: {
+    baby: { hrx: 9.8, hry: 8, gap: 5, eye: 28 },
+    junior: { hrx: 10.8, hry: 9.4, gap: 6, eye: 24 },
+    adult: { hrx: 11.6, hry: 10.6, gap: 7, eye: 18, brx: 9.4 },
+  },
+  tail(p, f, pose) {
+    const x = f.cx + f.brx;
+    const lift = pose.wag ? 1 : 0;
+    p.fur(p.ell(x + 1.8, 36 - lift, 2.4, 1.1, 2, -28), "ginger", { light: false });
+    p.fur(p.ell(x + 4, 36.6 - lift, 1.6, 2.8, 2, -10), "ginger", { out: 1 });
+  },
+  body(p, f, pose) {
+    const b = p.fur(pear(p, f), "ginger");
+    // A shaggy coat.
+    const y = Math.round(f.by);
+    const tuft = (x: number, dy: number) => p.dots([[f.cx + x, y + dy], [f.cx + x, y + dy + 1], [f.cx + x + 1, y + dy + 2]], "ginger-2");
+    if (f.big) [[-5, 1], [-3, -1], [2, -1], [4, 1]].forEach(([x, dy]) => tuft(x, dy));
+    legs(p, f, pose, "ginger", { paw: "bark" });
+    return b;
+  },
+  head(p, f, pose, bare) {
+    const top = f.hy - f.hry;
+    const k = f.big ? 1 : 0.62;
+    const grown = f.hy < 20 ? 1 : 0.75;
+    ([-1, 1] as const).forEach((s) => {
+      // Long horns: out, then up.
+      const at = (x: number, y: number): [number, number] => [f.cx + s * (f.hrx - 3 + x * k * grown), top + 4 + y * k * grown];
+      const horn = p.fur(p.poly([at(0, 0.8), at(5.4, 0.8), at(7.6, -0.8), at(8.6, -3.6), at(8.2, -7.4), at(9.6, -7), at(10.8, -3.6), at(10, 0.8), at(6.6, 3.6), at(0, 3.8)]), "horn", { out: s });
+      p.patch(p.and(horn, p.rect(0, -9, 40, top + 4 - 5 * k * grown + 9)), "bark");
+      // Shaggy ears below them.
+      const droop = pose.wag && s < 0 ? 8 : 0;
+      p.fur(p.ell(f.cx + s * (f.hrx + 1.8 * k), f.hy - f.hry * 0.12, 3.6 * k + 0.6, 1.9, 2, s * (18 + droop)), "ginger", { out: s });
+    });
+    const h = p.fur(p.ell(f.cx, f.hy, f.hrx, f.hry, f.hn), "ginger");
+    const cx = f.cx + pose.turn;
+    blush(p, f, pose, h, "blush", { dy: 4, out: 0 });
+    const y = f.eye + 5;
+    p.fur(p.ell(cx, y + 1.8, f.big ? 5 : 4.2, f.big ? 3 : 2.6, 2.6), "muz");
+    p.dots([[cx - 3, y + 1], [cx + 2, y + 1]], p.outline);
+    if (f.big) p.dots([[cx - 3, y + 2], [cx + 2, y + 2]], p.outline);
+    if (pose.mouth === "open") mid(p, cx, y + 3, ["kkkk", "krrk", ".kk."], { k: p.outline, r: "tongue" });
+    else if (pose.mouth === "sad") mid(p, cx, y + 3, [".kk.", "k..k"], { k: p.outline });
+    else if (pose.mouth === "chew") p.hline(cx - 1, y + 3, 2, p.outline);
+    // The famous fringe, down to the eyes.
+    const lock = (x: number, w: number, len: number, key: string) => p.patch(p.and(p.poly([[cx + x - w, top - 1], [cx + x + w, top - 1], [cx + x + (x < 0 ? -0.6 : 0.6), top + len]]), h), key);
+    const len = f.eye - top;
+    lock(-7.5, 3, len + 0.5, "ginger-2");
+    lock(7.5, 3, len + 0.5, "ginger-2");
+    lock(-4, 3.4, len + 1.6, "ginger-1");
+    lock(4, 3.4, len + 1.6, "ginger-1");
+    lock(0, 3.6, len + 3.2, "ginger");
+    lock(-1.6, 1.4, len + 1, "ginger-1");
+    lock(1.8, 1.1, len, "ginger-2");
+    // Eyes peek out from under it, so it can still show how it feels.
+    eyes(p, f, pose, "ginger");
+    if (bare) openNeck(p, f, h, "ginger");
+  },
+  hat: { baby: 1, junior: 1, adult: 1 },
 };
 
 /* ---------- capybara ---------- */
 
 const capybara: SpeciesDef = {
   frames: {
-    baby: { hrx: 9.2, hry: 7.2, eye: 29, gap: 5, hy: 31.3 },
-    junior: { hrx: 10.2, hry: 8, eye: 22, gap: 6, brx: 8 },
-    adult: { hrx: 11, hry: 8.8, eye: 16, gap: 6.5, brx: 10.5, hy: 20, bry: 8 },
+    baby: { hrx: 10.4, hry: 8, hn: 3.2, eye: 26, gap: 7 },
+    junior: { hrx: 11.8, hry: 9.8, hn: 3.2, eye: 21, gap: 8, brx: 8.6 },
+    adult: { hrx: 13, hry: 11, hn: 3.2, eye: 15, gap: 9, brx: 10.4, neck: 6 },
   },
   tail() {},
   body(p, f, pose) {
-    const b = p.part(p.ell(f.cx, f.by, f.brx, f.bry, 2.8), "capy", { depth: 2 });
-    p.patch(p.ell(f.cx, f.by + 1.5, f.brx * 0.6, f.bry * 0.7), "capy-3", b);
-    feet(p, f, pose, "bark", { gap: f.brx * 0.55 });
+    const b = p.fur(pear(p, f), "capy");
+    legs(p, f, pose, "capy", { paw: "bark" });
     return b;
   },
-  head(p, f, pose) {
-    const flick = pose.wag ? 1 : 0;
-    const er = f.big ? 2.4 : 1.9;
-    p.part(p.ell(f.cx - f.hrx * 0.68, f.hy - f.hry + 0.6 - flick, er, er), "bark");
-    p.part(p.ell(f.cx + f.hrx * 0.68, f.hy - f.hry + 0.6, er, er), "bark");
-    // Blocky head with a long, heavy snout.
-    const h = p.part(p.ell(f.cx, f.hy, f.hrx, f.hry, 3.4), "capy", { depth: 2 });
-    p.patch(p.ell(f.cx + pose.turn, f.hy + f.hry * 0.5, f.hrx * 0.66, f.hry * 0.52, 2.8), "capy-3", h);
-    eyes(p, f, pose);
+  head(p, f, pose, bare) {
+    const er = f.big ? 2.2 : 1.8;
+    const top = f.hy - f.hry;
+    ([-1, 1] as const).forEach((s) => {
+      // Tiny round ears.
+      const x = f.cx + s * f.hrx * 0.78;
+      const y = top + 0.6 - (pose.wag && s < 0 ? 1 : 0);
+      p.fur(p.ell(x, y, er, er), "capy", { shade: false });
+      p.patch(p.ell(x, y + 0.6, er * 0.5, er * 0.6), "bark");
+    });
+    const h = p.fur(p.ell(f.cx, f.hy, f.hrx, f.hry, f.hn), "capy");
     const cx = f.cx + pose.turn;
-    const ny = f.hy + (f.big ? 1 : 0);
-    p.patch(p.ell(cx, ny + 1, f.big ? 4 : 3, f.big ? 1.7 : 1.4, 2.6), "bark-2");
-    p.dots([[cx - 3, ny + 1], [cx + 2, ny + 1]], "ink");
-    mouth(p, cx, ny + (f.big ? 4 : 3), pose, f.big, f.big);
-    blush(p, f, pose, f.big ? 4 : 3, f.gap + 1.5);
+    eyes(p, f, pose, "capy");
+    // A long, heavy snout: the most capybara thing about it. Nostrils up high, mouth down low.
+    const mx = f.big ? f.hrx * 0.6 : 6;
+    const y0 = f.eye + 1;
+    const y1 = f.hy + f.hry - 1.4;
+    const snout = p.ell(cx, (y0 + y1) / 2, mx, (y1 - y0) / 2, 3);
+    p.patch(snout, "capy-1", h);
+    p.patch(p.and(snout, p.rect(0, y0, 40, (y1 - y0) * 0.52)), "capy-2", h);
+    p.hline(cx - Math.round(mx * 0.55), y0, Math.round(mx * 0.55) * 2, "capy-1");
+    const ny = y0 + (f.big ? 2 : 1);
+    ([-1, 1] as const).forEach((s) => p.box(cx + (s < 0 ? -4 : 2), ny, 2, f.big ? 2 : 1, p.outline));
+    const my = Math.round(y0 + (y1 - y0) * 0.52);
+    // The calmest smile there is.
+    if (pose.mouth === "smile") mid(p, cx, my, ["..kk..", "..kk..", "kk..kk"].slice(f.big ? 0 : 1), { k: p.outline });
+    else mouth(p, cx, my, pose);
+    blush(p, f, pose, h, "blush", { dy: f.big ? 5 : 4, out: f.big ? 0 : -1 });
+    if (bare) openNeck(p, f, h, "capy");
   },
-  // Its eyes sit high, so hats perch on top.
-  hat: { baby: -1, junior: -2, adult: -2 },
+  hat: { baby: -1, junior: -1, adult: -1 },
 };
 
 /* ---------- alpaca ---------- */
 
 const alpaca: SpeciesDef = {
   frames: {
-    baby: { hrx: 7.6, hry: 7, hy: 29.5, eye: 30.5, gap: 3.5, brx: 7.5, bry: 4 },
-    junior: { hrx: 7.8, hry: 7.2, hy: 21, eye: 22, gap: 4, brx: 9, bry: 5.6 },
-    adult: { hrx: 8.2, hry: 7.6, hy: 14.5, eye: 15.5, gap: 4, brx: 10.5, bry: 7.2, by: 34 },
+    baby: { hrx: 9.2, hry: 7.8, hy: 28.6, eye: 28, gap: 5, brx: 7.4 },
+    junior: { hrx: 10, hry: 8.6, hy: 22, eye: 22, gap: 5, brx: 8.4, bry: 5 },
+    adult: { hrx: 11, hry: 9.4, hy: 16, eye: 16, gap: 5, brx: 9.8, bry: 6.4, by: 34.4 },
   },
   tail(p, f, pose) {
-    p.part(p.ell(f.cx + f.brx * 0.98, f.by - f.bry * 0.55 - pose.wag, 2.2, 2.2), "wool");
+    p.fur(p.ell(f.cx + f.brx * 0.98, f.by - f.bry * 0.3 - pose.wag, 2.6, 2.6), "wool");
   },
   body(p, f, pose) {
-    feet(p, f, pose, "face", { gap: f.brx * 0.5, rx: 2.2, ry: 2.4, shade: "face-2" });
-    // Fluffy wool: a cloud of overlapping puffs, plus a tall neck.
-    const y = f.by - 1;
+    // A cloud of wool, plus a tall neck.
+    const y = f.by;
     const puff = p.or(
-      p.ell(f.cx, y, f.brx, f.bry - 0.5, 2.2),
-      p.ell(f.cx - f.brx * 0.66, y - 0.5, f.brx * 0.44, f.bry * 0.78),
-      p.ell(f.cx + f.brx * 0.66, y - 0.5, f.brx * 0.44, f.bry * 0.78),
-      p.ell(f.cx - f.brx * 0.4, y + f.bry * 0.55, f.brx * 0.4, f.bry * 0.45),
-      p.ell(f.cx + f.brx * 0.4, y + f.bry * 0.55, f.brx * 0.4, f.bry * 0.45),
-      f.big ? p.rect(f.cx - f.hrx * 0.74, f.hy, f.hrx * 1.48, y - f.hy) : p.ell(f.cx, y, 1, 1),
+      p.ell(f.cx, y, f.brx * 0.92, f.bry, 2.2),
+      p.ell(f.cx - f.brx * 0.68, y - 0.4, f.brx * 0.42, f.bry * 0.62),
+      p.ell(f.cx + f.brx * 0.68, y - 0.4, f.brx * 0.42, f.bry * 0.62),
+      p.ell(f.cx - f.brx * 0.56, y + f.bry * 0.55, f.brx * 0.42, f.bry * 0.42),
+      p.ell(f.cx + f.brx * 0.56, y + f.bry * 0.55, f.brx * 0.42, f.bry * 0.42),
+      p.rect(f.cx - f.hrx * 0.6, f.hy, f.hrx * 1.2, y - f.hy),
     );
-    const b = p.part(puff, "wool", { depth: 2 });
+    const b = p.fur(puff, "wool", { light: false });
     if (f.big) {
-      const c: Array<[number, number]> = [[-6, 0], [-5, 1], [-4, 0], [3, 1], [4, 2], [5, 1], [-1, 3], [0, 4], [1, 3]];
-      p.dots(c.map(([x, dy]) => [f.cx + x, y + dy - 1]), "wool-2");
+      const curl = (x: number, dy: number) => p.dots([[f.cx + x, y + dy], [f.cx + x + 1, y + dy + 1], [f.cx + x + 2, y + dy]], "wool-2");
+      curl(-7, -1);
+      curl(4, -1);
+      curl(-2, -4);
+      curl(0, 0);
     }
+    legs(p, f, pose, "face", { gap: 2 });
     return b;
   },
-  head(p, f, pose) {
-    const perk = pose.wag ? 1 : 0;
-    const ey = f.hy - f.hry * 0.62;
-    // Banana ears.
-    p.part(p.ell(f.cx - f.hrx * 0.92, ey - 1 - perk, 1.9, 3.8, 2, -24), "wool");
-    p.part(p.ell(f.cx + f.hrx * 0.92, ey - 1, 1.9, 3.8, 2, 24), "wool");
-    p.dots([[f.cx - f.hrx * 0.92 - 1, ey - 1 - perk], [f.cx - f.hrx * 0.92 - 1, ey - perk], [f.cx + f.hrx * 0.92, ey - 1], [f.cx + f.hrx * 0.92, ey]], "blush");
-    const h = p.part(p.ell(f.cx, f.hy, f.hrx, f.hry, 2.4), "wool", { depth: 1 });
-    p.patch(p.ell(f.cx + pose.turn * 0.7, f.hy + 1.6, f.hrx * 0.78, f.hry * 0.78, 2.3), "face", h);
-    // Topknot.
-    const ty = f.hy - f.hry + 0.6;
-    const r = f.big ? 2.9 : 2.4;
-    p.part(p.or(p.ell(f.cx, ty - 0.8, r + 0.6, r), p.ell(f.cx - r * 1.2, ty + 1, r * 0.95, r * 0.85), p.ell(f.cx + r * 1.2, ty + 1, r * 0.95, r * 0.85)), "wool");
-    eyes(p, f, pose);
+  head(p, f, pose, bare) {
+    const top = f.hy - f.hry;
+    ([-1, 1] as const).forEach((s) => {
+      // Banana ears.
+      const y = top + 2 - (pose.wag && s < 0 ? 1 : 0);
+      p.fur(p.ell(f.cx + s * (f.hrx + 0.2), y, 2, f.big ? 4.2 : 3.6, 2, s * 26), "wool", { out: s });
+      p.dots([[f.cx + s * (f.hrx + 0.2) - 0.5, y], [f.cx + s * (f.hrx + 0.2) - 0.5, y + 1]], "blush");
+    });
+    const h = p.fur(p.ell(f.cx, f.hy, f.hrx, f.hry, f.hn), "wool");
     const cx = f.cx + pose.turn;
-    const ny = f.eye + 2;
-    p.patch(p.ell(cx, ny + 1.6, f.big ? 3.2 : 2.6, f.big ? 2.4 : 1.9), "white");
-    p.hline(cx - 1, ny, 2, "ink");
-    mouth(p, cx, ny + 1, pose, false);
-    blush(p, f, pose, 2, f.gap + 1.5);
+    p.patch(p.ell(f.cx + pose.turn * 0.7, f.hy + 2, f.hrx * 0.8, f.hry * 0.74, 2.5), "face", h);
+    // Topknot.
+    const r = f.big ? 3.2 : 2.7;
+    p.fur(p.or(p.ell(f.cx, top - 0.6, r + 0.4, r), p.ell(f.cx - r * 1.2, top + 1.8, r, r * 0.86), p.ell(f.cx + r * 1.2, top + 1.8, r, r * 0.86)), "wool");
+    eyes(p, f, pose, "face");
+    blush(p, f, pose, h, "blush", { out: 0 });
+    p.patch(p.ell(cx, f.eye + 4.4, f.big ? 3.6 : 3, 2.6), "wool-1", h);
+    mid(p, cx, f.eye + 2, ["kkkk", ".kk."], { k: p.outline });
+    if (pose.mouth === "smile") mid(p, cx, f.eye + 4, ["..kk..", "kk..kk"], { k: p.outline });
+    else mouth(p, cx, f.eye + 4, pose);
+    if (bare) openNeck(p, f, h, "wool");
   },
   hat: { baby: -2, junior: -3, adult: -3 },
 };
@@ -302,142 +516,45 @@ const alpaca: SpeciesDef = {
 /* ---------- red panda ---------- */
 
 const redpanda: SpeciesDef = {
+  frames: { junior: { gap: 6 }, adult: { gap: 6 } },
   tail(p, f, pose) {
     // Big ringed tail.
     const lift = pose.wag ? 1.5 : 0;
     const x = f.cx + f.brx;
     const n = f.big ? 4 : 3;
     const s = f.big ? 1 : 0.72;
-    const seg: Array<[number, number]> = Array.from({ length: n }, (_, i) => [x + (1 + i * 2) * s, f.by + 3 * s - i * 3.1 * s - (lift * i) / n]);
-    const m = p.or(...seg.map(([sx, sy]) => p.ell(sx, sy, 3.6 * s, 2.7 * s)));
-    p.part(m, "rust");
-    seg.forEach(([sx, sy], i) => i % 2 === 1 && p.patch(p.ell(sx, sy, 3.9 * s, 1.25 * s, 2, 16), "gold", m));
+    const seg: Array<[number, number]> = Array.from({ length: n }, (_, i) => [x + (1.4 + i * 1.7) * s, 37.6 - i * 3.1 * s - (lift * i) / n]);
+    const m = p.or(...seg.map(([sx, sy]) => p.ell(sx, sy, 3.7 * s, 2.8 * s)));
+    p.fur(m, "rust", { out: 1 });
+    seg.forEach(([sx, sy], i) => i % 2 === 1 && p.patch(p.ell(sx, sy, 4 * s, 1.3 * s, 2, 14), "gold", m));
   },
   body(p, f, pose) {
-    const b = p.part(p.ell(f.cx, f.by, f.brx, f.bry, 2.3), "rust", { depth: 2 });
-    p.patch(p.ell(f.cx, f.by + 0.8, f.brx * 0.62, f.bry * 0.86), "soot", b);
-    if (f.big) {
-      // Dark arms.
-      const reach = f.brx * 0.86;
-      p.part(p.ell(f.cx - reach, f.by + 0.5, 2.1, f.bry * 0.5, 2, 14), "soot", { shade: false });
-      p.part(p.ell(f.cx + reach, f.by + 0.5, 2.1, f.bry * 0.5, 2, -14), "soot", { shade: false });
-    }
-    feet(p, f, pose, "soot", { shade: false });
+    const b = p.fur(pear(p, f), "rust");
+    p.patch(p.ell(f.cx, f.by + 1, f.brx * 0.6, f.bry * 0.9), "soot", b);
+    legs(p, f, pose, "soot");
     return b;
   },
   head(p, f, pose) {
-    const flick = pose.wag ? 0.8 : 0;
-    const ex = f.hrx * 0.72;
-    const ey = f.hy - f.hry * 0.78;
-    const er = f.big ? 3.5 : 2.8;
+    const top = f.hy - f.hry;
     ([-1, 1] as const).forEach((s) => {
-      const y = ey - (s < 0 ? flick : 0);
-      p.part(p.ell(f.cx + s * ex, y, er, er + 0.4, 2, s * 18), "white", { shade: false });
-      p.patch(p.ell(f.cx + s * ex, y + 1, er * 0.55, er * 0.62), "soot");
+      const k = f.big ? 1 : 0.82;
+      const y = top + 2.4 * k - (pose.wag && s < 0 ? 0.8 : 0);
+      const at = (x: number, dy: number): [number, number] => [f.cx + s * (f.hrx * 0.72 + x * k), y + dy * k];
+      p.fur(p.poly([at(-3.6, 1.6), at(-1.4, -4.4), at(1.6, -5.4), at(5, -1.6), at(4.7, 4)]), "snow", { out: s });
+      p.patch(p.poly([at(-1, 1), at(0.2, -2.4), at(1.8, -2.6), at(3.4, 0), at(3.4, 4)]), "soot");
     });
-    const h = p.part(p.ell(f.cx, f.hy, f.hrx, f.hry, 2.1), "rust", { depth: 2 });
+    const h = p.fur(p.ell(f.cx, f.hy, f.hrx, f.hry, f.hn), "rust");
     const cx = f.cx + pose.turn;
-    // White brows, cheeks and muzzle, with rust tear marks between.
+    // Pale brows, cheeks and muzzle.
     ([-1, 1] as const).forEach((s) => {
-      p.patch(p.ell(cx + s * (f.gap + 0.4), f.eye - (f.big ? 4 : 3), f.big ? 2 : 1.6, 1.2), "white", h);
-      p.patch(p.ell(cx + s * (f.gap + (f.big ? 3.4 : 2.8)), f.eye + 2.4, f.big ? 2.8 : 2.2, f.big ? 2.5 : 1.8), "white", h);
-      p.patch(p.ell(cx + s * (f.gap - 0.2), f.eye + 3.5, 1.1, 2.6, 2, s * 14), "rust-2", h);
+      p.patch(p.ell(cx + s * f.gap, f.eye - (f.big ? 3 : 2.4), f.big ? 2.4 : 1.8, 1.2), "snow", h);
+      p.patch(p.ell(cx + s * (f.gap + 4), f.eye + 3.6, 3.4, f.big ? 3.4 : 2.6), "snow", h);
     });
-    p.patch(p.ell(cx, f.eye + (f.big ? 4 : 3), f.big ? 3.6 : 2.8, f.big ? 2.8 : 2.2), "white", h);
-    eyes(p, f, pose);
-    const ny = f.eye + 2;
-    p.hline(cx - 1, ny, 2, "ink");
-    if (f.big) p.hline(cx - 1, ny + 1, 2, "ink");
-    mouth(p, cx, ny + (f.big ? 2 : 1), pose, false);
-    blush(p, f, pose, 3, f.gap + 3.4);
-  },
-};
-
-/* ---------- sea otter ---------- */
-
-const otter: SpeciesDef = {
-  frames: { adult: { brx: 8.4, bry: 9, by: 32.6 } },
-  tail(p, f, pose) {
-    const x = f.cx + f.brx;
-    p.part(p.ell(x + 1.5, 39 - pose.wag, f.big ? 5 : 3.4, 1.9, 2, pose.wag ? -24 : -10), "otter");
-  },
-  body(p, f, pose) {
-    feet(p, f, pose, "otter-3", { gap: f.brx * 0.66, rx: f.big ? 3.4 : 2.6, ry: 1.7, shade: false });
-    const b = p.part(p.ell(f.cx, f.by, f.brx, f.bry, 2.3), "otter", { depth: 2 });
-    p.patch(p.ell(f.cx, f.by + 0.6, f.brx * 0.62, f.bry * 0.8), "sand", b);
-    if (f.big) {
-      // Paws holding a shell on the tummy.
-      const y = f.by + (f.bry > 7 ? 1.5 : 1);
-      const s = f.bry > 7 ? 1 : 0.82;
-      p.part(p.or(p.ell(f.cx, y - 0.6, 4.4 * s, 3 * s), p.poly([[f.cx - 4 * s, y], [f.cx + 4 * s, y], [f.cx + 1.6, y + 3.4 * s], [f.cx - 1.6, y + 3.4 * s]])), "shell");
-      for (let i = 0; i < 3; i++) p.dots([[f.cx - 3, y - 1 + i * 0.6], [f.cx + 2, y - 1 + i * 0.6], [f.cx - 1, y - 2 + i], [f.cx, y - 2 + i]], "shell-2");
-      p.part(p.ell(f.cx - f.brx * 0.68, y + 1, 2.3, 1.7, 2, 28), "otter");
-      p.part(p.ell(f.cx + f.brx * 0.68, y + 1, 2.3, 1.7, 2, -28), "otter");
-    }
-    return b;
-  },
-  head(p, f, pose) {
-    const er = f.big ? 2 : 1.7;
-    p.part(p.ell(f.cx - f.hrx * 0.82, f.hy - f.hry * 0.62 - (pose.wag ? 0.6 : 0), er, er), "otter");
-    p.part(p.ell(f.cx + f.hrx * 0.82, f.hy - f.hry * 0.62, er, er), "otter");
-    const h = p.part(p.ell(f.cx, f.hy, f.hrx, f.hry, 2.15), "otter", { depth: 1 });
-    // Pale face.
-    p.patch(p.ell(f.cx + pose.turn * 0.6, f.hy + 2, f.hrx * 0.88, f.hry * 0.76, 2.3), "sand", h);
-    const cx = f.cx + pose.turn;
-    eyes(p, f, pose);
-    const ny = f.eye + 2;
-    p.patch(p.ell(cx, ny + 2, f.big ? 3.8 : 2.9, f.big ? 2.4 : 1.8), "white", h);
-    p.hline(cx - (f.big ? 2 : 1), ny, f.big ? 4 : 2, "ink");
-    if (f.big) p.hline(cx - 1, ny + 1, 2, "ink");
-    mouth(p, cx, ny + (f.big ? 2 : 1), pose, false);
-    // Whiskers.
-    if (f.big) {
-      p.dots([[cx - 6, ny + 2], [cx - 7, ny + 1], [cx + 5, ny + 2], [cx + 6, ny + 1]], "otter-3");
-    }
-    blush(p, f, pose, 4, f.gap + 2.8);
-  },
-};
-
-/* ---------- penguin ---------- */
-
-const penguin: SpeciesDef = {
-  frames: {
-    baby: { hrx: 9, hry: 7.8, brx: 7 },
-    junior: { brx: 8, bry: 6.4, by: 35 },
-    adult: { hrx: 10.4, hry: 9, brx: 10, bry: 9.4, by: 32, gap: 4.5 },
-  },
-  tail() {},
-  body(p, f, pose) {
-    const flap = pose.wag ? 26 : 8;
-    const fx = f.brx * 0.96;
-    ([-1, 1] as const).forEach((s) =>
-      p.part(p.ell(f.cx + s * (fx + pose.wag), f.by - 1 - pose.wag, f.big ? 2.1 : 1.6, f.bry * 0.7, 2, -s * flap), "navy"),
-    );
-    const b = p.part(p.ell(f.cx, f.by, f.brx, f.bry, 2.3), "navy", { depth: 2 });
-    p.patch(p.ell(f.cx, f.by + 1.4, f.brx * 0.72, f.bry * 0.88), "white", b);
-    p.patch(p.and(p.ell(f.cx, f.by + 1.4, f.brx * 0.72, f.bry * 0.88), p.rect(0, f.by + f.bry * 0.62, 40, 9)), "white-2", b);
-    feet(p, f, pose, "beak", { gap: f.brx * 0.42, rx: f.big ? 2.9 : 2.3, ry: 1.3 });
-    return b;
-  },
-  head(p, f, pose) {
-    const h = p.part(p.ell(f.cx, f.hy, f.hrx, f.hry, 2.05), "navy", { depth: 1 });
-    const cx = f.cx + pose.turn;
-    // Heart-shaped face.
-    ([-1, 1] as const).forEach((s) => p.patch(p.ell(cx + s * f.gap * 0.82, f.eye + 0.2, f.gap * 1.02, f.hry * 0.56), "white", h));
-    p.patch(p.ell(cx, f.eye + f.hry * 0.32, f.hrx * 0.68, f.hry * 0.44), "white", h);
-    // Little tuft.
-    if (f.big) p.dots([[f.cx - 1, f.hy - f.hry - 1.5], [f.cx, f.hy - f.hry - 2.5], [f.cx + 1, f.hy - f.hry - 1.5]], "ink");
-    eyes(p, f, pose);
-    const y = f.eye + (f.big ? 2 : 1);
-    const open = pose.mouth === "open";
-    p.hline(cx - 2, y, 4, "beak");
-    p.hline(cx - 1, y + 1, 2, open ? "ink" : "beak-2");
-    if (open) {
-      p.hline(cx - 1, y + 2, 2, "tongue");
-      p.hline(cx - 1, y + 3, 2, "beak-2");
-    }
-    if (pose.mouth === "sad") p.dots([[cx - 2, y + 1], [cx + 1, y + 1]], "beak-2");
-    blush(p, f, pose, 2.6, f.gap + 2.2);
+    p.patch(p.ell(cx, f.eye + 5, f.big ? 4.4 : 3.8, f.big ? 3.6 : 3), "snow", h);
+    eyes(p, f, pose, "rust");
+    blush(p, f, pose, h, "blush", { dy: 4, out: 2 });
+    mid(p, cx, f.eye + 2, ["kkkk", ".kk."], { k: p.outline });
+    mouth(p, cx, f.eye + 4, pose, { grin: f.big });
   },
 };
 
@@ -445,46 +562,45 @@ const penguin: SpeciesDef = {
 
 const bunny: SpeciesDef = {
   frames: {
-    baby: { hrx: 8.6, hry: 7, hy: 31.6, eye: 32 },
-    junior: { hrx: 9.4, hry: 7.8, hy: 26, eye: 26.6 },
-    adult: { hrx: 10.2, hry: 8.4, hy: 22, eye: 22.6, by: 34, brx: 8.6, bry: 7.4 },
+    baby: { hrx: 10, hry: 7.8, hy: 30, eye: 30 },
+    junior: { hrx: 11.2, hry: 9, hy: 26, eye: 26 },
+    adult: { hrx: 12.2, hry: 10, hy: 21, eye: 21, gap: 6, by: 34.6, brx: 8.4, bry: 6.2 },
   },
   tail(p, f, pose) {
-    p.part(p.ell(f.cx + f.brx + 1, f.by + 1 - pose.wag, f.big ? 2.8 : 2, f.big ? 2.6 : 1.9), "white", { shade: "bun-2" });
+    p.fur(p.ell(f.cx + f.brx + 1, 37.4 - pose.wag, f.big ? 3 : 2.2, f.big ? 2.8 : 2.1), "snow", { shade: "bun-2" });
   },
   body(p, f, pose) {
-    const b = p.part(p.ell(f.cx, f.by, f.brx, f.bry, 2.3), "bun", { depth: 2 });
-    p.patch(p.ell(f.cx, f.by + 0.6, f.brx * 0.56, f.bry * 0.78), "white", b);
-    feet(p, f, pose, "bun", { rx: f.big ? 3.5 : 2.6 });
+    const b = p.fur(pear(p, f), "bun");
+    legs(p, f, pose, "bun");
     return b;
   },
-  head(p, f, pose) {
+  head(p, f, pose, bare) {
     const sad = pose.eyes === "sad" || pose.eyes === "sleep";
-    const len = f.hy > 30 ? 4.6 : f.hy > 24 ? 6.4 : 8;
+    const len = f.hy > 29 ? 5 : f.hy > 24 ? 6.8 : 8.2;
     ([-1, 1] as const).forEach((s) => {
-      const tilt = sad ? 74 : s > 0 && pose.wag ? 34 : 10;
+      const tilt = sad ? 152 : s > 0 && pose.wag ? 30 : 9;
       const a = (s * tilt * Math.PI) / 180;
-      const bx = f.cx + s * f.hrx * 0.45;
-      const by = f.hy - f.hry * 0.7;
-      const x = bx + Math.sin(a) * len * 0.8;
-      const y = by - Math.cos(a) * len * 0.8;
-      p.part(p.ell(x, y, f.big ? 2.7 : 2.2, len, 2.2, s * tilt), "bun");
-      p.patch(p.ell(x, y, f.big ? 1.1 : 0.8, len * 0.66, 2.2, s * tilt), "blush");
+      const x = f.cx + s * f.hrx * (sad ? 0.84 : 0.46) + Math.sin(a) * len * 0.8;
+      const y = f.hy - f.hry * (sad ? 0.5 : 0.72) - Math.cos(a) * len * 0.8;
+      p.fur(p.ell(x, y, f.big ? 3 : 2.5, len, 2.3, s * tilt), "bun", { out: s });
+      p.patch(p.ell(x, y + 0.6, f.big ? 1.2 : 0.9, len * 0.64, 2.2, s * tilt), "blush");
     });
-    p.part(p.ell(f.cx, f.hy, f.hrx, f.hry, 2.1), "bun", { depth: 2 });
+    const h = p.fur(p.ell(f.cx, f.hy, f.hrx, f.hry, f.hn), "bun");
     const cx = f.cx + pose.turn;
-    eyes(p, f, pose);
-    const ny = f.eye + 2;
-    p.patch(p.ell(cx, ny + 1.6, f.big ? 3.4 : 2.6, f.big ? 2.2 : 1.7), "white");
-    p.hline(cx - 1, ny, 2, "nose");
-    mouth(p, cx, ny + 1, pose, false);
-    if (f.big && pose.mouth === "smile") p.hline(cx - 1, ny + 3, 2, "white");
-    blush(p, f, pose, 2.6, f.gap + 2.6);
+    eyes(p, f, pose, "bun");
+    blush(p, f, pose, h);
+    p.patch(p.ell(cx, f.eye + 4.4, f.big ? 3.6 : 3, 2.4), "bun-1", h);
+    mid(p, cx, f.eye + 2, ["nnnn", ".nn."], { n: "nose" });
+    if (pose.mouth === "smile") {
+      mid(p, cx, f.eye + 4, ["..kk..", "kkkkkk"], { k: p.outline });
+      p.hline(cx - 1, f.eye + 6, 2, "white");
+    } else mouth(p, cx, f.eye + 4, pose);
+    if (bare) openNeck(p, f, h, "bun");
   },
-  hat: { baby: -1, junior: 1, adult: 1 },
+  hat: { baby: 0, junior: 1, adult: 1 },
 };
 
-export const SPECIES_ART: Record<SpeciesId, SpeciesDef> = { golden, capybara, alpaca, redpanda, otter, penguin, bunny };
+export const SPECIES_ART: Record<SpeciesId, SpeciesDef> = { golden, pig, panda, highland, capybara, alpaca, redpanda, bunny };
 export const SPECIES_IDS = Object.keys(SPECIES_ART) as SpeciesId[];
 
 export function frameOf(species: SpeciesId, body: BodyId): Frame {
@@ -497,10 +613,11 @@ export function anchorsOf(species: SpeciesId, body: BodyId): Anchors {
     cx: f.cx,
     headTop: Math.round(f.hy - f.hry + (SPECIES_ART[species].hat?.[body] ?? 0)),
     headW: Math.round(f.hrx * 2),
-    eye: f.eye,
+    eye: f.eye + 1,
     gap: f.gap,
-    neck: Math.round(species === "alpaca" && body !== "baby" ? f.hy + f.hry + 1 : f.hy + f.hry - 0.5),
-    neckW: Math.round(species === "alpaca" ? f.hrx * 1.5 : Math.min(f.hrx, f.brx) * 1.7),
+    // Babies sit so low that neckwear tucks up under the chin.
+    neck: Math.round(f.hy + f.hry - (f.big ? 0.5 : 2)),
+    neckW: Math.round(species === "alpaca" && f.big ? f.hrx * 1.4 : Math.min(f.hrx, f.brx) * 1.7),
     back: Math.round(f.by - f.bry * 0.35),
     bodyW: Math.round(f.brx * 2),
   };

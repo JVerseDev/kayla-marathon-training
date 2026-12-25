@@ -77,6 +77,8 @@ button.pet-tag:first-child { flex-direction: column; align-items: flex-start; ga
 .pet-coins { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-display); font-weight: 600; font-size: var(--fs-lg); }
 .pet-said { margin-left: auto; align-self: center; font-weight: 800; font-size: var(--fs-sm); color: var(--accent-ink); }
 .pet-lineup { display: flex; flex-wrap: wrap; justify-content: center; max-width: 300px; margin-inline: auto; }
+/* Wide ears and tails may overlap a little, so four fit in a row. */
+.pet-lineup > * { margin-inline: -2px; }
 .pet-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-3); }
 .pet-tile--pick { padding: 14px 10px 16px; border-radius: var(--r-lg); }
 .pet-tile--pick b { font-size: var(--fs-md); }

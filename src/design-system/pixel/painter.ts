@@ -95,11 +95,37 @@ export class Painter {
       }
     return m;
   }
+  /**
+   * The animals' coat: a light rim along the top (`key-1`), the coat itself, and shade (`key-2`) down the sides and underneath.
+   * `out` lights one side as well (−1 left, 1 right), for ears and tails that stick out.
+   */
+  fur(m: Mask, key: string, o: { light?: string | false; shade?: string | false; out?: -1 | 1; from?: number; lit?: number } = {}): Mask {
+    const light = o.light === undefined ? key + "-1" : o.light;
+    const shade = o.shade === undefined ? key + "-2" : o.shade;
+    let y0 = this.h;
+    let y1 = 0;
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (m[y * this.w + x]) (y0 = Math.min(y0, y)), (y1 = y);
+    this.part(m, key, { shade: false });
+    for (let y = y0; y <= y1; y++)
+      for (let x = 0; x < this.w; x++) {
+        const i = y * this.w + x;
+        if (!m[i]) continue;
+        const t = (y - y0) / Math.max(1, y1 - y0);
+        const left = !this.at(m, x - 1, y);
+        const right = !this.at(m, x + 1, y);
+        if (light && ((!this.at(m, x, y - 1) && t <= (o.lit ?? 0.4)) || (o.out && (o.out < 0 ? left : right) && t < 0.7))) this.px[i] = light;
+        else if (shade && (!this.at(m, x, y + 1) || ((left || right) && t >= (o.from ?? 0.25)))) this.px[i] = shade;
+      }
+    return m;
+  }
   /** Flat color without an outline, optionally clipped to another mask. */
   patch(m: Mask, key: string, clip?: Mask) {
     m.forEach((v, i) => {
       if (v && (!clip || clip[i])) this.px[i] = key;
     });
+  }
+  erase(m: Mask) {
+    m.forEach((v, i) => v && (this.px[i] = null));
   }
   dot(x: number, y: number, key: string) {
     const X = Math.round(x + this.ox);
@@ -111,6 +137,12 @@ export class Painter {
   }
   hline(x: number, y: number, len: number, key: string) {
     for (let i = 0; i < len; i++) this.dot(x + i, y, key);
+  }
+  vline(x: number, y: number, len: number, key: string) {
+    for (let i = 0; i < len; i++) this.dot(x, y + i, key);
+  }
+  box(x: number, y: number, w: number, h: number, key: string) {
+    for (let i = 0; i < h; i++) this.hline(x, y + i, w, key);
   }
   /** Text-grid stamp. `.` is transparent; other letters come from `map`. `flip` mirrors it. */
   stamp(x: number, y: number, rows: string[], map: Record<string, string>, flip = false) {

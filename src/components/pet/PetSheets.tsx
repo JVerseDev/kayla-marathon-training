@@ -152,7 +152,7 @@ export function ShopSheet({ open, onClose, state, look, today, tab: initial = "f
 }
 
 /** Whole pet with room for a tall hat, minus the empty edges. */
-const TILE_CROP = { x: 2, y: 5, w: 36, h: 45 };
+const TILE_CROP = { x: 0, y: 5, w: 40, h: 45 };
 
 /* ---------- closet ---------- */
 

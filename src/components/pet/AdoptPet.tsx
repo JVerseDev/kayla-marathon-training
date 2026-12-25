@@ -7,11 +7,14 @@ import { PLAN } from "../../lib/plan";
 import { adopt } from "../../state/pet";
 import { JoinCard } from "./PetConnect";
 
-/** All seven, side by side. */
+/** Fits every young animal, ears, horns and hops included. */
+const PICK_CROP = { x: 1, y: 9, w: 38, h: 40 };
+
+/** All eight, side by side. */
 export const PetLineup = () => (
-  <div className="pet-lineup" role="img" aria-label="Golden retriever, capybara, alpaca, red panda, sea otter, penguin and bunny">
+  <div className="pet-lineup" role="img" aria-label="Golden retriever, pig, panda, highland cow, capybara, alpaca, red panda and bunny">
     {SPECIES.map((s) => (
-      <PixelSprite key={s.id} look={{ species: s.id, stage: "junior" }} scale={2} crop={{ x: 2, y: 11, w: 36, h: 39 }} />
+      <PixelSprite key={s.id} look={{ species: s.id, stage: "junior" }} scale={2} crop={PICK_CROP} />
     ))}
   </div>
 );
@@ -40,7 +43,7 @@ export function AdoptPet({ again }: { again: boolean }) {
   const [error, setError] = useState("");
   const info = species && speciesInfo(species);
   const nameRef = useRef<HTMLDivElement>(null);
-  // The name card sits below seven pets: bring it into view when one is picked.
+  // The name card sits below eight pets: bring it into view when one is picked.
   useEffect(() => {
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (species) nameRef.current?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
@@ -69,7 +72,7 @@ export function AdoptPet({ again }: { again: boolean }) {
       <div className="pet-pick">
         {SPECIES.map((s) => (
           <button type="button" key={s.id} className={cx("pet-tile pet-tile--pick", species === s.id && "pet-tile--on")} aria-pressed={species === s.id} onClick={() => setSpecies(s.id)}>
-            <PixelSprite look={{ species: s.id, stage: "junior" }} anim={species === s.id ? "happy" : "idle"} still={species !== s.id} scale={3} crop={{ x: 2, y: 11, w: 36, h: 39 }} />
+            <PixelSprite look={{ species: s.id, stage: "junior" }} anim={species === s.id ? "happy" : "idle"} still={species !== s.id} scale={3} crop={PICK_CROP} />
             <b>{s.name}</b>
             <small>{s.blurb}</small>
           </button>

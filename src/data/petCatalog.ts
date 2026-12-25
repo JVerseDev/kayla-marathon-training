@@ -17,11 +17,12 @@ export interface SpeciesInfo {
 
 export const SPECIES: SpeciesInfo[] = [
   { id: "golden", name: "Golden retriever", blurb: "Thinks every run is the best run.", favorite: "biscuit", names: ["Biscuit", "Sunny", "Waffles"], sound: "Woof!" },
+  { id: "pig", name: "Pig", blurb: "Trots everywhere. Never skips a snack.", favorite: "corn", names: ["Truffle", "Hamlet", "Peaches"], sound: "Oink!" },
+  { id: "panda", name: "Panda", blurb: "Takes rest days very seriously.", favorite: "bamboo", names: ["Bao", "Domino", "Pudding"], sound: "Nom nom!" },
+  { id: "highland", name: "Highland cow", blurb: "Great hair. Even better on hills.", favorite: "oats", names: ["Hamish", "Toffee", "Heather"], sound: "Moo!" },
   { id: "capybara", name: "Capybara", blurb: "Calm. Unbothered. Zone 2 forever.", favorite: "melon", names: ["Yuzu", "Mochi", "Bubbles"], sound: "Bloop!" },
   { id: "alpaca", name: "Alpaca", blurb: "Built for hills, and for scarves.", favorite: "hay", names: ["Pancho", "Fluff", "Latte"], sound: "Hmmm!" },
-  { id: "redpanda", name: "Red panda", blurb: "Small paws, very big tail.", favorite: "bamboo", names: ["Maple", "Ember", "Kiwi"], sound: "Squeak!" },
-  { id: "otter", name: "Sea otter", blurb: "Bay Area local. Never lets go of its shell.", favorite: "clam", names: ["Pebble", "Kelp", "Sandy"], sound: "Eep!" },
-  { id: "penguin", name: "Penguin", blurb: "Waddles now, marathons later.", favorite: "fish", names: ["Pip", "Tux", "Waddles"], sound: "Honk!" },
+  { id: "redpanda", name: "Red panda", blurb: "Small paws, very big tail.", favorite: "berries", names: ["Maple", "Ember", "Kiwi"], sound: "Squeak!" },
   { id: "bunny", name: "Bunny", blurb: "Fast starts, needs help with pacing.", favorite: "carrot", names: ["Clover", "Hopper", "Mimi"], sound: "Boing!" },
 ];
 export const speciesInfo = (id: SpeciesId) => SPECIES.find((s) => s.id === id) ?? SPECIES[0];
@@ -43,8 +44,9 @@ export const FOODS: Food[] = [
   { id: "melon", name: "Watermelon", price: 12, tummy: 40, heart: 6 },
   { id: "hay", name: "Hay bale", price: 12, tummy: 40, heart: 6 },
   { id: "bamboo", name: "Bamboo", price: 12, tummy: 40, heart: 6 },
-  { id: "clam", name: "Clam", price: 12, tummy: 40, heart: 6 },
-  { id: "fish", name: "Fish", price: 12, tummy: 40, heart: 6 },
+  { id: "corn", name: "Sweet corn", price: 12, tummy: 40, heart: 6 },
+  { id: "oats", name: "Bowl of oats", price: 12, tummy: 40, heart: 6 },
+  { id: "berries", name: "Berries", price: 12, tummy: 40, heart: 6 },
   { id: "carrot", name: "Carrot", price: 12, tummy: 40, heart: 6 },
   { id: "gel", name: "Energy gel", price: 10, tummy: 20, heart: 8 },
   { id: "smoothie", name: "Smoothie", price: 18, tummy: 50, heart: 10 },

@@ -36,7 +36,7 @@ function stepsFor({ world, state }: PetView): Step[] {
         ? {
             title: "You choose the pet",
             art: <PetLineup />,
-            text: `Pick one of seven eggs and give it a name. The choice is all yours. Then you'll get an invite code, so ${partner} can join.`,
+            text: `Pick one of eight eggs and give it a name. The choice is all yours. Then you'll get an invite code, so ${partner} can join.`,
           }
         : {
             title: `${partner} chooses the pet`,

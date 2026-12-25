@@ -46,15 +46,16 @@ function mirror(p: Painter) {
   }
 }
 
-/** Coat keys swapped for a radiant pet. */
-const RADIANT: Record<SpeciesId, Record<string, string>> = {
-  golden: { gold: "gold-r", "gold-2": "gold-r2", ear: "ear-r", "ear-2": "ear-r2" },
-  capybara: { capy: "capy-r", "capy-2": "capy-r2", "capy-3": "capy-r3" },
-  alpaca: { wool: "wool-r", "wool-2": "wool-r2" },
-  redpanda: { rust: "rust-r", "rust-2": "rust-r2" },
-  otter: { otter: "otter-r", "otter-2": "otter-r2" },
-  penguin: { navy: "navy-r", "navy-2": "navy-r2" },
-  bunny: { bun: "bun-r", "bun-2": "bun-r2" },
+/** Coats that change for a radiant pet: "gold" → "gold-r", "gold-1" → "gold-r1", "gold-2" → "gold-r2". */
+const RADIANT: Record<SpeciesId, string[]> = {
+  golden: ["gold", "ear"],
+  pig: ["pig"],
+  panda: ["snow", "coal"],
+  highland: ["ginger"],
+  capybara: ["capy"],
+  alpaca: ["wool"],
+  redpanda: ["rust"],
+  bunny: ["bun"],
 };
 
 const bodyOf = (stage: StageId): BodyId => (stage === "champion" ? "adult" : stage === "egg" ? "baby" : stage);
@@ -81,11 +82,16 @@ export function drawPet(look: PetLook, pose: Partial<Pose> = {}): Painter {
   };
   p.oy = SPRITE_TOP + q.y;
   put("back");
+  p.outline = art.outline ?? "ink";
   art.tail(p, f, q);
   art.body(p, f, q);
+  p.outline = "ink";
   put("neck");
+  p.erase(p.rect(0, 42, SPRITE_W, SPRITE_H));
+  p.outline = art.outline ?? "ink";
   withHead(p, q, () => {
-    art.head(p, f, q);
+    art.head(p, f, q, !wear.neck);
+    p.outline = "ink";
     p.ox = q.turn;
     put("face");
     p.ox = 0;
@@ -93,8 +99,11 @@ export function drawPet(look: PetLook, pose: Partial<Pose> = {}): Painter {
   });
   p.oy = SPRITE_TOP;
   if (look.radiant) {
-    const swap = RADIANT[look.species];
-    p.px.forEach((k, i) => k && swap[k] && (p.px[i] = swap[k]));
+    const coats = RADIANT[look.species];
+    p.px.forEach((k, i) => {
+      const [coat, tone = ""] = k?.split("-") ?? [];
+      if (coat && coats.includes(coat)) p.px[i] = `${coat}-r${tone}`;
+    });
   }
   if (look.mud) splatter(p);
   return p;
@@ -105,12 +114,12 @@ function splatter(p: Painter) {
   const spots: Array<[number, number, number, number]> = [[13, 38, 3, 2], [25, 36, 2.6, 2], [18, 34, 1.6, 1.4], [28, 40, 2.4, 1.4], [12, 30, 1.6, 1.3], [27, 28, 1.7, 1.4]];
   spots.forEach(([x, y, rx, ry]) =>
     p.ell(x, y, rx, ry).forEach((v, i) => {
-      if (v && p.px[i] && p.px[i] !== "ink") p.px[i] = "mud";
+      if (v && p.px[i] && p.px[i] !== "ink" && p.px[i] !== "line") p.px[i] = "mud";
     }),
   );
 }
 
-const EGG_SPOT: Record<SpeciesId, string> = { golden: "gold", capybara: "capy", alpaca: "face", redpanda: "rust", otter: "otter", penguin: "navy", bunny: "lilac" };
+const EGG_SPOT: Record<SpeciesId, string> = { golden: "gold", pig: "pig-2", panda: "coal", highland: "ginger", capybara: "capy", alpaca: "face", redpanda: "rust", bunny: "lilac" };
 
 /** The egg hints at who's inside: its spots use the species' coat color. `crack` 0–3. */
 export function drawEgg(p: Painter, species: SpeciesId, tilt: number, crack: number) {

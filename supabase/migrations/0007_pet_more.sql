@@ -7,6 +7,10 @@
 alter table public.pet_events drop constraint if exists pet_events_kind_check;
 alter table public.pet_events add constraint pet_events_kind_check check (kind ~ '^[a-z]{2,16}$');
 
+-- The same for the animals: the list lives in the app (pig, panda and highland cow joined; otter and penguin left).
+alter table public.pets drop constraint if exists pets_species_check;
+alter table public.pets add constraint pets_species_check check (species ~ '^[a-z]{2,16}$');
+
 -- Letters are up to 120 characters; leave some room.
 alter table public.pet_events drop constraint if exists pet_events_item_check;
 alter table public.pet_events add constraint pet_events_item_check check (item is null or char_length(item) <= 160);
