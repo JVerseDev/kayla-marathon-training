@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Chip, Icon, PixelItem, PixelSprite, Sheet, TextField, cx, type PetLook } from "../../design-system";
+import { Button, Chip, Icon, PET_CROP, PixelItem, PixelSprite, Sheet, TextField, artCrop, cx, type PetLook } from "../../design-system";
 import { ACCESSORIES, FOODS, KIBBLE, SITTER, SLOT_LABEL, foodById, speciesInfo, type Accessory, type Food } from "../../data/petCatalog";
 import { ACCESSORY_ART } from "../../design-system/pixel/accessories";
 import { ITEM_ART } from "../../design-system/pixel/items";
@@ -99,7 +99,7 @@ export function ShopSheet({ open, onClose, state, look, today, tab: initial = "f
         <>
           {pick && (
             <div className="pet-tryon">
-              <PixelSprite look={{ ...model, mud: false, wear: { ...model.wear, [pick.slot]: pick.id } }} anim="happy" scale={3} />
+              <PixelSprite look={{ ...model, mud: false, wear: { ...model.wear, [pick.slot]: pick.id } }} anim="happy" scale={3} crop={PET_CROP} />
               <div>
                 <b>{pick.name}</b>
                 <small className="t-muted">{SLOT_LABEL[pick.slot]}</small>
@@ -155,7 +155,7 @@ export function ShopSheet({ open, onClose, state, look, today, tab: initial = "f
 }
 
 /** Whole pet with room for a tall hat, minus the empty edges. */
-const TILE_CROP = { x: 0, y: 5, w: 40, h: 45 };
+const TILE_CROP = artCrop(0, -1, 40, 45);
 
 /* ---------- closet ---------- */
 
@@ -167,7 +167,7 @@ export function ClosetSheet({ open, onClose, state, look, onShop }: { open: bool
   return (
     <Sheet open={open} onClose={onClose} eyebrow="Closet" label="Closet">
       <div className="pet-closet__model">
-        <PixelSprite look={{ ...look, mud: false }} anim="idle" scale={4} />
+        <PixelSprite look={{ ...look, mud: false }} anim="idle" scale={4} crop={PET_CROP} />
       </div>
       {mine.length ? (
         <div className="pet-grid">
@@ -191,7 +191,7 @@ export function ClosetSheet({ open, onClose, state, look, onShop }: { open: bool
           <ul className="pet-earn">
             {toEarn.map((a) => (
               <li key={a.id}>
-                <PixelSprite look={{ ...model, wear: { [a.slot]: a.id } }} scale={1} still className="pet-earn__art" />
+                <PixelSprite look={{ ...model, wear: { [a.slot]: a.id } }} scale={1} still crop={PET_CROP} className="pet-earn__art" />
                 <span>
                   <b>{a.name}</b>
                   <small className="t-secondary">{a.earn}</small>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Dialog, PixelItem, PixelSprite, StepDots } from "../design-system";
+import { Button, Dialog, EGG_CROP, PET_CROP, PixelItem, PixelSprite, StepDots } from "../design-system";
 import { PLAN } from "../lib/plan";
 import type { PetView } from "../state/pet";
 import { closeWelcome } from "../state/welcome";
@@ -14,8 +14,6 @@ interface Step {
   foot?: string;
 }
 
-const EGG = { x: 8, y: 22, w: 24, h: 28 };
-
 /** Five short pages about the app and the pet. Kayla's ends at choosing the pet, Jan's at joining it. */
 function stepsFor({ world, state }: PetView): Step[] {
   const { athlete, partner, picksPet } = PLAN;
@@ -23,13 +21,13 @@ function stepsFor({ world, state }: PetView): Step[] {
   return [
     {
       title: `Hi ${athlete}!`,
-      art: <PixelSprite look={{ species: "bunny", stage: "egg" }} scale={5} crop={EGG} />,
+      art: <PixelSprite look={{ species: "bunny", stage: "egg" }} scale={5} crop={EGG_CROP} />,
       text: `Your workout for the day is always on the Today tab. And there's someone new: a pixel pet that you and ${partner} raise together. Find it in the middle of the bar.`,
     },
     pet
       ? {
           title: `This is ${pet.name}`,
-          art: state!.stage === "egg" ? <PixelSprite look={lookOf(pet, state!)} scale={5} crop={EGG} /> : <PixelSprite look={lookOf(pet, state!)} scale={4} />,
+          art: state!.stage === "egg" ? <PixelSprite look={lookOf(pet, state!)} scale={5} crop={EGG_CROP} /> : <PixelSprite look={lookOf(pet, state!)} scale={4} crop={PET_CROP} />,
           text: `${picksPet ? "You" : partner} chose ${pet.name}, and the two of you look after it together.`,
         }
       : picksPet

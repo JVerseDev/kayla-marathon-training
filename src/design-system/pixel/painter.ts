@@ -30,16 +30,22 @@ export class Painter {
 
   /* ---------- masks ---------- */
 
-  private build(test: (x: number, y: number) => boolean): Mask {
+  /** Tests only the pixels inside the shape's bounds (`x0…y1`, before the offset). */
+  private build(x0: number, y0: number, x1: number, y1: number, test: (x: number, y: number) => boolean): Mask {
     const m = new Uint8Array(this.w * this.h);
-    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (test(x + 0.5 - this.ox, y + 0.5 - this.oy)) m[y * this.w + x] = 1;
+    const right = Math.min(this.w - 1, Math.ceil(x1 + this.ox));
+    const bottom = Math.min(this.h - 1, Math.ceil(y1 + this.oy));
+    const left = Math.max(0, Math.floor(x0 + this.ox) - 1);
+    for (let y = Math.max(0, Math.floor(y0 + this.oy) - 1); y <= bottom; y++) for (let x = left; x <= right; x++) if (test(x + 0.5 - this.ox, y + 0.5 - this.oy)) m[y * this.w + x] = 1;
     return m;
   }
   /** Ellipse. `n` > 2 squares it off; `deg` rotates it clockwise. */
   ell(cx: number, cy: number, rx: number, ry: number, n = 2, deg = 0): Mask {
     const c = Math.cos((deg * Math.PI) / 180);
     const s = Math.sin((deg * Math.PI) / 180);
-    return this.build((x, y) => {
+    const ex = Math.abs(rx * c) + Math.abs(ry * s);
+    const ey = Math.abs(rx * s) + Math.abs(ry * c);
+    return this.build(cx - ex, cy - ey, cx + ex, cy + ey, (x, y) => {
       const dx = x - cx;
       const dy = y - cy;
       const u = Math.abs((dx * c + dy * s) / rx);
@@ -48,10 +54,22 @@ export class Painter {
     });
   }
   rect(x0: number, y0: number, w: number, h: number): Mask {
-    return this.build((x, y) => x > x0 && x < x0 + w && y > y0 && y < y0 + h);
+    return this.build(x0, y0, x0 + w, y0 + h, (x, y) => x > x0 && x < x0 + w && y > y0 && y < y0 + h);
+  }
+  /** A rounded bar from one point to another: arms and stalks. */
+  limb(x0: number, y0: number, x1: number, y1: number, r: number): Mask {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = dx * dx + dy * dy || 1;
+    return this.build(Math.min(x0, x1) - r, Math.min(y0, y1) - r, Math.max(x0, x1) + r, Math.max(y0, y1) + r, (x, y) => {
+      const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / len));
+      return Math.hypot(x - x0 - t * dx, y - y0 - t * dy) <= r;
+    });
   }
   poly(pts: Array<[number, number]>): Mask {
-    return this.build((x, y) => {
+    const xs = pts.map((q) => q[0]);
+    const ys = pts.map((q) => q[1]);
+    return this.build(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), (x, y) => {
       let inside = false;
       for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
         const [xi, yi] = pts[i];

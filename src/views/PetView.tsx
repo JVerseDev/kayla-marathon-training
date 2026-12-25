@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Button, Callout, Card, Icon, PixelItem, ProgressBar, Sheet, Spinner, cx } from "../design-system";
+import { useEffect, useRef, useState } from "react";
+import { Button, Callout, Card, Icon, PixelItem, ProgressBar, Sheet, Spinner, cx, lengthOf, type AnimId } from "../design-system";
 import { AdoptPet, WaitForPet } from "../components/pet/AdoptPet";
 import { AlbumCard, GrowthCard, LatelyCard, TeamCard, factsOf, lookOf } from "../components/pet/PetCards";
 import { EvolveScene, FarewellScene } from "../components/pet/PetScenes";
@@ -10,7 +10,8 @@ import { HealthSheet, InviteCard, JoinCard, RemindersCard, SyncSteps, useStepKey
 import { TreatDash } from "../components/pet/TreatDash";
 import { speciesInfo, type Food } from "../data/petCatalog";
 import { BATHED, CLEAN, FAVORITE, FED, FULL, LINES, PETTED_OUT } from "../data/petLines";
-import { STAGES, chestCoins, giftCoins, myDay, seeded, type PetState, type World } from "../lib/pet";
+import { STAGES, chestCoins, giftCoins, localHour, myDay, seeded, type PetState, type World } from "../lib/pet";
+import type { Life } from "../lib/petLife";
 import { DEMO } from "../lib/mode";
 import { canPick, loadPet, myId, petDo, usePet } from "../state/pet";
 import { markPetSeen, usePetSeen } from "../state/seenPet";
@@ -18,6 +19,7 @@ import { isIdle } from "../state/sync";
 import { replayWelcome } from "../state/welcome";
 
 type Open = "feed" | "shop" | "outfits" | "closet" | "settings" | "health" | "play" | null;
+const CUDDLES: AnimId[] = ["happy", "cuddle", "spin"];
 const pick = (list: string[], seed: string | number) => list[Math.floor(seeded(String(seed)) * list.length)];
 
 /** The Pet tab: the shared pet, its care, shop, closet and history. */
@@ -92,7 +94,22 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
   const { data } = usePet();
   const steps = useStepKey();
 
-  const react = (r: Omit<Reaction, "key">) => setReaction((p) => ({ key: (p?.key ?? 0) + 1, ...r }));
+  const life: Life = {
+    stage: state.stage,
+    species: pet.species,
+    mood: state.mood,
+    hour: localHour(world.home.tz, now),
+    glow: state.glow,
+    progress: state.progress,
+    ready: state.evolveReady,
+    waiting: can.gift || state.chests.length > 0,
+    trained: world.activity.some((a) => a.date === today && a.result && a.plan !== "rest"),
+    resting: world.activity.some((a) => a.userId === me && a.date === today && a.plan === "rest"),
+    muddy: state.muddy,
+  };
+
+  const takes = useRef(Math.floor(Math.random() * 3));
+  const react = (r: Omit<Reaction, "key">) => setReaction({ key: ++takes.current, ...r });
 
   // The other person already watched it grow: play the scene here too.
   const seenIdx = STAGES.findIndex((s) => s.id === (seenStage ?? "egg"));
@@ -112,11 +129,14 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
   };
 
   const onPet = () => {
-    if (egg) return react({ anim: "happy", ms: 900, line: pick(LINES.egg, now + Math.random()) });
+    if (egg) return react({ anim: "hop", ms: lengthOf(look, "hop"), line: pick(LINES.egg, now + Math.random()) });
+    // A bounce, a cuddle or a twirl, taking turns.
+    const anim = CUDDLES[takes.current % CUDDLES.length];
+    const ms = lengthOf(look, anim) * (anim === "happy" ? 2 : 1);
     if (can.pets > 0) {
       petDo("pet");
-      react({ anim: "happy", ms: 1300, fx: "hearts", line: speciesInfo(pet.species).sound });
-    } else react({ anim: "happy", ms: 1000, line: PETTED_OUT });
+      react({ anim, ms, fx: "hearts", line: speciesInfo(pet.species).sound });
+    } else react({ anim, ms, line: PETTED_OUT });
   };
   const onFeed = (f: Food) => {
     setOpen(null);
@@ -171,6 +191,8 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
         <PetStage
           look={look}
           state={state}
+          life={life}
+          paused={!!open || !!scene}
           name={pet.name}
           line={line}
           reaction={reaction}

@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Button, PixelItem, PixelSprite, PixelStrip, customStrip, type PetLook, type StageId } from "../../design-system";
-import { drawEgg } from "../../design-system/pixel/compose";
-import { Painter } from "../../design-system/pixel/painter";
-import { SPRITE_H, SPRITE_TOP, SPRITE_W } from "../../design-system/pixel/species";
+import { Button, PixelItem, PixelSprite, PixelStrip, customStrip, lengthOf, type AnimId, type PetLook, type StageId } from "../../design-system";
+import { drawPet } from "../../design-system/pixel/compose";
 import { fmtMi } from "../../lib/dates";
 import { STAGES, seeded, type PetRow } from "../../lib/pet";
 
@@ -68,13 +66,9 @@ export function EvolveScene({ from, to, name, onDone }: { from: PetLook; to: Pet
   const egg = useMemo(
     () =>
       hatch &&
-      customStrip(`hatch:${from.species}`, 300, () =>
-        [0, 1, 1, 2, 2, 3].map((crack, i) => {
-          const p = new Painter(SPRITE_W, SPRITE_H);
-          p.oy = SPRITE_TOP;
-          drawEgg(p, from.species, i % 2 ? 1 : -1, crack);
-          return p;
-        }),
+      // Rocks harder and harder while the crack runs around it and light comes out.
+      customStrip(`hatch:${from.species}`, 100, () =>
+        Array.from({ length: 18 }, (_, i) => drawPet(from, { turn: (i % 2 ? 1 : -1) * (i > 11 ? 2 : 1), crack: Math.min(3, Math.ceil(i / 5)), lit: i > 5 && i % 6 > 2 ? 1 : 0, squash: i % 6 === 5 ? 2 : 0, y: i > 11 && i % 6 === 0 ? -2 : 0 })),
       ),
     [hatch, from.species],
   );
@@ -85,7 +79,9 @@ export function EvolveScene({ from, to, name, onDone }: { from: PetLook; to: Pet
         {done ? (
           <>
             <Confetti />
-            <PixelSprite look={to} anim="happy" scale={6} className="pet-scene__new" />
+            <span className="pet-scene__new">
+              <Debut look={to} />
+            </span>
           </>
         ) : (
           <span className={showNew ? "pet-scene__shape" : step === "build" ? undefined : "pet-scene__shape"}>
@@ -110,6 +106,21 @@ export function EvolveScene({ from, to, name, onDone }: { from: PetLook; to: Pet
       {step === "flash" && <div className="pet-scene__flash" />}
     </Scene>
   );
+}
+
+/** The new stage shows what it can do: two happy bounces, its own move, then it settles down. */
+const SHOW: Record<StageId, AnimId> = { egg: "hop", baby: "tumble", junior: "pounce", adult: "signature", champion: "victory" };
+function Debut({ look }: { look: PetLook }) {
+  const [i, setI] = useState(0);
+  const acts: AnimId[] = ["happy", "happy", SHOW[look.stage], "idle"];
+  const anim = acts[i];
+  useEffect(() => {
+    if (anim === "idle" || reduced()) return;
+    const t = window.setTimeout(() => setI(i + 1), lengthOf(look, anim));
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i]);
+  return <PixelSprite look={look} anim={anim} take={i} scale={6} />;
 }
 
 function Confetti() {

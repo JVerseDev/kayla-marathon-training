@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Callout, Card, Icon, PixelSprite, SectionHeader, TextField, cx } from "../../design-system";
+import { Button, Callout, Card, EGG_CROP, Icon, PixelSprite, SectionHeader, TextField, artCrop, cx } from "../../design-system";
 import { SPECIES, speciesInfo } from "../../data/petCatalog";
 import type { SpeciesId } from "../../design-system";
 import { DEMO } from "../../lib/mode";
@@ -7,14 +7,17 @@ import { PLAN } from "../../lib/plan";
 import { adopt } from "../../state/pet";
 import { JoinCard } from "./PetConnect";
 
-/** Fits every young animal, ears, horns and hops included. */
-const PICK_CROP = { x: 1, y: 9, w: 38, h: 40 };
+/** Fits every young animal, ears and horns included; the picker leaves room for jumps too. */
+const LINEUP_CROP = artCrop(1, 3, 38, 40);
+const PICK_CROP = artCrop(0, -3, 40, 46);
+/** So they don't all blink at once. */
+const outOfStep = (i: number) => ({ animationDelay: `${-i * 1370}ms` });
 
 /** All eight, side by side. */
 export const PetLineup = () => (
   <div className="pet-lineup" role="img" aria-label="Golden retriever, pig, panda, highland cow, capybara, alpaca, red panda and bunny">
-    {SPECIES.map((s) => (
-      <PixelSprite key={s.id} look={{ species: s.id, stage: "junior" }} scale={2} crop={PICK_CROP} />
+    {SPECIES.map((s, i) => (
+      <PixelSprite key={s.id} look={{ species: s.id, stage: "junior" }} scale={2} crop={LINEUP_CROP} style={outOfStep(i)} />
     ))}
   </div>
 );
@@ -70,9 +73,9 @@ export function AdoptPet({ again }: { again: boolean }) {
         {DEMO ? "Your workouts and steps help it grow." : "You'll raise it together: both of your workouts and steps help it grow."} It hatches in a day or two.
       </p>
       <div className="pet-pick">
-        {SPECIES.map((s) => (
+        {SPECIES.map((s, i) => (
           <button type="button" key={s.id} className={cx("pet-tile pet-tile--pick", species === s.id && "pet-tile--on")} aria-pressed={species === s.id} onClick={() => setSpecies(s.id)}>
-            <PixelSprite look={{ species: s.id, stage: "junior" }} anim={species === s.id ? "happy" : "idle"} still={species !== s.id} scale={3} crop={PICK_CROP} />
+            <PixelSprite look={{ species: s.id, stage: "junior" }} anim={species === s.id ? "signature" : "idle"} scale={3} crop={PICK_CROP} style={species === s.id ? undefined : outOfStep(i)} />
             <b>{s.name}</b>
             <small>{s.blurb}</small>
           </button>
@@ -81,7 +84,7 @@ export function AdoptPet({ again }: { again: boolean }) {
       {info && (
         <Card size="lg">
           <div className="pet-name" ref={nameRef}>
-            <PixelSprite look={{ species: info.id, stage: "egg" }} scale={3} crop={{ x: 8, y: 22, w: 24, h: 28 }} />
+            <PixelSprite look={{ species: info.id, stage: "egg" }} scale={3} crop={EGG_CROP} />
             <div>
               <TextField label={`Name your ${info.name.toLowerCase()}`} value={name} maxLength={16} placeholder={info.names[0]} onChange={(e) => setName(e.target.value)} />
               <div className="chips">

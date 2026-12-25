@@ -1,4 +1,4 @@
-import { PixelSprite } from "../../design-system";
+import { PixelSprite, artCrop } from "../../design-system";
 import { usePet } from "../../state/pet";
 import { lookOf } from "./PetCards";
 
@@ -17,7 +17,7 @@ export function PetNote() {
         : [`${name} grew a little`, "Say hi →"];
   return (
     <a className="pet-note" href="#pet">
-      <PixelSprite look={lookOf(world.pet, state)} scale={1} crop={{ x: 0, y: 10, w: 40, h: 40 }} />
+      <PixelSprite look={lookOf(world.pet, state)} scale={1} crop={artCrop(0, 4, 40, 40)} />
       <span>
         <b>{title}</b>
         <small>{sub}</small>

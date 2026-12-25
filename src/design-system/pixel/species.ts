@@ -12,27 +12,70 @@ export type BodyId = "baby" | "junior" | "adult";
 export type Eyes = "open" | "blink" | "happy" | "sad" | "sleep" | "wow";
 export type Mouth = "smile" | "open" | "sad" | "none" | "chew";
 
-export const SPRITE_W = 40;
-export const SPRITE_H = 50;
-/** Head room above the 44-row drawing grid, so tall hats fit. */
-export const SPRITE_TOP = 6;
+/** Space around the 40×44 drawing grid: raised arms, tilted heads and wagging tails to the sides, tall hats and jumps above. */
+export const SPRITE_PAD = 6;
+export const SPRITE_TOP = 18;
+export const SPRITE_W = 52;
+export const SPRITE_H = 62;
+/** A piece of a sprite, given in drawing-grid coordinates (feet on y = 41, middle on x = 20). */
+export const artCrop = (x: number, y: number, w: number, h: number) => ({ x: x + SPRITE_PAD, y: y + SPRITE_TOP, w, h });
+/** The whole pet with a hat on, minus the space for jumps and raised arms. */
+export const PET_CROP = artCrop(0, -6, 40, 50);
+export const EGG_CROP = artCrop(8, 16, 24, 28);
 
 export interface Pose {
   eyes: Eyes;
   mouth: Mouth;
   /** Head offset in px (breathing, nodding). */
   head: number;
-  /** Tail / ear swing: 0 or 1. */
-  wag: 0 | 1;
+  /** Tail swing: 0 at rest, 1 up, 2 all the way. */
+  wag: 0 | 1 | 2;
+  /** Ear flick. */
+  ear: 0 | 1;
   /** Whole-sprite offset (hop is negative). */
   y: number;
   /** Look sideways: shifts the face, in px. */
   turn: number;
   /** Lifted foot: 0 none, 1 left, 2 right. */
   step: 0 | 1 | 2;
-  /** Mud splats after a run. */
-  mud?: boolean;
+  /** Breath: fills the chest, in half pixels. */
+  puff: number;
+  /** Squash (positive: wider and lower) and stretch (negative: taller and thinner). About −3 to 3. */
+  squash: number;
+  /** Settling down: 0 sits, 3 crouches, 5 is curled up on the floor. */
+  low: number;
+  /** Head tilt, −1 left to 1 right; hats and glasses tilt along. */
+  tilt: -1 | 0 | 1;
+  /** Head and body moved sideways, in px. */
+  lean: number;
+  hip: number;
+  /** What each front paw does: 0 stands on it, 1 reaches out, 2 touches the cheek, 3 goes up in the air. */
+  left: Reach;
+  right: Reach;
+  /** Little extras some animals use: nose twitch, sideways chewing, a lifted fringe. */
+  nose: 0 | 1;
+  jaw: -1 | 0 | 1;
+  fringe: 0 | 1;
+  /** Turning around: 1 faces us, 0 is edge-on, −1 is mirrored. */
+  flip: number;
+  /** Tipped over onto its side: −1 left, 1 right. */
+  roll: -1 | 0 | 1;
+  /** Something small in the picture: which, and where. */
+  prop?: Prop | Prop[];
+  /** Eggs only: how far it has cracked (0–3), and light shining out. */
+  crack: number;
+  lit: 0 | 1;
 }
+export type Reach = 0 | 1 | 2 | 3;
+export interface Prop {
+  id: PropId;
+  x: number;
+  y: number;
+  /** Follows the top of the head or the mouth (then `x`, `y` count from there). */
+  on?: "head" | "mouth";
+  flip?: boolean;
+}
+export type PropId = "ball" | "bamboo" | "bamboo2" | "bamboo3" | "bird" | "bird2" | "puff" | "puff2" | "drops" | "drops2" | "glint" | "glint2" | "hic" | "rumble" | "fly" | "fly2" | "tap";
 
 export interface Frame {
   cx: number;
@@ -54,6 +97,8 @@ export interface Frame {
   /** Half the width of the open neck. */
   neck: number;
   big: boolean;
+  /** 0 baby, 1 junior, 2 grown. */
+  size: 0 | 1 | 2;
 }
 
 /** Where accessories attach. All absolute, before the pose's head offset. */
@@ -70,10 +115,32 @@ export interface Anchors {
 }
 
 const FRAMES: Record<BodyId, Frame> = {
-  baby: { cx: 20, hy: 29.5, hrx: 10.5, hry: 8.2, hn: 2.5, by: 37.4, brx: 6.6, bry: 3.4, eye: 29, gap: 5, leg: 2, legTop: 39, neck: 3, big: false },
-  junior: { cx: 20, hy: 25, hrx: 12, hry: 9.8, hn: 2.5, by: 36, brx: 7.4, bry: 4.8, eye: 25, gap: 6, leg: 2, legTop: 38, neck: 4, big: true },
-  adult: { cx: 20, hy: 19.4, hrx: 13, hry: 11, hn: 2.5, by: 34, brx: 8.8, bry: 6.8, eye: 19, gap: 6, leg: 3, legTop: 36, neck: 5, big: true },
+  baby: { cx: 20, hy: 29.5, hrx: 10.5, hry: 8.2, hn: 2.5, by: 37.4, brx: 6.6, bry: 3.4, eye: 29, gap: 5, leg: 2, legTop: 39, neck: 3, big: false, size: 0 },
+  junior: { cx: 20, hy: 25, hrx: 12, hry: 9.8, hn: 2.5, by: 36, brx: 7.4, bry: 4.8, eye: 25, gap: 6, leg: 2, legTop: 38, neck: 4, big: true, size: 1 },
+  adult: { cx: 20, hy: 19.4, hrx: 13, hry: 11, hn: 2.5, by: 34, brx: 8.8, bry: 6.8, eye: 19, gap: 6, leg: 3, legTop: 36, neck: 5, big: true, size: 2 },
 };
+
+/** The body as this pose shapes it: breathing, squashed, stretched or settled low. The feet stay where they are. */
+export function posed(f: Frame, q: Pick<Pose, "puff" | "squash" | "low">): Frame {
+  if (!q.puff && !q.squash && !q.low) return f;
+  // Babies are half the height, so everything moves half as far.
+  const k = f.big ? 1 : 0.55;
+  const low = q.low * k;
+  const sq = q.squash * k;
+  const drop = Math.round(low + sq * 0.9);
+  const sink = Math.min(f.bry - 2.4, low * 0.42 + sq * 0.36);
+  return {
+    ...f,
+    hy: f.hy + drop,
+    eye: f.eye + drop,
+    hrx: f.hrx + sq * 0.4,
+    hry: f.hry - sq * 0.32,
+    by: f.by + sink,
+    bry: f.bry - sink,
+    brx: f.brx + low * 0.36 + sq * 0.4 + q.puff * 0.5,
+    legTop: Math.min(39, f.legTop + Math.max(0, Math.round(low * 0.6 + sq * 0.4))),
+  };
+}
 
 /* ---------- shared face ---------- */
 
@@ -142,9 +209,10 @@ function mouth(p: Painter, cx: number, y: number, pose: Pose, o: { grin?: boolea
 /** Let head and body flow into each other: clears the chin line in the middle. */
 function openNeck(p: Painter, f: Frame, head: Mask, key: string, half = f.neck) {
   const oy = Math.round(p.oy);
+  const ox = Math.round(p.ox);
   for (let x = f.cx - half; x < f.cx + half; x++) {
     let y = Math.round(f.hy);
-    while (y < 43 && head[(y + oy) * p.w + x]) y++;
+    while (y < 43 && head[(y + oy) * p.w + x + ox]) y++;
     const edge = x === f.cx - half || x === f.cx + half - 1;
     p.dot(x, y - 1, key);
     p.dot(x, y, edge ? key + "-2" : key);
@@ -156,6 +224,18 @@ function openNeck(p: Painter, f: Frame, head: Mask, key: string, half = f.neck) 
 /** Narrow shoulders, wide seat. */
 const pear = (p: Painter, f: Frame) => p.or(p.ell(f.cx, f.by - f.bry * 0.3, f.brx * 0.8, f.bry * 0.8, 2.2), p.ell(f.cx, f.by + f.bry * 0.38, f.brx, f.bry * 0.64, 2.7));
 
+/** A raised front leg, drawn over the head. `reach` as in `Pose.left`. */
+export function arm(p: Painter, f: Frame, s: -1 | 1, reach: Reach, limb: SpeciesDef["limb"]) {
+  if (!reach) return;
+  const k = f.big ? 1 : 0.75;
+  const from: [number, number] = [f.cx + s * f.brx * 0.82, f.by - f.bry * 0.1];
+  // Up in the air is up beside the cheeks: the head is too big to reach over, and the face stays clear.
+  const to: [number, number] = reach === 1 ? [f.cx + s * (f.brx + 4 * k), f.by + f.bry * 0.2] : reach === 2 ? [f.cx + s * (f.hrx - 0.6), f.eye + 6.5] : [f.cx + s * (f.brx + 5.6 * k), f.by - f.bry * 0.35 - 6.4 * k];
+  const r = 1.7 * k + 0.2;
+  p.fur(p.limb(...from, ...to, r), limb.coat, { out: s });
+  p.patch(p.ell(to[0], to[1], r - 0.3, r - 0.3), limb.paw);
+}
+
 /** Two straight front legs with a line on each side. `paw` colors the toes. */
 function legs(p: Painter, f: Frame, pose: Pose, key: string, o: { paw?: string; gap?: number } = {}) {
   const g = o.gap ?? 1;
@@ -163,6 +243,12 @@ function legs(p: Painter, f: Frame, pose: Pose, key: string, o: { paw?: string; 
   p.box(f.cx - g, f.legTop, g * 2, 41 - f.legTop, key + "-2");
   ([-1, 1] as const).forEach((s) => {
     const x = s < 0 ? f.cx - g - 1 - w : f.cx + g + 1;
+    if (pose[s < 0 ? "left" : "right"]) {
+      // This paw is busy elsewhere (see `arm`): only the seat shows.
+      p.box(x, f.legTop, w, 40 - f.legTop, key);
+      p.hline(x, 40, w, key + "-2");
+      return;
+    }
     const up = pose.step === (s < 0 ? 1 : 2) ? 2 : 0;
     const foot = 40 - up;
     if (up) p.erase(p.rect(x, foot + 1, w, 6));
@@ -172,13 +258,6 @@ function legs(p: Painter, f: Frame, pose: Pose, key: string, o: { paw?: string; 
     p.hline(x, foot, w, o.paw ?? key + "-2");
     p.hline(x, foot + 1, w, p.outline);
   });
-}
-
-function withHead(p: Painter, pose: Pose, draw: () => void) {
-  const y = p.oy;
-  p.oy = y + pose.head;
-  draw();
-  p.oy = y;
 }
 
 export interface SpeciesDef {
@@ -191,16 +270,21 @@ export interface SpeciesDef {
   frames?: Partial<Record<BodyId, Partial<Frame>>>;
   /** Tweaks to where hats sit. */
   hat?: Partial<Record<BodyId, number>>;
+  /** Extra width of the arms and legs around the body, so what's worn on the back shows past them. */
+  girth?: number;
   outline?: string;
+  /** Colors of a raised front leg. */
+  limb: { coat: string; paw: string };
 }
 
 /* ---------- golden retriever ---------- */
 
 const golden: SpeciesDef = {
+  limb: { coat: "gold", paw: "gold-2" },
   tail(p, f, pose) {
     const x = f.cx + f.brx;
     const s = f.big ? 1 : 0.75;
-    const lift = pose.wag ? 1.5 : 0;
+    const lift = pose.wag * 1.5;
     p.fur(p.or(p.ell(x + 1.6, 37.4, 3 * s, 1.7 * s, 2, -20), p.ell(x + 3.6 * s, 35 - lift, 1.7 * s, 3.4 * s, 2, 14 + lift * 8)), "gold", { out: 1 });
   },
   body(p, f, pose) {
@@ -210,7 +294,7 @@ const golden: SpeciesDef = {
   },
   head(p, f, pose, bare) {
     const top = f.hy - f.hry;
-    const lift = pose.wag ? 0.8 : 0;
+    const lift = pose.ear ? 0.8 : 0;
     ([-1, 1] as const).forEach((s) => {
       const at = (x: number, y: number): [number, number] => [f.cx + s * f.hrx * x, top + f.hry * 2 * y];
       const flap = p.poly([at(0.6, 0.06), at(0.94, 0.06), at(1.16, 0.2 - lift / 20), at(1.4, 0.42 - lift / 12), at(1.45, 0.58 - lift / 12), at(1.34, 0.71 - lift / 14), at(1.04, 0.72), at(0.8, 0.7)]);
@@ -235,6 +319,7 @@ const golden: SpeciesDef = {
 /* ---------- pig ---------- */
 
 const pig: SpeciesDef = {
+  limb: { coat: "pig", paw: "snout-2" },
   frames: {
     baby: { hrx: 10.8, hn: 2.8, gap: 6 },
     junior: { hrx: 12.4, hry: 9.4, hn: 2.8, gap: 7 },
@@ -257,7 +342,7 @@ const pig: SpeciesDef = {
     const k = f.big ? 1 : 0.8;
     // Ears that fold over at the corners.
     ([-1, 1] as const).forEach((s) => {
-      const flop = pose.wag && s > 0 ? 1 : 0;
+      const flop = pose.ear && s > 0 ? 1 : 0;
       const at = (x: number, y: number): [number, number] => [f.cx + s * (f.hrx + x * k), top + y * k + flop];
       p.fur(p.poly([at(-7.5, 1.6), at(-1, -2.4), at(2.4, -1.4), at(2.6, 6), at(0.4, 7.6), at(-3, 4.6)]), "pig", { out: s });
       p.patch(p.poly([at(-3.4, 2), at(0.6, 0.6), at(0.8, 5.4)]), "snout");
@@ -265,7 +350,7 @@ const pig: SpeciesDef = {
     const cx = f.cx + pose.turn;
     eyes(p, f, pose, "pig");
     blush(p, f, pose, h, "snout-1", { dy: 4 });
-    const y = f.eye + 2;
+    const y = f.eye + 2 - pose.nose;
     const w = f.big ? 4 : 3.4;
     const sn = p.part(p.ell(cx, y + 2, w, 2.5, 2.8), "snout", { shade: false });
     p.patch(p.and(sn, p.rect(0, y + 3, 40, 4)), "snout-2");
@@ -283,7 +368,9 @@ const pig: SpeciesDef = {
 /* ---------- panda ---------- */
 
 const panda: SpeciesDef = {
+  limb: { coat: "coal", paw: "coal" },
   outline: "line",
+  girth: 8,
   frames: { baby: { gap: 5 }, junior: { gap: 5, hrx: 12.2 }, adult: { gap: 6, hrx: 13.2, brx: 8.6 } },
   tail() {},
   body(p, f, pose) {
@@ -308,7 +395,7 @@ const panda: SpeciesDef = {
     const r = f.big ? 4 : 3.4;
     ([-1, 1] as const).forEach((s) => {
       const x = f.cx + s * (f.hrx * 0.82);
-      const y = top + 1.6 - (pose.wag && s < 0 ? 0.8 : 0);
+      const y = top + 1.6 - (pose.ear && s < 0 ? 0.8 : 0);
       p.fur(p.ell(x, y, r, r), "coal");
       p.patch(p.ell(x + s * 0.2, y + 0.6, r * 0.45, r * 0.5), "pad-2");
     });
@@ -348,6 +435,7 @@ const panda: SpeciesDef = {
 /* ---------- highland cow ---------- */
 
 const highland: SpeciesDef = {
+  limb: { coat: "ginger", paw: "bark" },
   frames: {
     baby: { hrx: 9.8, hry: 8, gap: 5, eye: 28 },
     junior: { hrx: 10.8, hry: 9.4, gap: 6, eye: 24 },
@@ -355,7 +443,7 @@ const highland: SpeciesDef = {
   },
   tail(p, f, pose) {
     const x = f.cx + f.brx;
-    const lift = pose.wag ? 1 : 0;
+    const lift = pose.wag;
     p.fur(p.ell(x + 1.8, 36 - lift, 2.4, 1.1, 2, -28), "ginger", { light: false });
     p.fur(p.ell(x + 4, 36.6 - lift, 1.6, 2.8, 2, -10), "ginger", { out: 1 });
   },
@@ -371,14 +459,14 @@ const highland: SpeciesDef = {
   head(p, f, pose, bare) {
     const top = f.hy - f.hry;
     const k = f.big ? 1 : 0.62;
-    const grown = f.hy < 20 ? 1 : 0.75;
+    const grown = f.size === 2 ? 1 : 0.75;
     ([-1, 1] as const).forEach((s) => {
       // Long horns: out, then up.
       const at = (x: number, y: number): [number, number] => [f.cx + s * (f.hrx - 3 + x * k * grown), top + 4 + y * k * grown];
       const horn = p.fur(p.poly([at(0, 0.8), at(5.4, 0.8), at(7.6, -0.8), at(8.6, -3.6), at(8.2, -7.4), at(9.6, -7), at(10.8, -3.6), at(10, 0.8), at(6.6, 3.6), at(0, 3.8)]), "horn", { out: s });
       p.patch(p.and(horn, p.rect(0, -9, 40, top + 4 - 5 * k * grown + 9)), "bark");
       // Shaggy ears below them.
-      const droop = pose.wag && s < 0 ? 8 : 0;
+      const droop = pose.ear && s < 0 ? 8 : 0;
       p.fur(p.ell(f.cx + s * (f.hrx + 1.8 * k), f.hy - f.hry * 0.12, 3.6 * k + 0.6, 1.9, 2, s * (18 + droop)), "ginger", { out: s });
     });
     const h = p.fur(p.ell(f.cx, f.hy, f.hrx, f.hry, f.hn), "ginger");
@@ -393,7 +481,7 @@ const highland: SpeciesDef = {
     else if (pose.mouth === "chew") p.hline(cx - 1, y + 3, 2, p.outline);
     // The famous fringe, down to the eyes.
     const lock = (x: number, w: number, len: number, key: string) => p.patch(p.and(p.poly([[cx + x - w, top - 1], [cx + x + w, top - 1], [cx + x + (x < 0 ? -0.6 : 0.6), top + len]]), h), key);
-    const len = f.eye - top;
+    const len = f.eye - top - pose.fringe * 3;
     lock(-7.5, 3, len + 0.5, "ginger-2");
     lock(7.5, 3, len + 0.5, "ginger-2");
     lock(-4, 3.4, len + 1.6, "ginger-1");
@@ -411,6 +499,7 @@ const highland: SpeciesDef = {
 /* ---------- capybara ---------- */
 
 const capybara: SpeciesDef = {
+  limb: { coat: "capy", paw: "bark" },
   frames: {
     baby: { hrx: 10.4, hry: 8, hn: 3.2, eye: 26, gap: 7 },
     junior: { hrx: 11.8, hry: 9.8, hn: 3.2, eye: 21, gap: 8, brx: 8.6 },
@@ -428,7 +517,7 @@ const capybara: SpeciesDef = {
     ([-1, 1] as const).forEach((s) => {
       // Tiny round ears.
       const x = f.cx + s * f.hrx * 0.78;
-      const y = top + 0.6 - (pose.wag && s < 0 ? 1 : 0);
+      const y = top + 0.6 - (pose.ear && s < 0 ? 1 : 0);
       p.fur(p.ell(x, y, er, er), "capy", { shade: false });
       p.patch(p.ell(x, y + 0.6, er * 0.5, er * 0.6), "bark");
     });
@@ -458,6 +547,7 @@ const capybara: SpeciesDef = {
 /* ---------- alpaca ---------- */
 
 const alpaca: SpeciesDef = {
+  limb: { coat: "face", paw: "face-2" },
   frames: {
     baby: { hrx: 9.2, hry: 7.8, hy: 28.6, eye: 28, gap: 5, brx: 7.4 },
     junior: { hrx: 10, hry: 8.6, hy: 22, eye: 22, gap: 5, brx: 8.4, bry: 5 },
@@ -492,7 +582,7 @@ const alpaca: SpeciesDef = {
     const top = f.hy - f.hry;
     ([-1, 1] as const).forEach((s) => {
       // Banana ears.
-      const y = top + 2 - (pose.wag && s < 0 ? 1 : 0);
+      const y = top + 2 - (pose.ear && s < 0 ? 1 : 0);
       p.fur(p.ell(f.cx + s * (f.hrx + 0.2), y, 2, f.big ? 4.2 : 3.6, 2, s * 26), "wool", { out: s });
       p.dots([[f.cx + s * (f.hrx + 0.2) - 0.5, y], [f.cx + s * (f.hrx + 0.2) - 0.5, y + 1]], "blush");
     });
@@ -504,9 +594,10 @@ const alpaca: SpeciesDef = {
     p.fur(p.or(p.ell(f.cx, top - 0.6, r + 0.4, r), p.ell(f.cx - r * 1.2, top + 1.8, r, r * 0.86), p.ell(f.cx + r * 1.2, top + 1.8, r, r * 0.86)), "wool");
     eyes(p, f, pose, "face");
     blush(p, f, pose, h, "blush", { out: 0 });
-    p.patch(p.ell(cx, f.eye + 4.4, f.big ? 3.6 : 3, 2.6), "wool-1", h);
+    p.patch(p.ell(cx + pose.jaw * 0.6, f.eye + 4.4, f.big ? 3.6 : 3, 2.6), "wool-1", h);
     mid(p, cx, f.eye + 2, ["kkkk", ".kk."], { k: p.outline });
-    if (pose.mouth === "smile") mid(p, cx, f.eye + 4, ["..kk..", "kk..kk"], { k: p.outline });
+    if (pose.jaw) p.hline(cx + pose.jaw * 2 - 2, f.eye + 5, 4, p.outline);
+    else if (pose.mouth === "smile") mid(p, cx, f.eye + 4, ["..kk..", "kk..kk"], { k: p.outline });
     else mouth(p, cx, f.eye + 4, pose);
     if (bare) openNeck(p, f, h, "wool");
   },
@@ -516,10 +607,11 @@ const alpaca: SpeciesDef = {
 /* ---------- red panda ---------- */
 
 const redpanda: SpeciesDef = {
+  limb: { coat: "soot", paw: "soot" },
   frames: { junior: { gap: 6 }, adult: { gap: 6 } },
   tail(p, f, pose) {
     // Big ringed tail.
-    const lift = pose.wag ? 1.5 : 0;
+    const lift = pose.wag * 1.5;
     const x = f.cx + f.brx;
     const n = f.big ? 4 : 3;
     const s = f.big ? 1 : 0.72;
@@ -538,7 +630,7 @@ const redpanda: SpeciesDef = {
     const top = f.hy - f.hry;
     ([-1, 1] as const).forEach((s) => {
       const k = f.big ? 1 : 0.82;
-      const y = top + 2.4 * k - (pose.wag && s < 0 ? 0.8 : 0);
+      const y = top + 2.4 * k - (pose.ear && s < 0 ? 0.8 : 0);
       const at = (x: number, dy: number): [number, number] => [f.cx + s * (f.hrx * 0.72 + x * k), y + dy * k];
       p.fur(p.poly([at(-3.6, 1.6), at(-1.4, -4.4), at(1.6, -5.4), at(5, -1.6), at(4.7, 4)]), "snow", { out: s });
       p.patch(p.poly([at(-1, 1), at(0.2, -2.4), at(1.8, -2.6), at(3.4, 0), at(3.4, 4)]), "soot");
@@ -561,6 +653,7 @@ const redpanda: SpeciesDef = {
 /* ---------- bunny ---------- */
 
 const bunny: SpeciesDef = {
+  limb: { coat: "bun", paw: "bun-2" },
   frames: {
     baby: { hrx: 10, hry: 7.8, hy: 30, eye: 30 },
     junior: { hrx: 11.2, hry: 9, hy: 26, eye: 26 },
@@ -575,13 +668,14 @@ const bunny: SpeciesDef = {
     return b;
   },
   head(p, f, pose, bare) {
-    const sad = pose.eyes === "sad" || pose.eyes === "sleep";
-    const len = f.hy > 29 ? 5 : f.hy > 24 ? 6.8 : 8.2;
+    // Ears tell how it feels: up, halfway (drowsy), or hanging down (sad, or fast asleep). A blink changes nothing.
+    const droop = pose.eyes === "sad" || pose.mouth === "sad" || (pose.eyes === "sleep" && pose.low > 3) ? 2 : pose.eyes === "sleep" || (pose.low === 3 && pose.eyes === "blink") ? 1 : 0;
+    const len = [5, 6.8, 8.2][f.size];
     ([-1, 1] as const).forEach((s) => {
-      const tilt = sad ? 152 : s > 0 && pose.wag ? 30 : 9;
+      const tilt = [s > 0 && pose.ear ? 30 : 9, s > 0 && pose.ear ? 66 : 80, 152][droop];
       const a = (s * tilt * Math.PI) / 180;
-      const x = f.cx + s * f.hrx * (sad ? 0.84 : 0.46) + Math.sin(a) * len * 0.8;
-      const y = f.hy - f.hry * (sad ? 0.5 : 0.72) - Math.cos(a) * len * 0.8;
+      const x = f.cx + s * f.hrx * [0.46, 0.68, 0.84][droop] + Math.sin(a) * len * 0.8;
+      const y = f.hy - f.hry * [0.72, 0.6, 0.5][droop] - Math.cos(a) * len * 0.8;
       p.fur(p.ell(x, y, f.big ? 3 : 2.5, len, 2.3, s * tilt), "bun", { out: s });
       p.patch(p.ell(x, y + 0.6, f.big ? 1.2 : 0.9, len * 0.64, 2.2, s * tilt), "blush");
     });
@@ -590,7 +684,7 @@ const bunny: SpeciesDef = {
     eyes(p, f, pose, "bun");
     blush(p, f, pose, h);
     p.patch(p.ell(cx, f.eye + 4.4, f.big ? 3.6 : 3, 2.4), "bun-1", h);
-    mid(p, cx, f.eye + 2, ["nnnn", ".nn."], { n: "nose" });
+    mid(p, cx, f.eye + 2 - pose.nose, ["nnnn", ".nn."], { n: "nose" });
     if (pose.mouth === "smile") {
       mid(p, cx, f.eye + 4, ["..kk..", "kkkkkk"], { k: p.outline });
       p.hline(cx - 1, f.eye + 6, 2, "white");
@@ -607,8 +701,8 @@ export function frameOf(species: SpeciesId, body: BodyId): Frame {
   return { ...FRAMES[body], ...SPECIES_ART[species].frames?.[body] };
 }
 
-export function anchorsOf(species: SpeciesId, body: BodyId): Anchors {
-  const f = frameOf(species, body);
+/** Pass a `posed` frame and outfits follow the pose. */
+export function anchorsOf(species: SpeciesId, body: BodyId, f = frameOf(species, body)): Anchors {
   return {
     cx: f.cx,
     headTop: Math.round(f.hy - f.hry + (SPECIES_ART[species].hat?.[body] ?? 0)),
@@ -619,8 +713,7 @@ export function anchorsOf(species: SpeciesId, body: BodyId): Anchors {
     neck: Math.round(f.hy + f.hry - (f.big ? 0.5 : 2)),
     neckW: Math.round(species === "alpaca" && f.big ? f.hrx * 1.4 : Math.min(f.hrx, f.brx) * 1.7),
     back: Math.round(f.by - f.bry * 0.35),
-    bodyW: Math.round(f.brx * 2),
+    bodyW: Math.round(f.brx * 2 + (SPECIES_ART[species].girth ?? 0)),
   };
 }
 
-export { withHead };

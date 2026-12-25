@@ -149,6 +149,8 @@
   --px-wall-n: #46507c;     --px-wall-2-n: #3f4871;   --px-trim-n: #7f86b0;
   --px-floor-n: #6d5e7c;    --px-floor-2-n: #5d5070;  --px-rug-n: #8a6694;     --px-rug-2-n: #a583ad;
   --px-frame-n: #a9aed2;    --px-frame-2-n: #2e3559;
+  --px-beam: rgb(255 226 140 / 0.2);     --px-beam-2: rgb(255 232 160 / 0.42);  --px-mote: rgb(255 250 226 / 0.9);
+  --px-beam-n: rgb(190 206 255 / 0.07);  --px-beam-2-n: rgb(200 214 255 / 0.2);
   --px-sky-n: #232b52;      --px-hill-n: #2f4a5c;     --px-cloud-n: #5d678f;   --px-moon: #fff1b8;
 
   /* ---- Device frame (public demo on desktop): natural titanium + black glass ---- */

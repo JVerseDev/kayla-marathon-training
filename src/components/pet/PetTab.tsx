@@ -1,5 +1,5 @@
-import { Icon, PixelSprite, type AnimId } from "../../design-system";
-import { anchorsOf, frameOf, SPRITE_TOP } from "../../design-system/pixel/species";
+import { Icon, PixelSprite, artCrop, type AnimId } from "../../design-system";
+import { anchorsOf, frameOf } from "../../design-system/pixel/species";
 import { myDay } from "../../lib/pet";
 import { myId, type PetView } from "../../state/pet";
 import { lookOf } from "./PetCards";
@@ -9,13 +9,13 @@ export function PetFace({ view, scale = 2 }: { view: PetView; scale?: number }) 
   const { world, state } = view;
   if (!world || !state || world.pet.departedAt) return <Icon.Paw />;
   const look = lookOf(world.pet, state);
-  if (state.stage === "egg") return <PixelSprite look={look} anim="idle" scale={scale} crop={{ x: 8, y: 25, w: 24, h: 24 }} />;
+  if (state.stage === "egg") return <PixelSprite look={look} anim={state.evolveReady ? "hatching" : "idle"} scale={scale} crop={artCrop(8, 19, 24, 24)} />;
   const body = state.stage === "champion" ? "adult" : state.stage;
   const f = frameOf(look.species, body);
   const a = anchorsOf(look.species, body);
-  const top = Math.max(0, Math.min(26, Math.round((a.headTop + f.hy + f.hry) / 2) + SPRITE_TOP - 12));
+  const top = Math.max(-6, Math.min(20, Math.round((a.headTop + f.hy + f.hry) / 2) - 12));
   const anim: AnimId = state.mood === "asleep" ? "sleep" : ["hungry", "sad", "weak", "leaving"].includes(state.mood) ? "sad" : "idle";
-  return <PixelSprite look={{ ...look, wear: { ...look.wear, back: undefined } }} anim={anim} scale={scale} crop={{ x: 8, y: top, w: 24, h: 24 }} />;
+  return <PixelSprite look={{ ...look, wear: { ...look.wear, back: undefined } }} anim={anim} scale={scale} crop={artCrop(8, top, 24, 24)} />;
 }
 
 /** Something is waiting in the Pet tab. */

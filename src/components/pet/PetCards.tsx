@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Button, Card, Icon, PixelItem, PixelSprite, ProgressBar, TextField, type PetLook } from "../../design-system";
+import { Button, Card, Icon, PET_CROP, PixelItem, PixelSprite, ProgressBar, TextField, type PetLook } from "../../design-system";
 import { accessoryById, foodById } from "../../data/petCatalog";
 import { STAGES, STEP_GOAL, goalMet, myDay, petState, type Activity, type PetEvent, type PetRow, type PetState, type World } from "../../lib/pet";
 import { fmtMi, fmtShort, iso, parseISO } from "../../lib/dates";
@@ -181,7 +181,7 @@ export function GrowthCard({ state, look }: { state: PetState; look: PetLook }) 
       <ol className="pet-path">
         {STAGES.map((s, i) => (
           <li key={s.id} data-on={i <= state.stageIdx || undefined} data-now={i === state.stageIdx || undefined}>
-            <PixelSprite look={{ species: look.species, stage: s.id, radiant: i === state.stageIdx && look.radiant }} scale={1} still label={i <= state.stageIdx ? s.label : `${s.label}, not reached yet`} />
+            <PixelSprite look={{ species: look.species, stage: s.id, radiant: i === state.stageIdx && look.radiant }} scale={1} still={i > state.stageIdx} crop={PET_CROP} label={i <= state.stageIdx ? s.label : `${s.label}, not reached yet`} />
             <span>{s.label}</span>
           </li>
         ))}
@@ -219,7 +219,7 @@ export function AlbumCard({ world, past, now, today }: { world: World; past: Pet
           const f = factsOf(world, p, s);
           return (
             <li key={p.id}>
-              <PixelSprite look={{ ...lookOf(p, s), mud: false }} scale={2} still />
+              <PixelSprite look={{ ...lookOf(p, s), mud: false }} scale={2} still crop={PET_CROP} />
               <b>{p.name}</b>
               <small className="t-secondary">
                 {f.stage} · {f.days} {f.days === 1 ? "day" : "days"} · {fmtMi(f.miles)} mi

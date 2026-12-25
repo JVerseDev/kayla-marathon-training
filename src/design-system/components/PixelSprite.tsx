@@ -1,5 +1,6 @@
-import type { CSSProperties } from "react";
-import type { AnimId, PetLook } from "../pixel/compose";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import type { PetLook } from "../pixel/compose";
+import type { AnimId } from "../pixel/motion";
 import { itemStrip, petStrip, type Strip } from "../pixel/render";
 import { cx } from "./cx";
 
@@ -10,12 +11,18 @@ export interface Crop {
   h: number;
 }
 
-/** Plays a strip of frames at a whole-number scale, so every pixel stays square. */
-export function PixelStrip({ strip, scale = 4, crop, still, label, className, style }: { strip: Strip; scale?: number; crop?: Crop; still?: boolean; label?: string; className?: string; style?: CSSProperties }) {
+/** Plays a strip of frames at a whole-number scale, so every pixel stays square. Another strip, or another `take`, starts from its first frame. */
+export function PixelStrip({ strip, scale = 4, crop, still, take, label, className, style }: { strip: Strip; scale?: number; crop?: Crop; still?: boolean; take?: number; label?: string; className?: string; style?: CSSProperties }) {
   const c = crop ?? { x: 0, y: 0, w: strip.w, h: strip.h };
   const animate = !still && strip.n > 1;
+  const el = useRef<HTMLSpanElement>(null);
+  // Swapping the picture doesn't restart a CSS animation by itself.
+  useLayoutEffect(() => {
+    el.current?.getAnimations?.().forEach((a) => (a.currentTime = 0));
+  }, [strip.url, take, animate]);
   return (
     <span
+      ref={el}
       className={cx("ds-px", animate && "ds-px--play", className)}
       role={label ? "img" : undefined}
       aria-label={label}
@@ -39,7 +46,7 @@ export function PixelStrip({ strip, scale = 4, crop, still, label, className, st
 }
 
 /** The pet, in any pose. */
-export function PixelSprite({ look, anim = "idle", ...rest }: { look: PetLook; anim?: AnimId; scale?: number; crop?: Crop; still?: boolean; label?: string; className?: string; style?: CSSProperties }) {
+export function PixelSprite({ look, anim = "idle", ...rest }: { look: PetLook; anim?: AnimId; scale?: number; crop?: Crop; still?: boolean; take?: number; label?: string; className?: string; style?: CSSProperties }) {
   return <PixelStrip strip={petStrip(look, anim)} {...rest} />;
 }
 

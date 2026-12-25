@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, Icon, IconButton, PixelItem, PixelSprite, type PetLook } from "../../design-system";
+import { Button, Icon, IconButton, PET_CROP, PixelItem, PixelSprite, type PetLook } from "../../design-system";
 import { color, itemCanvas, petSheet } from "../../design-system/pixel/render";
-import { SPRITE_H } from "../../design-system/pixel/species";
+import { SPRITE_H, SPRITE_PAD } from "../../design-system/pixel/species";
 import { speciesInfo } from "../../data/petCatalog";
 import { seeded } from "../../lib/pet";
 
@@ -112,8 +112,9 @@ export function TreatDash({ look, name, tickets, onFinish, onClose }: { look: Pe
         g.drawImage(o.kind === "hurdle" ? hurdleArt : treatArt, x, floor - 15 - Math.round(o.y));
       });
       const s = y > 0 ? jumping : running;
-      const f = Math.floor((t * 1000) / (phase === "run" ? 90 : s.ms)) % s.n;
-      if (trip <= 0 || Math.floor(t * 14) % 2) g.drawImage(s.canvas, f * s.w, 0, s.w, s.h, PET_X, floor - SPRITE_H + 3 - Math.round(y), s.w, s.h);
+      // The jump has two pictures: going up, coming down.
+      const f = s === jumping ? (vy > 0 ? 0 : 1) : Math.floor((t * 1000) / s.ms) % s.n;
+      if (trip <= 0 || Math.floor(t * 14) % 2) g.drawImage(s.canvas, f * s.w, 0, s.w, s.h, PET_X - SPRITE_PAD, floor - SPRITE_H + 3 - Math.round(y), s.w, s.h);
     };
 
     if (phase !== "run") {
@@ -230,7 +231,7 @@ export function TreatDash({ look, name, tickets, onFinish, onClose }: { look: Pe
           </>
         ) : (
           <>
-            <PixelSprite look={{ ...look, mud: false }} anim="happy" scale={2} />
+            <PixelSprite look={{ ...look, mud: false }} anim="happy" scale={2} crop={PET_CROP} />
             <h2>
               {treats} {treats === 1 ? "treat" : "treats"}
               {coins > 0 && ` = ${coins} ${coins === 1 ? "coin" : "coins"}`}

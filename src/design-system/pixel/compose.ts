@@ -1,12 +1,12 @@
 import { ACCESSORY_ART, type Slot, type Wear } from "./accessories";
 import { Painter } from "./painter";
-import { SPECIES_ART, SPRITE_H, SPRITE_TOP, SPRITE_W, anchorsOf, frameOf, withHead, type BodyId, type Pose, type SpeciesId } from "./species";
+import { moveOf, type AnimId } from "./motion";
+import { PROPS } from "./props";
+import { SPECIES_ART, SPRITE_H, SPRITE_PAD, SPRITE_TOP, SPRITE_W, anchorsOf, arm, frameOf, posed, type BodyId, type Pose, type Prop, type SpeciesId } from "./species";
 
-/** Puts a pet together: pose + body + accessories → pixels. Also the egg and the animation frame lists. */
+/** Puts a pet together: pose + body + accessories → pixels. Also the egg. The movements themselves are in motion.ts. */
 
 export type StageId = "egg" | "baby" | "junior" | "adult" | "champion";
-export type AnimId = "idle" | "look" | "happy" | "sad" | "weak" | "sleep" | "eat" | "bath" | "run" | "jump";
-
 export interface PetLook {
   species: SpeciesId;
   stage: StageId;
@@ -15,29 +15,56 @@ export interface PetLook {
   mud?: boolean;
 }
 
-const BASE: Pose = { eyes: "open", mouth: "smile", head: 0, wag: 0, y: 0, turn: 0, step: 0 };
-
-/** Frame lists. Every frame in an animation lasts `ms`. */
-export const ANIMS: Record<AnimId, { ms: number; frames: Array<Partial<Pose>> }> = {
-  idle: { ms: 300, frames: [{}, { wag: 1 }, { head: 1 }, { head: 1, wag: 1 }, {}, { wag: 1 }, { head: 1, eyes: "blink" }, { wag: 1 }] },
-  look: { ms: 420, frames: [{ turn: -2 }, { turn: -2, wag: 1 }, { turn: -2, eyes: "blink" }, {}, { turn: 2 }, { turn: 2, wag: 1 }, { turn: 2 }, { eyes: "blink" }] },
-  happy: {
-    ms: 130,
-    frames: [
-      { eyes: "happy", mouth: "open", head: 1 },
-      { eyes: "happy", mouth: "open", y: -2, wag: 1 },
-      { eyes: "happy", mouth: "open", y: -3, wag: 1 },
-      { eyes: "happy", mouth: "open", y: -1 },
-    ],
-  },
-  sad: { ms: 560, frames: [{ eyes: "sad", mouth: "sad", head: 1 }, { eyes: "sad", mouth: "sad", head: 1 }, { eyes: "sad", mouth: "sad", head: 2 }, { eyes: "blink", mouth: "sad", head: 2 }] },
-  weak: { ms: 800, frames: [{ eyes: "sad", mouth: "sad", head: 3 }, { eyes: "blink", mouth: "sad", head: 4 }, { eyes: "sad", mouth: "sad", head: 4 }, { eyes: "blink", mouth: "sad", head: 3 }] },
-  sleep: { ms: 760, frames: [{ eyes: "sleep", mouth: "none", head: 1 }, { eyes: "sleep", mouth: "none", head: 2 }, { eyes: "sleep", mouth: "none", head: 3 }, { eyes: "sleep", mouth: "none", head: 2 }] },
-  eat: { ms: 170, frames: [{ eyes: "open", mouth: "open" }, { eyes: "happy", mouth: "chew", head: 1 }, { eyes: "happy", mouth: "open", wag: 1 }, { eyes: "happy", mouth: "chew", head: 1, wag: 1 }] },
-  bath: { ms: 220, frames: [{ eyes: "happy", turn: -1, wag: 1 }, { eyes: "happy", head: 1 }, { eyes: "happy", turn: 1, wag: 1 }, { eyes: "happy", head: 1 }] },
-  run: { ms: 95, frames: [{ turn: -2, step: 1, y: -1, wag: 1 }, { turn: -2, head: 1 }, { turn: -2, step: 2, y: -1, wag: 1 }, { turn: -2, head: 1 }] },
-  jump: { ms: 400, frames: [{ turn: -2, step: 1, wag: 1, eyes: "wow", mouth: "open" }] },
+const BASE: Pose = {
+  eyes: "open", mouth: "smile", head: 0, wag: 0, ear: 0, y: 0, turn: 0, step: 0, puff: 0, squash: 0, low: 0, tilt: 0, lean: 0, hip: 0,
+  left: 0, right: 0, nose: 0, jaw: 0, fringe: 0, flip: 1, roll: 0, crack: 0, lit: 0,
 };
+
+/** A blank sprite, with the drawing grid in the right place. */
+export function sprite(): Painter {
+  const p = new Painter(SPRITE_W, SPRITE_H);
+  p.ox = SPRITE_PAD;
+  p.oy = SPRITE_TOP;
+  return p;
+}
+const MIDDLE = SPRITE_PAD + 20;
+const FLOOR = SPRITE_TOP + 42;
+
+/** Move every pixel at once: `from(x, y)` says where the pixel now at (x, y) comes from. */
+function warp(p: Painter, from: (x: number, y: number) => [number, number]) {
+  const old = p.px.slice();
+  for (let y = 0; y < p.h; y++)
+    for (let x = 0; x < p.w; x++) {
+      const [a, b] = from(x, y);
+      p.px[y * p.w + x] = a >= 0 && b >= 0 && a < p.w && b < p.h ? old[b * p.w + a] : null;
+    }
+}
+/** Tilts the head layer like a real tilt would, in whole pixels, without cutting through eyes or mouth. */
+function tiltHead(p: Painter, tilt: number, cx: number, eye: number) {
+  warp(p, (x, y) => {
+    const rise = y > eye + 5 ? 0 : y > eye - 3 ? 1 : y > eye - 11 ? 2 : 3;
+    const side = x - tilt * rise;
+    return [side, y - tilt * (side >= cx + 4 ? 1 : side < cx - 4 ? -1 : 0)];
+  });
+}
+/** Turning around: the picture narrows, then comes back mirrored. */
+function flipAround(p: Painter, flip: number) {
+  const w = Math.max(0.12, Math.abs(flip)) * Math.sign(flip || 1);
+  warp(p, (x, y) => [Math.round((x + 0.5 - MIDDLE) / w + MIDDLE - 0.5), y]);
+}
+/** Tips the whole pet onto its side and puts it back on the floor. */
+function rollOver(p: Painter, side: number) {
+  let [x0, x1, y0, y1] = [p.w, 0, p.h, 0];
+  p.px.forEach((k, i) => {
+    if (!k) return;
+    const x = i % p.w;
+    const y = Math.floor(i / p.w);
+    [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+  });
+  // What was its side is now underneath; what was up points left or right.
+  const left = MIDDLE - Math.round((y1 - y0) / 2);
+  warp(p, (x, y) => (side > 0 ? [x1 - (FLOOR - 1 - y), y1 - (x - left)] : [x0 + (FLOOR - 1 - y), y0 + (x - left)]));
+}
 
 function mirror(p: Painter) {
   for (let y = 0; y < p.h; y++) {
@@ -61,45 +88,58 @@ const RADIANT: Record<SpeciesId, string[]> = {
 const bodyOf = (stage: StageId): BodyId => (stage === "champion" ? "adult" : stage === "egg" ? "baby" : stage);
 
 export function drawPet(look: PetLook, pose: Partial<Pose> = {}): Painter {
-  const p = new Painter(SPRITE_W, SPRITE_H);
-  p.oy = SPRITE_TOP;
+  const p = sprite();
+  const q: Pose = { ...BASE, ...pose };
   if (look.stage === "egg") {
-    drawEgg(p, look.species, pose.turn ?? 0, 0);
+    p.oy += q.y;
+    drawEgg(p, look.species, q.turn, q.crack, q);
+    p.oy = SPRITE_TOP;
+    drawProps(p, q);
     return p;
   }
-  const q: Pose = { ...BASE, ...pose };
   const body = bodyOf(look.stage);
   // A baby is nearly all head: a deep nod would hide the rest of it.
   if (body === "baby") q.head = q.eyes === "sleep" || q.mouth === "sad" ? q.head >> 1 : Math.min(q.head, 1);
-  const f = frameOf(look.species, body);
+  const f = posed(frameOf(look.species, body), q);
   const art = SPECIES_ART[look.species];
-  const a = anchorsOf(look.species, body);
+  const a = anchorsOf(look.species, body, f);
   // A champion always has the laurel, unless another hat is chosen.
   const wear: Wear = { ...look.wear };
   if (look.stage === "champion" && !wear.head) wear.head = "laurel";
-  const put = (slot: Slot) => {
+  const put = (on: Painter, slot: Slot) => {
     const id = wear[slot];
     const acc = id ? ACCESSORY_ART[id] : undefined;
-    if (acc && acc.slot === slot) acc.draw(p, a, q.wag);
+    if (acc && acc.slot === slot) acc.draw(on, a, q.wag ? 1 : 0);
   };
   p.oy = SPRITE_TOP + q.y;
-  put("back");
+  p.ox = SPRITE_PAD + q.hip;
+  put(p, "back");
   p.outline = art.outline ?? "ink";
   art.tail(p, f, q);
   art.body(p, f, q);
   p.outline = "ink";
-  put("neck");
-  p.erase(p.rect(0, 42, SPRITE_W, SPRITE_H));
+  put(p, "neck");
+  p.erase(p.rect(-SPRITE_PAD * 2, 42, SPRITE_W * 2, SPRITE_H));
+  // The head is its own layer, so it can tilt with everything it wears.
+  const h = sprite();
+  h.oy = SPRITE_TOP + q.y + q.head;
+  h.ox = SPRITE_PAD + q.lean;
+  h.outline = art.outline ?? "ink";
+  art.head(h, f, q, !wear.neck);
+  h.outline = "ink";
+  h.ox += q.turn;
+  put(h, "face");
+  h.ox -= q.turn;
+  put(h, "head");
+  if (q.tilt) tiltHead(h, q.tilt, h.ox + f.cx, h.oy + f.eye);
+  // A chin rests on the floor, never in it.
+  const sunk = Math.max(0, bottomOf(h) - (FLOOR - 1 + q.y));
+  h.px.forEach((k, i) => k && (p.px[i - sunk * p.w] = k));
   p.outline = art.outline ?? "ink";
-  withHead(p, q, () => {
-    art.head(p, f, q, !wear.neck);
-    p.outline = "ink";
-    p.ox = q.turn;
-    put("face");
-    p.ox = 0;
-    put("head");
-  });
-  p.oy = SPRITE_TOP;
+  arm(p, f, -1, q.left, art.limb);
+  arm(p, f, 1, q.right, art.limb);
+  p.outline = "ink";
+  p.ox = SPRITE_PAD;
   if (look.radiant) {
     const coats = RADIANT[look.species];
     p.px.forEach((k, i) => {
@@ -107,8 +147,32 @@ export function drawPet(look: PetLook, pose: Partial<Pose> = {}): Painter {
       if (coat && coats.includes(coat)) p.px[i] = `${coat}-r${tone}`;
     });
   }
+  p.oy = SPRITE_TOP + q.y;
   if (look.mud) splatter(p);
+  if (q.flip !== 1) flipAround(p, q.flip);
+  if (q.roll) rollOver(p, q.roll);
+  p.oy = SPRITE_TOP;
+  // Things that belong on the head land on top of a hat, if there is one.
+  drawProps(p, q, f.cx + q.lean, wear.head ? topOf(h) - SPRITE_TOP : a.headTop + q.y + q.head, f.eye + 6 + q.y + q.head);
   return p;
+}
+
+/** First row with a pixel near the middle. */
+function topOf(p: Painter) {
+  for (let y = 0; y < p.h; y++) for (let x = MIDDLE - 3; x < MIDDLE + 3; x++) if (p.px[y * p.w + x]) return y;
+  return 0;
+}
+function bottomOf(p: Painter) {
+  let i = p.px.length - 1;
+  while (i > 0 && !p.px[i]) i--;
+  return Math.floor(i / p.w);
+}
+function drawProps(p: Painter, q: Pose, cx = 20, headTop = 18, mouth = 30) {
+  ([] as Prop[]).concat(q.prop ?? []).forEach((o) => {
+    const { rows, map } = PROPS[o.id];
+    const [x, y] = o.on === "head" ? [cx, headTop] : o.on === "mouth" ? [cx + q.turn, mouth] : [0, 0];
+    p.stamp(x + o.x, y + o.y, rows, map, o.flip);
+  });
 }
 
 /** Mud splats: fixed spots, only on the pet itself. */
@@ -124,25 +188,36 @@ function splatter(p: Painter) {
 const EGG_SPOT: Record<SpeciesId, string> = { golden: "gold", pig: "pig-2", panda: "coal", highland: "ginger", capybara: "capy", alpaca: "face", redpanda: "rust", bunny: "lilac" };
 
 /** The egg hints at who's inside: its spots use the species' coat color. `crack` 0–3. */
-export function drawEgg(p: Painter, species: SpeciesId, tilt: number, crack: number) {
-  const m = p.part(p.or(p.ell(20 + tilt * 0.6, 31, 8.6, 9.6, 2, tilt * 5), p.ell(20 + tilt, 28, 6.6, 9.6, 2, tilt * 5)), "cream", { depth: 2 });
+export function drawEgg(p: Painter, species: SpeciesId, tilt: number, crack: number, o: { squash?: number; lit?: number } = {}) {
+  const sq = (o.squash ?? 0) * 0.5;
+  const m = p.part(p.or(p.ell(20 + tilt * 0.6, 31 + sq * 0.6, 8.6 + sq, 9.6 - sq * 0.6, 2, tilt * 5), p.ell(20 + tilt, 28 + sq * 1.4, 6.6 + sq, 9.6 - sq * 0.6, 2, tilt * 5)), "cream", { depth: 2 });
   const spot = EGG_SPOT[species];
   ([[15, 27, 2.2, 1.9], [24, 32, 2.8, 2.3], [16, 36, 2.4, 1.8], [22, 22, 1.7, 1.5]] as const).forEach(([x, y, rx, ry]) => p.patch(p.ell(x + tilt, y, rx, ry), spot, m));
   p.dots([[16 + tilt, 22], [15 + tilt, 23], [15 + tilt, 24]], "white");
   if (crack > 0) {
-    const line: Array<[number, number]> = [[19, 26], [20, 27], [19, 28], [20, 29], [21, 28], [22, 29], [18, 29], [17, 28], [16, 29], [23, 28], [24, 27], [15, 28], [14, 29], [25, 28], [26, 29]];
-    p.dots(line.slice(0, crack * 5).map(([x, y]) => [x + tilt, y]), "ink");
+    const line: Array<[number, number]> = [[19, 26], [20, 27], [19, 28], [20, 29], [21, 28], [22, 29], [18, 29], [17, 28], [16, 29], [23, 28], [24, 27], [15, 28], [14, 29], [25, 28], [26, 29]].map(([x, y]) => [x + tilt, y]);
+    const open = line.slice(0, crack * 5);
+    if (o.lit) p.dots(open.flatMap(([x, y]) => [[x, y - 1], [x, y + 1]] as Array<[number, number]>), "yellow");
+    p.dots(open, o.lit ? "white" : "ink");
   }
 }
 
-export const EGG_FRAMES = [0, 0, -1, 0, 1, 0, 0, 0];
-
-/** All frames for one animation of one look. */
+/** All frames for one animation of one look. Repeated frames are the same object, so nothing is drawn twice. */
 export function petFrames(look: PetLook, anim: AnimId): { ms: number; frames: Painter[] } {
-  if (look.stage === "egg") return { ms: anim === "happy" ? 110 : 340, frames: EGG_FRAMES.map((t) => drawPet(look, { turn: anim === "happy" ? t * 2 : t })) };
-  const a = ANIMS[anim];
-  const frames = a.frames.map((f) => drawPet(look, f));
-  // Tails are drawn on the right, so running poses are mirrored: the pet runs to the right, tail behind.
-  if (anim === "run" || anim === "jump") frames.forEach(mirror);
-  return { ms: a.ms, frames };
+  const { ms, frames, right } = moveOf(look, anim);
+  const drawn = new Map<string, Painter>();
+  return {
+    ms,
+    frames: frames.map((f) => {
+      const key = JSON.stringify(f);
+      let p = drawn.get(key);
+      if (!p) {
+        p = drawPet(look, f);
+        // Tails are drawn on the right, so running poses are mirrored: the pet runs to the right, tail behind.
+        if (right) mirror(p);
+        drawn.set(key, p);
+      }
+      return p;
+    }),
+  };
 }
