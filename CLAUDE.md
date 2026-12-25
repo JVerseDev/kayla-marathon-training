@@ -63,7 +63,7 @@ art/               capybara-runner.jpg — source art for every icon. Re-crop wi
 6. Optional (needs custom SMTP on the free plan): Email Templates → Magic Link: add `{{ .Token }}` so the fallback email also carries a 6-digit code. The built-in sender only reaches project team members, 2 emails/hour for the whole project.
 
 7. Phone reminders (optional): `node scripts/vapid.mjs` prints the keys. Public key → `VITE_VAPID_PUBLIC_KEY` in `.env.local` and Netlify; the other three plus `APP_URL` → Supabase Edge Function secrets. `supabase functions deploy nudge --no-verify-jwt`, then run a filled-in copy of `supabase/nudge-cron.example.sql` (never commit the secret). On iPhone, reminders need the Home Screen app.
-8. Automatic steps (optional): Pet tab → tap the pet's name → Connect Apple Health, and follow the recipe on the phone. Once built, share the Shortcut by iCloud link and set `VITE_STEPS_SHORTCUT_URL`.
+8. Automatic steps (optional): Pet tab → tap the pet's name → Connect Apple Health, and follow the recipe on the phone (`ShortcutGuide` in `components/pet/PetConnect.tsx`; keep its action and field names in step with `ingest_steps`). “Reset step sync” in the pet's settings deletes the key and leaves saved steps alone. Once built, share the Shortcut by iCloud link and set `VITE_STEPS_SHORTCUT_URL`.
 
 ## Storage (Supabase)
 

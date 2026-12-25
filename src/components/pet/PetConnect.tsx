@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Button, Callout, Card, Icon, PixelItem, Sheet, Spinner, TextField } from "../../design-system";
+import { Accordion, Button, Callout, Card, Icon, PixelItem, Sheet, Spinner, TextField } from "../../design-system";
 import { DEMO } from "../../lib/mode";
 import { PLAN } from "../../lib/plan";
 import { joinHome } from "../../state/pet";
 import { disablePush, enablePush, pushState, testPush, type PushState } from "../../state/push";
-import { PUBLIC_KEY, RUN_SHORTCUT, SHORTCUT_LINK, SHORTCUT_NAME, STEPS_URL, getStepKey, newStepKey, type StepKey } from "../../state/steps";
+import { PUBLIC_KEY, RUN_SHORTCUT, SHORTCUT_LINK, SHORTCUT_NAME, STEPS_URL, getStepKey, newStepKey, resetStepKey, type StepKey } from "../../state/steps";
 
 /* Setting things up between people and phones: joining, Apple Health steps, reminders. */
 
@@ -101,9 +101,14 @@ const sinceText = (iso: string) => new Date(iso).toLocaleString([], { weekday: "
 /** Whether the Shortcut is connected. `undefined` while checking. */
 export function useStepKey() {
   const [key, setKey] = useState<StepKey | null | undefined>(undefined);
-  const refresh = () => getStepKey().then(setKey, () => setKey(null));
+  const refresh = () => getStepKey().then(setKey, () => setKey((k) => k ?? null));
   useEffect(() => {
-    if (!DEMO) void refresh();
+    if (DEMO) return;
+    void refresh();
+    // Coming back from the Shortcuts app: show whether the steps arrived.
+    const on = () => document.visibilityState === "visible" && void refresh();
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
   }, []);
   return { key, refresh };
 }
@@ -118,10 +123,197 @@ export const SyncSteps = ({ connected, onConnect }: { connected: boolean; onConn
     </Button>
   );
 
+/** Apple Health in the pet's settings: set it up, or start over. */
+export function HealthCard({ info, onOpen, onChanged }: { info: StepKey | null | undefined; onOpen: () => void; onChanged: () => Promise<void> }) {
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+  const reset = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await resetStepKey();
+      await onChanged();
+      setDone(true);
+      setSure(false);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card size="lg">
+      <h3 className="h-card">Apple Health</h3>
+      <p className="t-secondary">
+        {info?.lastUsedAt ? `Your steps arrive through the Shortcut on your phone. Last time: ${sinceText(info.lastUsedAt)}.` : info ? "Almost there. No steps have arrived yet." : "Send your daily steps to the pet automatically."}
+      </p>
+      {done && !info && (
+        <Callout icon={<Icon.Check />}>
+          <b>Step sync is reset.</b> In the Shortcuts app, delete the old {SHORTCUT_NAME} shortcut and its automation. Then connect again here.
+        </Callout>
+      )}
+      <Button variant="soft" block disabled={busy} onClick={onOpen}>
+        {info ? "Shortcut setup" : "Connect Apple Health"}
+      </Button>
+      {info && !sure && (
+        <Button variant="ghost" block onClick={() => setSure(true)}>
+          Reset step sync
+        </Button>
+      )}
+      {info && sure && (
+        <>
+          <Callout icon={<Icon.Info />}>The Shortcut on your phone will stop working until you set it up again. Steps already saved stay. If today's number is wrong, fix it with “Edit steps” on the Pet tab.</Callout>
+          <div className="chips">
+            <Button variant="danger" loading={busy} onClick={reset}>
+              Yes, reset
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setSure(false)}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      )}
+      {error && <Problem>{error}</Problem>}
+    </Card>
+  );
+}
+
+/** One part of the recipe. Steps are numbered straight through all the parts, so `from` is the first number. */
+const Part = ({ title, from, children }: { title: string; from: number; children: ReactNode }) => (
+  <Card size="lg">
+    <h3 className="h-card">{title}</h3>
+    <ol className="pet-steps" start={from}>
+      {children}
+    </ol>
+  </Card>
+);
+
+const Automate = ({ from }: { from: number }) => (
+  <Part title="Make it run every day" from={from}>
+    <li>
+      In Shortcuts, open the <b>Automation</b> tab at the bottom and tap <b>+</b>.
+    </li>
+    <li>
+      Choose <b>Time of Day</b>. Pick an evening time when you usually have your phone in hand (it has to be unlocked), and choose <b>Daily</b>.
+    </li>
+    <li>
+      Choose <b>Run Immediately</b>, then tap <b>Next</b>.
+    </li>
+    <li>
+      Choose <b>{SHORTCUT_NAME}</b>.
+    </li>
+  </Part>
+);
+
+/** Every tap in the Shortcuts app. `secret` is the private key, while it can still be shown. */
+function ShortcutGuide({ secret }: { secret?: string }) {
+  return (
+    <>
+      <p className="t-secondary">Switch between this screen and the Shortcuts app as you go. Some words may look a little different on your iPhone.</p>
+      <Part title="Create the Shortcut" from={1}>
+        <li>
+          Open the <b>Shortcuts</b> app and tap <b>+</b> at the top right.
+        </li>
+        <li>
+          Tap the name at the top, choose <b>Rename</b>, and type <b>{SHORTCUT_NAME}</b>. It has to match exactly.
+        </li>
+      </Part>
+      <Part title="Read your steps" from={3}>
+        <li>
+          Tap <b>Search Actions</b>, type <b>Find Health Samples</b>, and tap it.
+        </li>
+        <li>
+          In the new block, tap the word after <b>Type</b> and choose <b>Steps</b>.
+        </li>
+        <li>
+          On the <b>Start Date</b> line, change the middle part to <b>is today</b>. No such line? Tap <b>Add Filter</b> first.
+        </li>
+      </Part>
+      <Part title="Add them up" from={6}>
+        <li>
+          Search for <b>Calculate Statistics</b> and tap it.
+        </li>
+        <li>
+          Tap <b>Average</b> and change it to <b>Sum</b>.
+        </li>
+      </Part>
+      <Part title="Send them to your pet" from={8}>
+        <li>
+          Search for <b>Get Contents of URL</b> and tap it.
+        </li>
+        <li>
+          Copy this address, then paste it in the <b>URL</b> spot.
+          <CopyRow label="Address" value={STEPS_URL} />
+        </li>
+        <li>
+          Tap the small <b>arrow</b> on that block to see more options.
+        </li>
+        <li>
+          Tap <b>Method</b> and change GET to <b>POST</b>.
+        </li>
+        <li>
+          Tap <b>Headers</b>, then <b>Add new header</b>. On the left type <b>apikey</b>. On the right paste this.
+          <CopyRow label="apikey" value={PUBLIC_KEY} hide />
+        </li>
+        <li>
+          Check that <b>Request Body</b> says <b>JSON</b>.
+        </li>
+        <li>
+          Tap <b>Add new field</b>, then <b>Text</b>. On the left type <b>p_key</b>. On the right paste your private key.
+          {secret ? <CopyRow label="Private key" value={secret} hide /> : <p className="t-muted">Your key was shown only once. If you didn't save it in the Shortcut, tap “Make a new key” above.</p>}
+        </li>
+        <li>
+          Tap <b>Add new field</b>, then <b>Text</b> again. On the left type <b>p_today</b>. Tap the right side, choose <b>Select Variable</b> above the keyboard, and tap the <b>Sum</b> result. It should turn into a colored bubble.
+        </li>
+      </Part>
+      <Part title="Show that it worked" from={16}>
+        <li>
+          Search for <b>Show Notification</b> and tap it.
+        </li>
+        <li>
+          Clear the text in it, choose <b>Select Variable</b>, and tap <b>Contents of URL</b>.
+        </li>
+        <li>
+          Tap <b>▶</b> to try it, and <b>Allow</b> everything it asks for. You should see your steps and “steps sent”. Then tap <b>Done</b>.
+        </li>
+      </Part>
+      <Automate from={19} />
+    </>
+  );
+}
+
+const HealthHelp = () => (
+  <Accordion title="Something not right?" subtitle="Common fixes">
+    <ul className="pet-steps">
+      <li>
+        <b>“Key is no longer valid”:</b> making a new key turns off the old one. Paste the newest key next to p_key.
+      </li>
+      <li>
+        <b>An error, or nothing happens:</b> check that apikey, p_key and p_today are all lowercase with no spaces, and that Method is POST.
+      </li>
+      <li>
+        <b>0 steps:</b> check that Type is Steps, the date is today, and p_today holds the Sum bubble, not typed words. Shortcuts also needs permission to read Steps in the Health app.
+      </li>
+      <li>
+        <b>Too many steps:</b> an iPhone and an Apple Watch can both be counted. In Find Health Samples, try setting <b>Group By</b> to <b>Day</b>, and compare with the Health app. Then fix today's number with “Edit steps” on the Pet tab.
+      </li>
+      <li>
+        <b>Want to start over?</b> Tap the pet's name, then “Reset step sync”.
+      </li>
+    </ul>
+  </Accordion>
+);
+
 export function HealthSheet({ open, onClose, info, onChanged }: { open: boolean; onClose: () => void; info: StepKey | null | undefined; onChanged: () => void }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // After a reset the key on screen is dead: go back to the start.
+  useEffect(() => {
+    if (info === null) setKey("");
+  }, [info]);
   const make = async () => {
     setBusy(true);
     setError("");
@@ -148,64 +340,40 @@ export function HealthSheet({ open, onClose, info, onChanged }: { open: boolean;
             {info ? "Make a new key" : "Start"}
           </Button>
           {info && <p className="t-muted">A new key replaces the old one, so the Shortcut on your phone will need it too.</p>}
+          {info && !SHORTCUT_LINK && (
+            <Accordion title="Show the setup steps" subtitle="Every tap in the Shortcuts app">
+              <ShortcutGuide />
+            </Accordion>
+          )}
         </>
       ) : (
         <>
           <Card size="lg">
             <h3 className="h-card">Your private key</h3>
-            <p className="t-secondary">Shown only this once. It can add steps for you and do nothing else.</p>
-            <CopyRow label="Key" value={key} hide />
+            <p className="t-secondary">Shown only this once, so keep this screen open until you're done. It can add steps for you and do nothing else.</p>
+            <CopyRow label="Private key" value={key} hide />
           </Card>
           {SHORTCUT_LINK ? (
-            <Card size="lg">
-              <h3 className="h-card">Get the Shortcut</h3>
-              <p className="t-secondary">Copy the key first. When you add the Shortcut it asks for the key: paste it in.</p>
-              <a className="ds-btn ds-btn--primary ds-btn--block" href={SHORTCUT_LINK} target="_blank" rel="noreferrer">
-                Add the Shortcut
-              </a>
-            </Card>
+            <>
+              <Card size="lg">
+                <h3 className="h-card">Get the Shortcut</h3>
+                <p className="t-secondary">Copy the key first. When you add the Shortcut it asks for the key: paste it in.</p>
+                <a className="ds-btn ds-btn--primary ds-btn--block" href={SHORTCUT_LINK} target="_blank" rel="noreferrer">
+                  Add the Shortcut
+                </a>
+              </Card>
+              <Automate from={1} />
+            </>
           ) : (
-            <Card size="lg">
-              <h3 className="h-card">Build the Shortcut</h3>
-              <ol className="pet-steps">
-                <li>
-                  In the Shortcuts app tap <b>+</b> and name it <b>{SHORTCUT_NAME}</b>.
-                </li>
-                <li>
-                  Add <b>Find Health Samples</b>. Type is <b>Steps</b>, Start Date is <b>today</b>.
-                </li>
-                <li>
-                  Add <b>Calculate Statistics</b> and choose <b>Sum</b>.
-                </li>
-                <li>
-                  Add <b>Get Contents of URL</b> with this address, then set Method to <b>POST</b>.
-                  <CopyRow label="Address" value={STEPS_URL} />
-                </li>
-                <li>
-                  Under Headers add <b>apikey</b>.
-                  <CopyRow label="apikey" value={PUBLIC_KEY} hide />
-                </li>
-                <li>
-                  Request Body is <b>JSON</b>. Add two Text fields: <b>p_key</b> with your private key, and <b>p_today</b> with the <b>Sum</b> from step 3.
-                </li>
-                <li>
-                  Add <b>Show Notification</b> with <b>Contents of URL</b>, so you see that it worked.
-                </li>
-              </ol>
-            </Card>
+            <ShortcutGuide secret={key} />
           )}
-          <Card size="lg">
-            <h3 className="h-card">Make it automatic</h3>
-            <p className="t-secondary">
-              In Shortcuts → Automation, add one that runs {SHORTCUT_NAME} every evening, and set it to <b>Run Immediately</b>. The phone has to be unlocked for Health to answer, so pick a time you usually have it in hand.
-            </p>
-          </Card>
           <Button variant="primary" size="lg" block onClick={() => (window.location.href = RUN_SHORTCUT)}>
             Try it now
           </Button>
         </>
       )}
       {error && <Problem>{error}</Problem>}
+      {(key || info) && <HealthHelp />}
     </Sheet>
   );
 }
