@@ -8,6 +8,7 @@
     "dev": "vite",
     "test": "node scripts/test-pet.mjs && node scripts/test-pet-year.mjs && node scripts/test-pet-motion.mjs",
     "build": "tsc -b && vite build",
+    "playground": "tsc -b && vite build --config vite.playground.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,4 +1,4 @@
-import type { Activity, Home, PetEvent, PetRow } from "../lib/pet";
+import type { Activity, Boost, Home, PetEvent, PetRow } from "../lib/pet";
 import { DEMO } from "../lib/mode";
 import { createStore } from "./store";
 
@@ -12,6 +12,8 @@ export interface PetData {
   pets: PetRow[];
   events: PetEvent[];
   activity: Activity[];
+  /** Playground only. */
+  boost?: Boost;
 }
 
 export const petStore = createStore<PetData>({ status: DEMO ? "none" : "loading", pets: [], events: [], activity: [] });

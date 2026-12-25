@@ -246,6 +246,34 @@ ok("a high-five for you", nudge({ events: [{ userId: "k", kind: "cheer", item: "
 ok("nearly at 10,000 steps", decide({ ...base, activity: [{ ...today, plan: "rest", steps: 8200 }] })?.title === "1,800 steps to 10,000");
 ok("an egg never gets hungry reminders", nudge({ pet: { ...starving, stage: "egg" } }) === null);
 
+/* ---------- the playground: every situation it can set up is one the real rules agree with ---------- */
+
+const T = await srv.ssrLoadModule("/src/lib/petTest.ts");
+const wrong = [];
+let tried = 0;
+for (const { id: species } of CAT.SPECIES)
+  for (const { id: stage } of P.STAGES)
+    for (const mood of ["happy", "ok", "hungry", "sad", "weak", "leaving", "gone"])
+      for (const hour of ["07:30", "14:00", "21:12", "23:00"])
+        for (const flags of [0, 1, 2, 3, 4, 5, 6, 7]) {
+          if (stage === "egg" && mood !== "happy") continue;
+          const want = { species, name: "Test", stage, mood, muddy: !!(flags & 1) && stage !== "egg" && mood !== "gone", radiant: !!(flags & 2) && stage !== "egg", ready: !!(flags & 4) && stage !== "champion" };
+          const now = at(`2026-12-24T${hour}:00`).getTime();
+          const today = "2026-12-24";
+          // Bought and worn before, a week later than now: the clock was turned back.
+          const before = { home: { ...home, members: home.members.slice(0, 1) }, pet, activity: [act("j", today, { steps: 12500 })], events: [ev("buy", "2026-12-31T12:00:00", { item: "party", amount: 100 }), ev("equip", "2026-12-31T12:01:00", { item: "head:party" })], boost: { coins: 0 } };
+          const w = T.arrange(before, want, "j", now, today);
+          w.boost = T.boostFor(w, want, 5000, now, today);
+          const r = P.petState(w, now, today);
+          const asleep = hour === "23:00" && !["weak", "leaving", "gone"].includes(mood);
+          const good =
+            r.stage === stage && r.coins === 5000 && r.muddy === want.muddy && r.radiant === want.radiant && r.wear.head === "party" &&
+            r.evolveReady === (want.ready && mood !== "gone") && r.mood === (stage === "egg" ? "egg" : asleep ? "asleep" : mood) && (!want.ready || !want.radiant || r.radiantNext);
+          tried++;
+          if (!good) wrong.push(JSON.stringify({ ...want, hour, got: [r.stage, r.mood, r.coins, r.muddy, r.radiant, r.evolveReady, r.wear.head] }));
+        }
+ok(`playground: ${tried.toLocaleString()} situations come out as asked`, !wrong.length, `${wrong.length} wrong, e.g. ${wrong.slice(0, 4).join("\n")}`);
+
 /* ---------- reminders: encryption, against the example in RFC 8291 section 5 ---------- */
 
 const sender = { pub: "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8", d: "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw" };

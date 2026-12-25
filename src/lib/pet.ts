@@ -107,11 +107,23 @@ export interface Activity {
   /** When the workout was marked done. */
   doneAt?: string;
 }
+/** A head start. Only the playground ever has one (lib/petTest.ts); the real pet's numbers all come from what people did. */
+export interface Boost {
+  coins?: number;
+  /** The pet that growth and meters are for; one adopted later starts like any other. */
+  petId?: string;
+  xp?: number;
+  /** Meters at hatching. */
+  tummy?: number;
+  heart?: number;
+  owned?: string[];
+}
 export interface World {
   home: Home;
   pet: PetRow;
   events: PetEvent[];
   activity: Activity[];
+  boost?: Boost;
 }
 
 export type Mood = "happy" | "ok" | "hungry" | "sad" | "weak" | "leaving" | "asleep" | "egg" | "gone";
@@ -345,15 +357,16 @@ function scoreDays(home: Home, activity: Activity[], free: Set<string>, from: st
 
 const CARE: EventKind[] = ["feed", "pet", "bath", "play"];
 
-export function petState({ home, pet, events, activity }: World, now: number, today: string): PetState {
+export function petState({ home, pet, events, activity, boost }: World, now: number, today: string): PetState {
   const all = [...events].sort((a, b) => ms(a.at) - ms(b.at) || (a.id < b.id ? -1 : 1)).filter((e) => ms(e.at) <= now + 5 * 60000);
   const mine = all.filter((e) => e.petId === pet.id);
   const hatch = mine.find((e) => e.kind === "evolve" && e.item?.startsWith("baby"));
   const pauses: Span[] = all.filter((e) => e.kind === "sitter").map((e) => [ms(e.at), ms(e.at) + SITTER.days * 24 * H]);
 
   /* meters: replay care in order, letting them drain in between */
-  let tummy = 70;
-  let heart = 70;
+  const head = boost?.petId === pet.id ? boost : undefined;
+  let tummy = head?.tummy ?? 70;
+  let heart = head?.heart ?? 70;
   let emptySince: number | undefined;
   let departedAt = pet.departedAt ? ms(pet.departedAt) : undefined;
   let lastBath = 0;
@@ -422,7 +435,7 @@ export function petState({ home, pet, events, activity }: World, now: number, to
   const lastDay = departedAt !== undefined ? min(iso(new Date(departedAt)), today) : today;
   const free = freeRestDays(home, activity, today);
   const petDays = scoreDays(home, activity, free, min(pet.adoptedOn, lastDay), lastDay, today);
-  const xp = WELCOME_XP + petDays.reduce((s, d) => s + d.xp, 0);
+  const xp = WELCOME_XP + (head?.xp ?? 0) + petDays.reduce((s, d) => s + d.xp, 0);
   const evolved = mine.filter((e) => e.kind === "evolve");
   const stageIdx = evolved.reduce((m, e) => Math.max(m, STAGES.findIndex((s) => s.id === e.item?.split(":")[0])), 0);
   const stage = STAGES[stageIdx];
@@ -435,9 +448,9 @@ export function petState({ home, pet, events, activity }: World, now: number, to
 
   /* coins, pantry and closet belong to the home, so they outlive a pet */
   const homeDays = scoreDays(home, activity, free, min(home.startedOn, today), today, today);
-  let coins = WELCOME_COINS + homeDays.reduce((s, d) => s + d.coins, 0);
+  let coins = WELCOME_COINS + (boost?.coins ?? 0) + homeDays.reduce((s, d) => s + d.coins, 0);
   const pantry: Record<string, number> = {};
-  const owned = new Set<string>();
+  const owned = new Set<string>(boost?.owned);
   const once = new Set<string>();
   const opened = new Set<string>();
   const first = (key: string) => !once.has(key) && !!once.add(key);

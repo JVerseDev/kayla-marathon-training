@@ -5,7 +5,6 @@ import { AlbumCard, GrowthCard, LatelyCard, TeamCard, factsOf, lookOf } from "..
 import { EvolveScene, FarewellScene } from "../components/pet/PetScenes";
 import { ClosetSheet, FeedSheet, RenameForm, ShopSheet } from "../components/pet/PetSheets";
 import { PetStage, type Reaction } from "../components/pet/PetStage";
-import { PetDevStrip } from "../components/pet/PetDevStrip";
 import { HealthSheet, InviteCard, JoinCard, RemindersCard, SyncSteps, useStepKey } from "../components/pet/PetConnect";
 import { TreatDash } from "../components/pet/TreatDash";
 import { speciesInfo, type Food } from "../data/petCatalog";
@@ -14,6 +13,7 @@ import { STAGES, chestCoins, giftCoins, localHour, myDay, seeded, type PetState,
 import type { Life } from "../lib/petLife";
 import { DEMO } from "../lib/mode";
 import { canPick, loadPet, myId, petDo, usePet } from "../state/pet";
+import { movePlayed, usePlayground } from "../state/playground";
 import { markPetSeen, usePetSeen } from "../state/seenPet";
 import { isIdle } from "../state/sync";
 import { replayWelcome } from "../state/welcome";
@@ -110,6 +110,14 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
 
   const takes = useRef(Math.floor(Math.random() * 3));
   const react = (r: Omit<Reaction, "key">) => setReaction({ key: ++takes.current, ...r });
+
+  const asked = usePlayground()?.play;
+  useEffect(() => {
+    if (!asked) return;
+    react({ anim: asked, ms: lengthOf(look, asked) });
+    movePlayed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
 
   // The other person already watched it grow: play the scene here too.
   const seenIdx = STAGES.findIndex((s) => s.id === (seenStage ?? "egg"));
@@ -283,8 +291,6 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
         <LatelyCard world={world} now={now} />
         <AlbumCard world={world} past={past} now={now} today={today} />
       </div>
-
-      {import.meta.env.DEV && <PetDevStrip />}
 
       <FeedSheet open={open === "feed"} onClose={() => setOpen(null)} state={state} look={look} kibble={can.kibble} onFeed={onFeed} onShop={() => setOpen("shop")} />
       <ShopSheet key={open === "outfits" ? "o" : "f"} open={open === "shop" || open === "outfits"} tab={open === "outfits" ? "outfits" : "food"} onClose={() => setOpen(null)} state={state} look={look} today={today} />

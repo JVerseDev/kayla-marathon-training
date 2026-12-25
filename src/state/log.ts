@@ -2,7 +2,7 @@ import { createStore } from "./store";
 import { clearQueue, markSaved, queueWrite } from "./sync";
 import { currentUserId } from "./session";
 import { supabase } from "../lib/supabase";
-import { DEMO } from "../lib/mode";
+import { DEMO, PLAYGROUND } from "../lib/mode";
 import { setPlan } from "../lib/plan";
 import { petStore } from "./petStore";
 import type { PlanDay } from "../data/types";
@@ -90,7 +90,7 @@ const profileToRow = (userId: string, p: Profile): Row => ({
 
 /* ---------- demo (public page): this browser only ---------- */
 
-const DEMO_KEY = "sfm27.demo.v1";
+const DEMO_KEY = PLAYGROUND ? "sfm27.playground.v1" : "sfm27.demo.v1";
 
 /** Demo: fill the stores from localStorage. */
 export function loadDemo() {

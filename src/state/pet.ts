@@ -4,7 +4,7 @@ import { bloomState, isGrown } from "../lib/garden";
 import { addDays, diffDays, iso, parseISO } from "../lib/dates";
 import { petState, type Activity, type ActivityResult, type EventKind, type Home, type PetEvent, type PetRow, type PetState, type World } from "../lib/pet";
 import type { SpeciesId } from "../design-system/pixel/species";
-import { DEMO } from "../lib/mode";
+import { DEMO, PLAYGROUND } from "../lib/mode";
 import { friendlyError, supabase } from "../lib/supabase";
 import { logStore, persist } from "./log";
 import { petStore, type PetData } from "./petStore";
@@ -25,13 +25,27 @@ const uuid = () =>
     : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));
 const todayISO = () => iso(clock());
 
-/** The game's clock. The dev strip can move it forward (development only). */
-let skew = 0;
+/** The game's clock. Only the playground can move it; there it survives a reload, or the pet's past would be in the future. */
+const SKEW_KEY = "sfm27.playground.clock.v1";
+let skew = PLAYGROUND ? readSkew() : 0;
+function readSkew() {
+  try {
+    return Number(localStorage.getItem(SKEW_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
 export const clock = () => new Date(Date.now() + skew);
-export function skipHours(h: number) {
-  if (!import.meta.env.DEV) return;
-  skew += h * 36e5;
+export function setClock(to: Date) {
+  if (!PLAYGROUND) return;
+  skew = to.getTime() - Date.now();
+  try {
+    localStorage.setItem(SKEW_KEY, String(skew));
+  } catch {
+    /* storage blocked: the clock is right again after a reload */
+  }
   petStore.set({ ...petStore.get() });
+  mirrorActivity();
 }
 
 /* ---------- rows ---------- */
@@ -316,9 +330,9 @@ export function setSteps(date: string, steps: number) {
 
 export function worldOf(d: PetData): World | null {
   const pet = currentPet(d);
-  return d.status === "ready" && d.home && pet ? { home: d.home, pet, events: d.events, activity: d.activity } : null;
+  return d.status === "ready" && d.home && pet ? { home: d.home, pet, events: d.events, activity: d.activity, boost: d.boost } : null;
 }
-function worldState(d: PetData): PetState | null {
+export function worldState(d: PetData): PetState | null {
   const w = worldOf(d);
   return w && petState(w, clock().getTime(), todayISO());
 }

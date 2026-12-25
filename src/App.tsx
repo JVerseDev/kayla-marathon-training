@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { Icon, IconButton, TabBar, type TabItem } from "./design-system";
 import { AppContext } from "./components/AppContext";
 import { DaySheet } from "./components/DaySheet";
 import { SyncIndicator } from "./components/SyncIndicator";
 import { UpdatesDialog } from "./components/UpdatesDialog";
 import { Welcome } from "./components/Welcome";
-import { DEMO } from "./lib/mode";
+import { DEMO, PLAYGROUND } from "./lib/mode";
 import { TodayView } from "./views/TodayView";
 import { WeekView } from "./views/WeekView";
 import { CalendarView } from "./views/CalendarView";
@@ -21,6 +21,9 @@ import { useTheme } from "./state/useTheme";
 import { useWelcome } from "./state/welcome";
 import { PLAN, clampIdx, dayIndexOf } from "./lib/plan";
 import logo from "./assets/logo.png";
+
+/** Left out of the real site: the condition is false there when it's built. */
+const Playground = import.meta.env.DEV || import.meta.env.VITE_PLAYGROUND ? lazy(() => import("./components/pet/Playground")) : null;
 
 /** The last tab belongs to the athlete: #kayla or #jan, depending on the account's plan. */
 const athleteTab = (): TabItem => ({ id: PLAN.tab, label: PLAN.athlete, icon: <Icon.User /> });
@@ -109,6 +112,11 @@ export default function App() {
       </main>
       <DaySheet index={sheet} onChange={openDay} onClose={() => setSheet(null)} />
       {welcome.open && <Welcome pet={pet} />}
+      {PLAYGROUND && Playground && (
+        <Suspense>
+          <Playground />
+        </Suspense>
+      )}
       {!DEMO && PLAN.devNotes && <UpdatesDialog route={route} hold={welcome.pending} />}
     </AppContext.Provider>
   );

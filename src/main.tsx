@@ -5,10 +5,12 @@ import "./app.css";
 import "./pet.css";
 import { Boot } from "./components/Boot";
 import App from "./App";
-import { DEMO } from "./lib/mode";
+import { DEMO, PLAYGROUND } from "./lib/mode";
 import { setPlan } from "./lib/plan";
 import { loadDemo } from "./state/log";
 import { loadPet } from "./state/pet";
+import { petStore } from "./state/petStore";
+import { openPlayground } from "./state/playground";
 import { SpriteGallery } from "./components/pet/SpriteGallery";
 import { DemoFrame } from "./components/DemoFrame";
 
@@ -17,11 +19,12 @@ if (DEMO) loadDemo();
 // Development only: /demo/?plan=napa27 previews the other plan. The public demo is always the SF plan.
 if (DEMO && import.meta.env.DEV) setPlan(new URLSearchParams(location.search).get("plan"));
 if (DEMO) void loadPet();
+if (PLAYGROUND) openPlayground(!petStore.get().boost);
 // Development only: /demo/?sprites shows every pet, pose and accessory.
 const gallery = import.meta.env.DEV && DEMO && new URLSearchParams(location.search).has("sprites");
 // On a wide screen the demo shows the app inside a drawn iPhone (an iframe of this same page);
 // on a phone, or inside that iframe, it's just the app.
-const framed = DEMO && window.self === window.top && matchMedia("(min-width: 700px)").matches;
+const framed = DEMO && !PLAYGROUND && window.self === window.top && matchMedia("(min-width: 700px)").matches;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
