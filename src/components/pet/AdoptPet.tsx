@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Callout, Card, EGG_CROP, Icon, PixelSprite, SectionHeader, TextField, artCrop, cx } from "../../design-system";
+import { Button, Callout, Card, EGG_CROP, Icon, PixelSprite, SectionHeader, artCrop, cx } from "../../design-system";
 import { SPECIES, speciesInfo } from "../../data/petCatalog";
 import type { SpeciesId } from "../../design-system";
 import { DEMO } from "../../lib/mode";
@@ -31,33 +31,32 @@ export function WaitForPet({ joined }: { joined: boolean }) {
       <p className="t-secondary pet-lede">
         {joined
           ? "The new egg shows up here as soon as it's picked."
-          : `Once it's picked and named, an invite code shows up on ${PLAN.partner}'s Pet tab. Type it in here and you'll raise it together.`}
+          : `Once it's picked, an invite code shows up on ${PLAN.partner}'s Pet tab. Type it in here and you'll raise it together.`}
       </p>
       {!joined && <JoinCard />}
     </>
   );
 }
 
-/** Pick an egg, name it, take it home. Kayla's side only (see `canPick`). */
+/** Pick an egg and take it home; it gets its name when it hatches. Kayla's side only (see `canPick`). */
 export function AdoptPet({ again }: { again: boolean }) {
   const [species, setSpecies] = useState<SpeciesId | null>(null);
-  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const info = species && speciesInfo(species);
-  const nameRef = useRef<HTMLDivElement>(null);
-  // The name card sits below eight pets: bring it into view when one is picked.
+  const eggRef = useRef<HTMLDivElement>(null);
+  // The egg sits below eight pets: bring it into view when one is picked.
   useEffect(() => {
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (species) nameRef.current?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+    if (species) eggRef.current?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
   }, [species]);
 
   const go = async () => {
-    if (!species || !name.trim()) return;
+    if (!species) return;
     setBusy(true);
     setError("");
     try {
-      await adopt(species, name);
+      await adopt(species);
       window.scrollTo(0, 0);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
@@ -83,17 +82,11 @@ export function AdoptPet({ again }: { again: boolean }) {
       </div>
       {info && (
         <Card size="lg">
-          <div className="pet-name" ref={nameRef}>
+          <div className="pet-egg" ref={eggRef}>
             <PixelSprite look={{ species: info.id, stage: "egg" }} scale={3} crop={EGG_CROP} />
             <div>
-              <TextField label={`Name your ${info.name.toLowerCase()}`} value={name} maxLength={16} placeholder={info.names[0]} onChange={(e) => setName(e.target.value)} />
-              <div className="chips">
-                {info.names.map((n) => (
-                  <button type="button" className="ds-chip" key={n} onClick={() => setName(n)}>
-                    {n}
-                  </button>
-                ))}
-              </div>
+              <h2 className="h-card">{info.name} egg</h2>
+              <p className="t-secondary">You get to name it when it hatches.</p>
             </div>
           </div>
           {error && (
@@ -101,8 +94,8 @@ export function AdoptPet({ again }: { again: boolean }) {
               {error}
             </Callout>
           )}
-          <Button variant="primary" size="lg" block loading={busy} disabled={!name.trim()} onClick={go}>
-            {name.trim() ? `Adopt ${name.trim()}` : "Adopt"}
+          <Button variant="primary" size="lg" block loading={busy} onClick={go}>
+            Take this egg home
           </Button>
         </Card>
       )}

@@ -23,6 +23,13 @@ const ok = (name, pass, detail = "") => {
 };
 const at = (s) => new Date(s + "-08:00"); // winter, Los Angeles
 
+/* ---------- its name ---------- */
+
+ok("a name is trimmed, 16 characters at most", P.cleanName("  Bao ") === "Bao" && P.cleanName("Sir Dumpling the Third") === "Sir Dumpling the" && P.cleanName("   ") === "");
+ok("a new egg has no name yet", !P.isNamed({ name: P.LITTLE_ONE }) && P.isNamed({ name: "Bao" }));
+ok("someone can still pick the stand-in as the name", P.isNamed({ name: P.cleanName(P.LITTLE_ONE) }));
+ok("suggested names all fit", CAT.SPECIES.every((s) => s.names.every((x) => P.cleanName(x) === x)));
+
 /* ---------- game rules ---------- */
 
 const home = { id: "h", code: "x", tz: "America/Los_Angeles", startedOn: "2026-12-24", members: [{ id: "j", name: "Jan", joinedOn: "2026-12-24" }, { id: "k", name: "Kayla", joinedOn: "2026-12-24" }] };
@@ -246,6 +253,8 @@ ok("the other person finished a workout", nudge({ activity: [kDone] }) === "part
 ok("…old news if you've looked since", nudge({ activity: [kDone], me: { ...base.me, lastSeenAt: at("2027-01-06T11:00:00") } }) === null);
 ok("a high-five for you", nudge({ events: [{ userId: "k", kind: "cheer", item: "j", day: "2027-01-06", at: at("2027-01-06T10:00:00") }] }) === "cheer");
 ok("nearly at 10,000 steps", decide({ ...base, activity: [{ ...today, plan: "rest", steps: 8200 }] })?.title === "1,800 steps to 10,000");
+const eggy = { ...base.pet, name: P.LITTLE_ONE, stage: "egg" };
+ok("an unnamed egg gets reminders that read well", decide({ ...base, pet: { ...eggy, evolveReady: true } })?.title === "The egg is moving!" && decide({ ...base, pet: eggy, activity: [kDone] })?.body === "The egg feels warmer already.");
 ok("an egg never gets hungry reminders", nudge({ pet: { ...starving, stage: "egg" } }) === null);
 
 /* ---------- the playground: every situation it can set up is one the real rules agree with ---------- */

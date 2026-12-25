@@ -3,17 +3,19 @@ import { Button, Callout, Card, Icon, PixelItem, ProgressBar, Sheet, Spinner, cx
 import { AdoptPet, WaitForPet } from "../components/pet/AdoptPet";
 import { AlbumCard, GrowthCard, LatelyCard, TeamCard, factsOf, lookOf } from "../components/pet/PetCards";
 import { EvolveScene, FarewellScene } from "../components/pet/PetScenes";
+import { NamePet } from "../components/pet/NamePet";
 import { ClosetSheet, FeedSheet, RenameForm, ShopSheet } from "../components/pet/PetSheets";
 import { PetStage, type Reaction } from "../components/pet/PetStage";
 import { HealthSheet, InviteCard, JoinCard, RemindersCard, SyncSteps, useStepKey } from "../components/pet/PetConnect";
 import { PlayGame } from "../components/pet/PlayGame";
 import { speciesInfo, type Food } from "../data/petCatalog";
 import { gameById } from "../data/petGames";
-import { BATHED, CLEAN, FAVORITE, FED, FULL, LINES, PETTED_OUT } from "../data/petLines";
-import { STAGES, chestCoins, giftCoins, localHour, myDay, seeded, type PetState, type World } from "../lib/pet";
+import { BATHED, CLEAN, FAVORITE, FED, FULL, LINES, NAMED, PETTED_OUT } from "../data/petLines";
+import { STAGES, chestCoins, giftCoins, isNamed, localHour, myDay, seeded, type PetState, type World } from "../lib/pet";
 import type { Life } from "../lib/petLife";
 import { bestOf, gameAfter, gameOn, played } from "../lib/petPlays";
 import { DEMO } from "../lib/mode";
+import { PLAN } from "../lib/plan";
 import { canPick, loadPet, myId, petDo, usePet } from "../state/pet";
 import { gameClosed, movePlayed, usePlayground } from "../state/playground";
 import { markPetSeen, usePetSeen } from "../state/seenPet";
@@ -138,9 +140,11 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
     setScene({ from: state.stage, to, radiant: state.radiantNext });
     petDo("evolve", state.radiantNext ? `${to}:radiant` : to);
   };
-  const endScene = () => {
+  const onNamed = (name: string) => react({ anim: "happy", ms: 2600, fx: "hearts", line: pick(NAMED, now).replace("{name}", name) });
+  const endScene = (named?: string) => {
     markPetSeen(pet.id, scene!.to);
     setScene(null);
+    if (named) onNamed(named);
   };
 
   const onPet = () => {
@@ -254,6 +258,13 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
             {egg ? "The egg is moving! Take a look" : `Something's happening to ${pet.name}!`}
           </Button>
         )}
+        {/* Left the hatching without giving it a name, or missed it. */}
+        {!egg && !scene && !isNamed(pet) && canPick() && (
+          <Card size="lg">
+            <h2 className="h-card">What's its name?</h2>
+            <NamePet pet={pet} onNamed={onNamed} />
+          </Card>
+        )}
         {(state.mood === "weak" || state.mood === "leaving") && (
           <Callout tone="error" icon={<PixelItem id="bag" scale={2} />}>
             <b>
@@ -303,7 +314,21 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
       <ShopSheet key={open === "outfits" ? "o" : "f"} open={open === "shop" || open === "outfits"} tab={open === "outfits" ? "outfits" : "food"} onClose={() => setOpen(null)} state={state} look={look} today={today} />
       <ClosetSheet open={open === "closet"} onClose={() => setOpen(null)} state={state} look={look} onShop={() => setOpen("outfits")} />
       <Sheet open={open === "settings"} onClose={() => setOpen(null)} eyebrow="Pet settings" label="Pet settings">
-        <RenameForm key={pet.name} name={pet.name} />
+        {isNamed(pet) ? (
+          <RenameForm key={pet.name} name={pet.name} />
+        ) : canPick() && !egg ? (
+          <NamePet
+            pet={pet}
+            onNamed={(name) => {
+              setOpen(null);
+              onNamed(name);
+            }}
+          />
+        ) : (
+          <p className="t-secondary">
+            {canPick() ? "You get" : `${PLAN.partner} gets`} to name it{egg ? " when it hatches" : ""}.
+          </p>
+        )}
         {!DEMO && (
           <>
             <RemindersCard />
@@ -348,7 +373,7 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
           onClose={() => (tryOut ? gameClosed() : setOpen(null))}
         />
       )}
-      {scene && <EvolveScene from={{ ...look, mud: false, stage: scene.from, radiant: false }} to={{ ...look, mud: false, stage: scene.to, radiant: scene.radiant }} name={pet.name} onDone={endScene} />}
+      {scene && <EvolveScene from={{ ...look, mud: false, stage: scene.from, radiant: false }} to={{ ...look, mud: false, stage: scene.to, radiant: scene.radiant }} pet={pet} names={canPick()} onDone={endScene} />}
     </section>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DAYS, PLAN, actual, dayIndexOf } from "../lib/plan";
 import { bloomState, isGrown } from "../lib/garden";
 import { addDays, diffDays, iso, parseISO } from "../lib/dates";
-import { petState, type Activity, type ActivityResult, type EventKind, type Home, type PetEvent, type PetRow, type PetState, type World } from "../lib/pet";
+import { LITTLE_ONE, cleanName, petState, type Activity, type ActivityResult, type EventKind, type Home, type PetEvent, type PetRow, type PetState, type World } from "../lib/pet";
 import type { SpeciesId } from "../design-system/pixel/species";
 import { DEMO, PLAYGROUND } from "../lib/mode";
 import { friendlyError, supabase } from "../lib/supabase";
@@ -187,35 +187,34 @@ export function petDo(kind: EventKind, item?: string, amount?: number) {
   saveEvent(e);
 }
 
-const petToRow = (p: PetRow, homeId: string, s: PetState | null): Row => ({
-  id: p.id,
-  home_id: homeId,
-  species: p.species,
-  name: p.name,
-  adopted_at: p.adoptedAt,
-  adopted_on: p.adoptedOn,
-  departed_at: p.departedAt ?? null,
-  ...(s && {
-    stage: s.stage,
-    evolve_ready: s.evolveReady,
-    tummy_empty_at: s.emptyAt ? new Date(s.emptyAt).toISOString() : null,
-    leaves_at: s.leavesAt ? new Date(s.leavesAt).toISOString() : null,
-  }),
-});
+/** How it's doing, for the reminder service. Never the name: this phone may not know the newest one yet. */
 function savePet(id: string) {
   persist("pet:" + id, () => {
     const d = petStore.get();
-    const p = d.pets.find((x) => x.id === id)!;
-    return { table: "pets", row: petToRow(p, d.home!.id, id === currentPet(d)?.id ? worldState(d) : null), onConflict: "id" };
+    const s = id === currentPet(d)?.id ? worldState(d) : null;
+    return {
+      table: "pets",
+      id,
+      row: {
+        departed_at: d.pets.find((x) => x.id === id)!.departedAt ?? null,
+        ...(s && {
+          stage: s.stage,
+          evolve_ready: s.evolveReady,
+          tummy_empty_at: s.emptyAt ? new Date(s.emptyAt).toISOString() : null,
+          leaves_at: s.leavesAt ? new Date(s.leavesAt).toISOString() : null,
+        }),
+      },
+    };
   });
 }
 
-export function renamePet(name: string) {
+export function renamePet(text: string) {
   const d = petStore.get();
   const pet = currentPet(d);
-  if (!pet || !name.trim()) return;
-  set({ pets: d.pets.map((p) => (p.id === pet.id ? { ...p, name: name.trim().slice(0, 16) } : p)) });
-  savePet(pet.id);
+  const name = cleanName(text);
+  if (!pet || !name || name === pet.name) return;
+  set({ pets: d.pets.map((p) => (p.id === pet.id ? { ...p, name } : p)) });
+  persist("petname:" + pet.id, () => ({ table: "pets", id: pet.id, row: { name: petStore.get().pets.find((p) => p.id === pet.id)!.name } }));
 }
 
 /** Write down that the pet left, so a late sync can't bring it back. */
@@ -231,15 +230,15 @@ const fail = (e: { message?: string } | null) => {
   if (e) throw new Error(friendlyError(e.message ?? ""));
 };
 
-/** Only Kayla's side chooses a pet. (The public demo has one visitor, who does.) */
+/** Only Kayla's side chooses a pet, and names it when it hatches. (The public demo has one visitor, who does.) */
 export const canPick = () => DEMO || PLAN.picksPet;
 
-/** Start a new egg (and the home, the first time). Throws a readable error. */
-export async function adopt(species: SpeciesId, name: string): Promise<void> {
+/** Start a new egg (and the home, the first time). It gets its name when it hatches. Throws a readable error. */
+export async function adopt(species: SpeciesId): Promise<void> {
   if (!canPick()) throw new Error(`${PLAN.partner} chooses the pet.`);
   const now = clock();
   const day = iso(now);
-  const pet: PetRow = { id: uuid(), species, name: name.trim().slice(0, 16), adoptedAt: now.toISOString(), adoptedOn: day, departedAt: null };
+  const pet: PetRow = { id: uuid(), species, name: LITTLE_ONE, adoptedAt: now.toISOString(), adoptedOn: day, departedAt: null };
   const d = petStore.get();
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles";
   if (DEMO) {
@@ -255,7 +254,7 @@ export async function adopt(species: SpeciesId, name: string): Promise<void> {
     fail(r.error);
     homeId = r.data as string;
   }
-  const r = await supabase.from("pets").insert(petToRow(pet, homeId, null));
+  const r = await supabase.from("pets").insert({ id: pet.id, home_id: homeId, species, name: pet.name, adopted_at: pet.adoptedAt, adopted_on: pet.adoptedOn });
   // Someone else adopted a moment earlier: just show their egg.
   if (r.error && r.error.code !== "23505") fail(r.error);
   await loadPet();

@@ -75,6 +75,14 @@ export interface PetRow {
   adoptedOn: string;
   departedAt?: string | null;
 }
+/** What a pet goes by until it hatches and gets its name. Saved like any other name, so reminders read fine too. */
+export const LITTLE_ONE = "Little one";
+export const isNamed = (pet: PetRow) => pet.name !== LITTLE_ONE;
+/** A name the way it's saved: 16 characters at most. Someone who likes "Little one" gets to keep it. */
+export const cleanName = (text: string) => {
+  const name = text.trim().slice(0, 16).trim();
+  return name === LITTLE_ONE ? "Little One" : name;
+};
 /**
  * What `item` holds: evolve `stage[:radiant]` · feed food · play `dash:62` (game and treats, see data/petGames.ts) or `relay:40` (none = Treat Dash) · buy anything in the catalog ·
  * equip `slot:id` · chest date · cheer who · claim see claimCoins · place `spot:id` · friend `friend:food` · mail the text ·

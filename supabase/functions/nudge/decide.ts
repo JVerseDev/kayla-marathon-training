@@ -58,7 +58,7 @@ export function decide({ now, me, sent, pet, mates, activity, events }: Input): 
 
   // 2. Ready to grow.
   if (pet.evolveReady && !sent.some((s) => s.kind === "evolve" && t - s.at.getTime() < 3 * DAY))
-    return nudge("evolve", pet.stage === "egg" ? `${pet.name}'s egg is moving!` : `Something's happening to ${pet.name}…`, "Come and see!");
+    return nudge("evolve", pet.stage === "egg" ? "The egg is moving!" : `Something's happening to ${pet.name}…`, "Come and see!");
 
   // 3. News from the other person since you last looked.
   const mine = activity.find((a) => a.userId === me.id && a.date === day);
@@ -66,7 +66,7 @@ export function decide({ now, me, sent, pet, mates, activity, events }: Input): 
     if (events.some((e) => e.kind === "cheer" && e.userId === m.id && e.item === me.id && e.day === day && e.at > me.lastSeenAt)) return nudge("cheer", `${m.name} sent you a high-five!`, `${pet.name} wants to deliver it in person.`);
     const a = activity.find((x) => x.userId === m.id && x.date === day);
     if (a?.plan === "session" && a.result && a.doneAt && a.doneAt > me.lastSeenAt)
-      return nudge("partner", `${m.name} finished today's workout`, pet.stage === "egg" ? `${pet.name}'s egg feels warmer already.` : `${pet.name} is proud. And probably muddy.`);
+      return nudge("partner", `${m.name} finished today's workout`, pet.stage === "egg" ? "The egg feels warmer already." : `${pet.name} is proud. And probably muddy.`);
   }
 
   // 4. A workout this morning.

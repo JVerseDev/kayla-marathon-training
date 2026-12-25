@@ -17,7 +17,10 @@ export interface KeyStatus {
 interface Write {
   table: string;
   row: Record<string, unknown>;
-  onConflict: string;
+  /** The whole row: added, or put over the old one. */
+  onConflict?: string;
+  /** Or only these columns, of the row with this id. For rows two people share, so neither undoes the other's change. */
+  id?: string;
 }
 /** Builds the row from the store at flush time, so the newest value always wins. */
 type Build = (userId: string) => Write;
@@ -77,7 +80,8 @@ async function flush() {
       else {
         try {
           const w = build(userId);
-          const r = await supabase.from(w.table).upsert(w.row, { onConflict: w.onConflict });
+          const to = supabase.from(w.table);
+          const r = await (w.id ? to.update(w.row).eq("id", w.id) : to.upsert(w.row, { onConflict: w.onConflict }));
           if (r.error) error = r.error.message;
         } catch (e) {
           error = e instanceof Error ? e.message : "Network error";

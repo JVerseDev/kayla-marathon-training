@@ -3,7 +3,10 @@ import { createPortal } from "react-dom";
 import { Button, PixelItem, PixelSprite, PixelStrip, customStrip, lengthOf, type AnimId, type PetLook, type StageId } from "../../design-system";
 import { drawPet } from "../../design-system/pixel/compose";
 import { fmtMi } from "../../lib/dates";
-import { STAGES, seeded, type PetRow } from "../../lib/pet";
+import { speciesInfo } from "../../data/petCatalog";
+import { STAGES, isNamed, seeded, type PetRow } from "../../lib/pet";
+import { PLAN } from "../../lib/plan";
+import { NamePet } from "./NamePet";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -32,6 +35,8 @@ function Scene({ label, canClose, onClose, children, tone }: { label: string; ca
   );
 }
 
+/** Screens lower than this get a smaller pet. pet.css knows it too. */
+const SHORT = 720;
 const STAGE_LINE: Record<StageId, string> = {
   egg: "",
   baby: "Hello, world! Feed it a little every day and give it plenty of cuddles.",
@@ -43,8 +48,13 @@ const STAGE_LINE: Record<StageId, string> = {
 /**
  * Evolution: the old shape flickers into the new one, a flash, then the reveal.
  * 0 ms wobble · 1200 flicker, getting faster · 3300 flash · 3500 reveal + confetti.
+ * Hatching ends with its name: whoever chose the pet gives it one (`onDone` hears which), the other person sees who will.
  */
-export function EvolveScene({ from, to, name, onDone }: { from: PetLook; to: PetLook; name: string; onDone: () => void }) {
+export function EvolveScene({ from, to, pet, names, onDone }: { from: PetLook; to: PetLook; pet: PetRow; names: boolean; onDone: (named?: string) => void }) {
+  const { name } = pet;
+  const close = () => onDone();
+  // Smaller on short phones, so the name and its button fit under it.
+  const [scale] = useState(() => (window.innerHeight < SHORT ? 4 : 6));
   const [step, setStep] = useState<"build" | "flash" | "reveal">(() => (reduced() ? "reveal" : "build"));
   const [showNew, setShowNew] = useState(false);
   useEffect(() => {
@@ -74,29 +84,42 @@ export function EvolveScene({ from, to, name, onDone }: { from: PetLook; to: Pet
   );
   const done = step === "reveal";
   return (
-    <Scene label={hatch ? `${name} is hatching` : `${name} is growing`} canClose={done} onClose={onDone} tone="night">
+    <Scene label={hatch ? "The egg is hatching" : `${name} is growing`} canClose={done} onClose={close} tone="night">
       <div className="pet-scene__art" data-step={step}>
         {done ? (
           <>
             <Confetti />
             <span className="pet-scene__new">
-              <Debut look={to} />
+              <Debut look={to} scale={scale} />
             </span>
           </>
         ) : (
           <span className={showNew ? "pet-scene__shape" : step === "build" ? undefined : "pet-scene__shape"}>
-            {egg && !showNew ? <PixelStrip strip={egg} scale={6} /> : <PixelSprite look={showNew ? to : from} scale={6} still={showNew} />}
+            {egg && !showNew ? <PixelStrip strip={egg} scale={scale} /> : <PixelSprite look={showNew ? to : from} scale={scale} still={showNew} />}
           </span>
         )}
       </div>
       <div className="pet-scene__text" aria-live="polite">
-        {done ? (
+        {done && hatch ? (
           <>
-            <h2>{hatch ? `${name} hatched!` : to.stage === "champion" ? `${name} is a champion!` : `${name} is ${to.stage === "adult" ? "all grown up" : `a ${label.toLowerCase()} now`}!`}</h2>
+            <h2>{isNamed(pet) ? `${name} hatched!` : "It hatched!"}</h2>
+            <p>{names || isNamed(pet) ? STAGE_LINE.baby : `A baby ${speciesInfo(pet.species).name.toLowerCase()}! ${PLAN.partner} gets to name it.`}</p>
+            {to.radiant && <p className="pet-scene__radiant">✨ Radiant coat, for training so consistently</p>}
+            {names ? (
+              <NamePet pet={pet} onNamed={onDone} />
+            ) : (
+              <Button variant="primary" size="lg" onClick={close}>
+                {isNamed(pet) ? `Hi, ${name}!` : "Hi, little one!"}
+              </Button>
+            )}
+          </>
+        ) : done ? (
+          <>
+            <h2>{to.stage === "champion" ? `${name} is a champion!` : `${name} is ${to.stage === "adult" ? "all grown up" : `a ${label.toLowerCase()} now`}!`}</h2>
             <p>{STAGE_LINE[to.stage]}</p>
             {to.radiant && <p className="pet-scene__radiant">✨ Radiant coat, for training so consistently</p>}
-            <Button variant="primary" size="lg" onClick={onDone}>
-              {hatch ? `Hi, ${name}!` : "Amazing!"}
+            <Button variant="primary" size="lg" onClick={close}>
+              Amazing!
             </Button>
           </>
         ) : (
@@ -110,7 +133,7 @@ export function EvolveScene({ from, to, name, onDone }: { from: PetLook; to: Pet
 
 /** The new stage shows what it can do: two happy bounces, its own move, then it settles down. */
 const SHOW: Record<StageId, AnimId> = { egg: "hop", baby: "tumble", junior: "pounce", adult: "signature", champion: "victory" };
-function Debut({ look }: { look: PetLook }) {
+function Debut({ look, scale }: { look: PetLook; scale: number }) {
   const [i, setI] = useState(0);
   const acts: AnimId[] = ["happy", "happy", SHOW[look.stage], "idle"];
   const anim = acts[i];
@@ -120,7 +143,7 @@ function Debut({ look }: { look: PetLook }) {
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i]);
-  return <PixelSprite look={look} anim={anim} take={i} scale={6} />;
+  return <PixelSprite look={look} anim={anim} take={i} scale={scale} />;
 }
 
 function Confetti() {
