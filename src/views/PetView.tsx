@@ -6,7 +6,7 @@ import { EvolveScene, FarewellScene, HatchScene } from "../components/pet/PetSce
 import { NamePet } from "../components/pet/NamePet";
 import { ClosetSheet, FeedSheet, RenameForm, ShopSheet } from "../components/pet/PetSheets";
 import { PetStage, type Reaction } from "../components/pet/PetStage";
-import { HealthSheet, InviteCard, JoinCard, RemindersCard, SyncSteps, useStepKey } from "../components/pet/PetConnect";
+import { HealthCard, HealthSheet, InviteCard, JoinCard, RemindersCard, SyncSteps, useStepKey } from "../components/pet/PetConnect";
 import { PlayGame } from "../components/pet/PlayGame";
 import { speciesInfo, type Food } from "../data/petCatalog";
 import { gameById } from "../data/petGames";
@@ -350,13 +350,7 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
         {!DEMO && (
           <>
             <RemindersCard />
-            <Card size="lg">
-              <h3 className="h-card">Apple Health</h3>
-              <p className="t-secondary">{steps.key?.lastUsedAt ? "Your steps arrive through the Shortcut on your phone." : "Send your daily steps to the pet automatically."}</p>
-              <Button variant="soft" block onClick={() => setOpen("health")}>
-                {steps.key ? "Shortcut setup" : "Connect Apple Health"}
-              </Button>
-            </Card>
+            <HealthCard info={steps.key} onOpen={() => setOpen("health")} onChanged={steps.refresh} />
             {solo && (
               <>
                 <InviteCard code={world.home.code} name={pet.name} />
