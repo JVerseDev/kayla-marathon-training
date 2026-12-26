@@ -10,7 +10,7 @@ import { LIVELY } from "../../lib/petLife";
 import type { WeatherKind } from "../../lib/weather";
 import { usePet } from "../../state/pet";
 import { play, setSound, useSoundOn, wake } from "../../state/sound";
-import { addCoins, emptyCloset, freshDay, hatchedElsewhere, ownEverything, partNow, playMove, setPart, setPet, setWeather, startOver, tryGame, usePlayground, type Part } from "../../state/playground";
+import { addCoins, emptyCloset, freshDay, hatchedElsewhere, hearFromPartner, ownEverything, partNow, playMove, setPart, setPet, setWeather, startOver, tryGame, usePlayground, type Part } from "../../state/playground";
 
 const MOODS: Array<[TestMood, string]> = [
   ["happy", "Happy"],
@@ -232,6 +232,9 @@ export default function Playground() {
                   ))}
                 </div>
               ))}
+            </Group>
+            <Group title="The other person" note="Then open the bell at the top.">
+              <Chip onClick={hearFromPartner}>Finishes a workout, high-fives and comments</Chip>
             </Group>
             <Group title="The day">
               <Chip onClick={freshDay}>New gift, chest and game tickets</Chip>

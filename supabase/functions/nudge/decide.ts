@@ -5,7 +5,7 @@
  * to do that hasn't been done, and a week off after three go unanswered. A pet about to leave skips the
  * weekly limit and the week off, but still only asks once a day.
  */
-export type Kind = "bag" | "weak" | "evolve" | "cheer" | "partner" | "workout" | "hungry" | "steps";
+export type Kind = "bag" | "weak" | "evolve" | "comment" | "cheer" | "partner" | "workout" | "hungry" | "steps";
 export interface Input {
   now: Date;
   me: { id: string; tz: string; lastSeenAt: Date };
@@ -14,13 +14,15 @@ export interface Input {
   mates: Array<{ id: string; name: string }>;
   /** Everyone's rows for the last couple of days. */
   activity: Array<{ userId: string; date: string; plan: string; cat?: string; result?: string; steps: number; doneAt?: Date }>;
-  events: Array<{ userId: string; kind: string; item?: string; day: string; at: Date }>;
+  events: Array<{ id?: string; userId: string; kind: string; item?: string; day: string; at: Date }>;
 }
 export interface Nudge {
   kind: Kind;
   day: string;
   title: string;
   body: string;
+  /** Page to open instead of the Pet tab. */
+  open?: "feed";
 }
 
 const HOUR = 36e5;
@@ -62,7 +64,12 @@ export function decide({ now, me, sent, pet, mates, activity, events }: Input): 
 
   // 3. News from the other person since you last looked.
   const mine = activity.find((a) => a.userId === me.id && a.date === day);
+  const removed = new Set(events.filter((e) => e.kind === "uncomment").map((e) => `${e.userId} ${e.item}`));
+  const reminded = Math.max(0, ...sent.filter((s) => s.kind === "comment").map((s) => s.at.getTime()));
   for (const m of mates) {
+    // Never what it says: phones show reminders on the lock screen. One reminder covers everything said before it.
+    if (events.some((e) => e.kind === "comment" && e.userId === m.id && e.at > me.lastSeenAt && e.at.getTime() > reminded && !removed.has(`${m.id} ${e.id}`)))
+      return { ...nudge("comment", `${m.name} left you a comment`, "Tap to read it."), open: "feed" };
     if (events.some((e) => e.kind === "cheer" && e.userId === m.id && e.item === me.id && e.day === day && e.at > me.lastSeenAt)) return nudge("cheer", `${m.name} sent you a high-five!`, `${pet.name} wants to deliver it in person.`);
     const a = activity.find((x) => x.userId === m.id && x.date === day);
     if (a?.plan === "session" && a.result && a.doneAt && a.doneAt > me.lastSeenAt)

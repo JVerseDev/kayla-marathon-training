@@ -31,16 +31,19 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
   /** Accessible name — required since there is no visible text. */
   label: string;
   plain?: boolean;
+  /** Small dot: something new is behind it. */
+  badge?: boolean;
 }
 
 /** Round 40px icon-only button (prev/next, close, theme). */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { label, plain, className, children, type = "button", ...rest },
+  { label, plain, badge, className, children, type = "button", ...rest },
   ref,
 ) {
   return (
-    <button ref={ref} type={type} aria-label={label} title={label} className={cx("ds-icon-btn", plain && "ds-icon-btn--plain", className)} {...rest}>
+    <button ref={ref} type={type} aria-label={badge ? `${label}, something new` : label} title={label} className={cx("ds-icon-btn", plain && "ds-icon-btn--plain", className)} {...rest}>
       {children}
+      {badge && <i className="ds-icon-btn__dot" aria-hidden="true" />}
     </button>
   );
 });

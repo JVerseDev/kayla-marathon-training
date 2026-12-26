@@ -87,7 +87,7 @@ Numbers use `font-variant-numeric: tabular-nums` globally.
 |---|---|---|
 | `Card` | `variant: raised \| flat \| tint`, `size: sm \| md \| lg` | Every block of content |
 | `Button` | `variant: primary \| secondary \| soft \| ghost \| danger`, `size`, `block`, `icon`, `loading` | Actions. Max one `primary` per card. `loading` swaps the icon for a `Spinner`, disables, sets `aria-busy` |
-| `IconButton` | `label` (required), `plain` | Prev/next, close, theme toggle |
+| `IconButton` | `label` (required), `plain`, `badge` | Prev/next, close, theme toggle, the bell. `badge` = small dot, something new is behind it (also said in its label) |
 | `Chip` | `dot`, `onClick`, `selected` | Labels (zone, terrain); filter toggles when clickable |
 | `CategoryTag` | `cat` | Workout type pill in its category colors |
 | `StatusPill` | `status: complete \| progress \| missed \| upcoming` | Week status |
@@ -129,6 +129,13 @@ All component CSS is in `components.css`, classes prefixed `ds-`. App/view layou
 - **Calendar cell** — fill with `--cat-*-soft`, text in `--cat-*-ink`; today = inset 3px `--accent-strong` ring; race = solid `--cat-race`.
 - **Timeline bar** — `--surface-3` track sized by planned miles, `--accent` fill for logged miles, 5px phase-color cap.
 - **Fuel** — yellow icon bubble (`--cat-pilates-soft`), macros line on `--surface-2`, bulleted list.
+
+### Activity feed (the bell)
+
+- A `Sheet` with one card per entry, grouped by day under a `t-eyebrow` heading, newest first. A 40px round badge says what it is: the workout's category colors with a check, a flag for a race, a calendar for a finished week, a small pixel item for steps and the pet.
+- New entries and comments get a 2px accent outline while the sheet is open. Opening the sheet clears the dot on the bell.
+- Buttons stay quiet: `soft` High-five, `ghost` Comment. The text box opens inside its card, one at a time.
+- The pet's care line is the only colored card (`--accent-soft`), always on top, and goes away once the pet is fed.
 
 ### Garden (notebook page)
 
@@ -211,6 +218,7 @@ The Pet tab is one shared Tamagotchi-style pet raised by real training. Mood of 
 ## 7. Responsive
 
 - ≤ 980px: phase grid 2-up, stats 3-up.
+- Header: the app name gives way first (761–1240px, and on phones ≤ 420px while the sync pill shows), then the tab icons (761–1020px).
 - ≤ 900px: Today becomes one column (hero → log → check-in → fuel), and so does Pet (stage and care → everything else).
 - ≤ 760px: bottom tab bar, bottom sheet, compressed calendar and timeline (every 4th week label), garden `--cell` scales to fit 9 cells across.
 - ≤ 480px: stats 2-up, log fields stacked.
@@ -221,7 +229,7 @@ The Pet tab is one shared Tamagotchi-style pet raised by real training. Mood of 
 - ✅ Add a token before using a new color. ✅ Reuse `DayRow` for any workout list. ✅ Give icon-only buttons a `label`.
 - ❌ No raw hex in TSX or `app.css`. ❌ No second accent color. ❌ No category color used for non-category meaning. ❌ Don't copy third-party mascots or brand art — illustrations are original (`BridgeArt`, `Flower`).
 - ✅ Garden doodles: ink outline + offset pastel fill, garden tokens only. ❌ Don't use the handwritten font or paper styling outside the Garden (except the small garden note in Log it).
-- ✅ Pixel art and the pixel font live in the Pet tab (plus the tab bar face and the pet note in Log it). ❌ Don't scale sprites by fractions or mix them with the garden's doodles.
+- ✅ Pixel art and the pixel font live in the Pet tab (plus the tab bar face, the pet note in Log it and small items in the activity feed). ❌ Don't scale sprites by fractions or mix them with the garden's doodles.
 
 ## 9. Adding a component
 

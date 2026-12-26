@@ -13,6 +13,16 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: "2026-12-25-activity",
+    date: "2026-12-25",
+    title: "Cheer each other on",
+    points: [
+      "Tap the new bell at the top to see what we both finished lately, and how our pet is growing.",
+      "Send a high-five, or leave a comment if you feel like it.",
+      "A little dot means there's something new. It only shows the good stuff, so it stays short.",
+    ],
+  },
+  {
     id: "2026-12-25-pet-sounds",
     date: "2026-12-25",
     title: "Our pet has a voice now",

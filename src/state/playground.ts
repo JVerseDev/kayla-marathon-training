@@ -3,8 +3,9 @@ import { ACCESSORY_ART } from "../design-system/pixel/accessories";
 import { SPECIES } from "../data/petCatalog";
 import type { GameId } from "../data/petGames";
 import { iso } from "../lib/dates";
+import { commentItem, feedOf } from "../lib/feed";
 import { PLAYGROUND } from "../lib/mode";
-import { LITTLE_ONE, isNamed, type World } from "../lib/pet";
+import { LITTLE_ONE, isNamed, type PetEvent, type World } from "../lib/pet";
 import { arrange, boostFor, type TestMood, type Wanted } from "../lib/petTest";
 import type { WeatherKind } from "../lib/weather";
 import { logStore, persist } from "./log";
@@ -138,6 +139,26 @@ export function freshDay() {
   // What those paid stays in your pocket.
   addCoins(had - (worldState(petStore.get())?.coins ?? 0));
   setSteps(today, 12500);
+}
+
+/** A second person in the home, who finished today's workout and has something to say about your newest entry. */
+export function hearFromPartner() {
+  const s = worldState(petStore.get());
+  if (!s || s.departedAt) setPet({});
+  const d = petStore.get();
+  const me = myId()!;
+  const now = clock();
+  const today = iso(now);
+  const at = now.toISOString();
+  const friend = "playground-friend";
+  const home = d.home!.members.some((m) => m.id === friend) ? d.home! : { ...d.home!, members: [...d.home!.members, { id: friend, name: "Alex", joinedOn: today }] };
+  const mine = { userId: friend, date: today, plan: "session" as const, cat: "easy" as const, result: "rainbow" as const, miles: 4.2, steps: 11200, doneAt: at };
+  put({ home, activity: [...d.activity.filter((a) => a.userId !== friend || a.date !== today), mine] });
+  const world = worldOf(petStore.get())!;
+  const entry = feedOf(world, worldState(petStore.get())!, d.pets, me, today).entries.find((e) => e.who !== friend);
+  const say = (kind: "highfive" | "comment", item: string): PetEvent => ({ id: `test-${kind}-${now.getTime()}`, petId: d.pets[0].id, userId: friend, kind, item, at, day: today });
+  if (entry) put({ events: [...petStore.get().events, say("highfive", entry.id), say("comment", commentItem(entry.id, "So proud of you!"))] });
+  save();
 }
 
 /** Back to choosing an egg, the way it starts for real. */

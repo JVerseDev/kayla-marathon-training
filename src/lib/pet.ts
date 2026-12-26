@@ -86,12 +86,14 @@ export const cleanName = (text: string) => {
 /**
  * What `item` holds: evolve `stage[:radiant]` · feed food · play `dash:62` (game and treats, see data/petGames.ts) or `relay:40` (none = Treat Dash) · buy anything in the catalog ·
  * equip `slot:id` · chest date · cheer who · claim see claimCoins · place `spot:id` · friend `friend:food` · mail the text ·
- * offer the treat's name (amount = price) · retract offer event · redeem offer event · used redeem event.
+ * offer the treat's name (amount = price) · retract offer event · redeem offer event · used redeem event ·
+ * highfive feed entry · comment `entry|text` · uncomment comment event (see lib/feed.ts; these three never change the pet).
  * Old events are replayed forever: add kinds and formats, never change them.
  */
 export type EventKind =
   | "evolve" | "feed" | "pet" | "bath" | "play" | "buy" | "equip" | "gift" | "chest" | "sitter" | "cheer"
-  | "claim" | "place" | "friend" | "mail" | "offer" | "retract" | "redeem" | "used";
+  | "claim" | "place" | "friend" | "mail" | "offer" | "retract" | "redeem" | "used"
+  | "highfive" | "comment" | "uncomment";
 export interface PetEvent {
   id: string;
   petId: string;

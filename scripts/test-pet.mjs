@@ -266,6 +266,14 @@ const kDone = { ...today, userId: "k", result: "bloom", doneAt: at("2027-01-06T1
 ok("the other person finished a workout", nudge({ activity: [kDone] }) === "partner");
 ok("…old news if you've looked since", nudge({ activity: [kDone], me: { ...base.me, lastSeenAt: at("2027-01-06T11:00:00") } }) === null);
 ok("a high-five for you", nudge({ events: [{ userId: "k", kind: "cheer", item: "j", day: "2027-01-06", at: at("2027-01-06T10:00:00") }] }) === "cheer");
+const said = { id: "c1", userId: "k", kind: "comment", item: "run:2027-01-06:j|Hi!", day: "2027-01-06", at: at("2027-01-06T10:00:00") };
+ok("a comment for you, without its words, opening the feed", (() => { const x = decide({ ...base, events: [said] }); return x?.kind === "comment" && x.open === "feed" && !/Hi!/.test(x.title + x.body); })());
+ok("…not your own", nudge({ events: [{ ...said, userId: "j" }] }) === null);
+ok("…not once it's removed", nudge({ events: [said, { userId: "k", kind: "uncomment", item: "c1", day: "2027-01-06", at: at("2027-01-06T10:05:00") }] }) === null);
+ok("…not if you've looked since", nudge({ events: [said], me: { ...base.me, lastSeenAt: at("2027-01-06T11:00:00") } }) === null);
+ok("…and only one reminder for it", nudge({ now: at("2027-01-07T12:00:00"), events: [said], sent: [sent("comment", "2027-01-06T18:00:00")] }) === null);
+ok("…a comment from last night waits for the morning", nudge({ now: at("2027-01-07T08:30:00"), events: [{ ...said, at: at("2027-01-06T22:00:00") }] }) === "comment");
+ok("…within the limits: one a day, four a week", nudge({ events: [said], sent: four }) === null && nudge({ events: [said], sent: [sent("steps", "2027-01-06T09:00:00")] }) === null);
 ok("nearly at 10,000 steps", decide({ ...base, activity: [{ ...today, plan: "rest", steps: 8200 }] })?.title === "1,800 steps to 10,000");
 const eggy = { ...base.pet, name: P.LITTLE_ONE, stage: "egg" };
 ok("an unnamed egg gets reminders that read well", decide({ ...base, pet: { ...eggy, evolveReady: true } })?.title === "The egg is moving!" && decide({ ...base, pet: eggy, activity: [kDone] })?.body === "The egg feels warmer already.");
