@@ -87,7 +87,7 @@ Numbers use `font-variant-numeric: tabular-nums` globally.
 |---|---|---|
 | `Card` | `variant: raised \| flat \| tint`, `size: sm \| md \| lg` | Every block of content |
 | `Button` | `variant: primary \| secondary \| soft \| ghost \| danger`, `size`, `block`, `icon`, `loading` | Actions. Max one `primary` per card. `loading` swaps the icon for a `Spinner`, disables, sets `aria-busy` |
-| `IconButton` | `label` (required), `plain` | Prev/next, close, theme toggle |
+| `IconButton` | `label` (required), `plain`, `badge` | Prev/next, close, theme toggle, the bell. `badge` = small dot, something new is behind it (also said in its label) |
 | `Chip` | `dot`, `onClick`, `selected` | Labels (zone, terrain); filter toggles when clickable |
 | `CategoryTag` | `cat` | Workout type pill in its category colors |
 | `StatusPill` | `status: complete \| progress \| missed \| upcoming` | Week status |
@@ -106,7 +106,7 @@ Numbers use `font-variant-numeric: tabular-nums` globally.
 | `DayRow` | `day`, `state`, `isToday`, `miles`, `onOpen`, `onToggle`, `unsaved` | Any list of workouts. `unsaved` = red edge + NOT SAVED tag |
 | `Accordion` | `title`, `subtitle`, `defaultOpen` | Long reference content, day-by-day weeks |
 | `Dialog` | `open`, `onClose`, `label`, `footer`, `sticky` | Centered pop-up for a short one-off message (developer notes, welcome guide). Escape, scrim and × close it; `sticky` ignores the scrim, for things people should finish or skip on purpose. Footer buttons go full-width on phones |
-| `StepDots` | `step`, `count` | Where you are in a short series of pages (welcome guide) |
+| `StepDots` | `step`, `count` | Where you are in a short series of pages (`components/Guide`: welcome guide, new egg) |
 | `Sheet` | `open`, `onClose`, `eyebrow`, `actions` | Day detail (side on desktop, bottom on phone) |
 | `TabBar` | `items` (each may have `raised`, `badge`), `current` | Main nav (top pills on desktop, floating bottom bar ≤760px). One `raised` tab at most: a 60px circle lifted above the bar on phones, a normal pill on desktop. `badge` = small dot, something is waiting |
 | `PixelSprite` | `look: {species, stage, wear, radiant, mud}`, `anim`, `take`, `scale`, `crop`, `still`, `label` | The pet in any movement (Pet tab, tab bar, pet note in Log it). Whole-number `scale` only. A new `anim`, or a new `take`, starts from its first frame. Crop with `PET_CROP`, `EGG_CROP` or `artCrop(x, y, w, h)`, never raw numbers |
@@ -129,6 +129,13 @@ All component CSS is in `components.css`, classes prefixed `ds-`. App/view layou
 - **Calendar cell** — fill with `--cat-*-soft`, text in `--cat-*-ink`; today = inset 3px `--accent-strong` ring; race = solid `--cat-race`.
 - **Timeline bar** — `--surface-3` track sized by planned miles, `--accent` fill for logged miles, 5px phase-color cap.
 - **Fuel** — yellow icon bubble (`--cat-pilates-soft`), macros line on `--surface-2`, bulleted list.
+
+### Activity feed (the bell)
+
+- A `Sheet` with one card per entry, grouped by day under a `t-eyebrow` heading, newest first. A 40px round badge says what it is: the workout's category colors with a check, a flag for a race, a calendar for a finished week, a small pixel item for steps and the pet.
+- New entries and comments get a 2px accent outline while the sheet is open. Opening the sheet clears the dot on the bell.
+- Buttons stay quiet: `soft` High-five, `ghost` Comment. The text box opens inside its card, one at a time.
+- The pet's care line is the only colored card (`--accent-soft`), always on top, and goes away once the pet is fed.
 
 ### Garden (notebook page)
 
@@ -187,8 +194,10 @@ The Pet tab is one shared Tamagotchi-style pet raised by real training. Mood of 
 - **Movement: the room.** One still picture with small moving pieces on top (`roomLife`): the view from the window, which follows the real weather, plus one thing inside (dust in a sunbeam on clear days, a still patch of moonlight on clear nights, otherwise the plant swaying). At most two things move behind the pet, always paler and slower than the pet. A gull or a shooting star passes every minute or two. A storm is one soft glow every 11 seconds, never a flash.
 - **Movement: when it stops.** Nothing on the stage plays while it's scrolled away or behind a sheet, scene or game. Shop, closet tiles, album and stages not reached yet stay still.
 - **Screen order:** stage (room, pet, one speech bubble, name / streak / coins) → meters and five care buttons → today's team → growth → lately → album. Waiting things sit in the room as objects to tap: gift, team chest.
+- **Points.** One total for both people. "Points today" is a small receipt in the team card (nested `--surface-2` panel): a line per person with what it was for, a line for meeting the goal together, one for the steady week, then the sum in `--accent-ink`. Same type and color for both people, no bars, no shares, no order by points. Wherever points show up there's a plain 40px info button (`PointsButton`) that opens the legend in a sheet; while it's an egg that's next to Warmth, later on "Growing up". Warmth is the egg's points out of 100, so the meter's number and the points are the same.
+- **New egg guide** (`EggGuide`, same pop-up as the welcome guide): the egg → what adds points → an example day for the two of you, drawn as the same receipt → the four stages as silhouettes, so their looks stay a surprise. Opens 0.7s after the egg is first seen.
 - **Voice.** The pet speaks in short, warm lines (`data/petLines.ts`), never guilt-tripping. Rest days are praised like workouts.
-- **Scenes** (full screen, `PetScenes`): evolution = 1.2s of wobble, then old and new shapes flicker faster and faster as white silhouettes, flash at 3.3s, reveal with pixel confetti at 3.55s, then the new stage shows its own move. Hatching (`HatchScene`, pictures in `pixel/hatch.ts`, about 6s) waits for a tap on the egg, because phones only allow sound after one: three knocks, each with a longer crack → the lid lifts and two eyes look out → shy, it shuts → pop! the baby sits in the lower half with the lid as a hat and says its first word → the shell falls apart and stays on the floor. Nobody shows before the pop. "Not now" leaves the egg rocking in its room. It ends with its name: `NamePet` sits on its own `--surface` card, because the night sky stays dark in both themes, and on screens under 720px high the pet is drawn at 4× instead of 6× so the form fits. The other person sees who gets to name it. Closing without a name leaves a "What's its name?" card on the Pet tab. Farewell = the pet walks off with its bag (4.2s), then its letter. All of them lock scrolling, hold focus, and close with Esc once finished (hatching also before it starts). Developer notes never open on this tab.
+- **Scenes** (full screen, `PetScenes`): evolution = 1.2s of wobble, then old and new shapes flicker faster and faster as white silhouettes, flash at 3.3s, reveal with pixel confetti at 3.55s, then the new stage shows its own move. Hatching (`HatchScene`, pictures in `pixel/hatch.ts`, about 6s) waits for a tap on the egg, because phones only allow sound after one: three knocks, each with a longer crack → the lid lifts and two eyes look out → shy, it shuts → pop! the baby sits in the lower half with the lid as a hat and says its first word → the shell falls apart and stays on the floor. Nobody shows before the pop. "Not now" leaves the egg rocking in its room. It also stays there, shaking, when it gets ready while you're on the tab: the screen is only covered when you open the app, come to the tab, or tap. It ends with its name: `NamePet` sits on its own `--surface` card, because the night sky stays dark in both themes, and on screens under 720px high the pet is drawn at 4× instead of 6× so the form fits. The other person sees who gets to name it. Closing without a name leaves a "What's its name?" card on the Pet tab. Farewell = the pet walks off with its bag (4.2s), then its letter. All of them lock scrolling, hold focus, and close with Esc once finished (hatching also before it starts). Developer notes never open on this tab.
 - **Mini-games** (full screen, `GameShell` + one painter each in `components/pet/games/`):
   - The field is 120×200 art pixels at one whole-pixel scale; a bigger screen shows more sky and ground around it, never less field. On a phone held sideways the picture is on the left and the words on the right.
   - Always the same frame: treats, hearts (only in games you can lose) and ×2 on top; one short hint underneath, always on one line; a panel with the day, the name, one line on how to play and one big button before, and treats = coins and tomorrow's game after.
@@ -211,6 +220,7 @@ The Pet tab is one shared Tamagotchi-style pet raised by real training. Mood of 
 ## 7. Responsive
 
 - ≤ 980px: phase grid 2-up, stats 3-up.
+- Header: the app name gives way first (761–1240px, and on phones ≤ 420px while the sync pill shows), then the tab icons (761–1020px).
 - ≤ 900px: Today becomes one column (hero → log → check-in → fuel), and so does Pet (stage and care → everything else).
 - ≤ 760px: bottom tab bar, bottom sheet, compressed calendar and timeline (every 4th week label), garden `--cell` scales to fit 9 cells across.
 - ≤ 480px: stats 2-up, log fields stacked.
@@ -221,7 +231,7 @@ The Pet tab is one shared Tamagotchi-style pet raised by real training. Mood of 
 - ✅ Add a token before using a new color. ✅ Reuse `DayRow` for any workout list. ✅ Give icon-only buttons a `label`.
 - ❌ No raw hex in TSX or `app.css`. ❌ No second accent color. ❌ No category color used for non-category meaning. ❌ Don't copy third-party mascots or brand art — illustrations are original (`BridgeArt`, `Flower`).
 - ✅ Garden doodles: ink outline + offset pastel fill, garden tokens only. ❌ Don't use the handwritten font or paper styling outside the Garden (except the small garden note in Log it).
-- ✅ Pixel art and the pixel font live in the Pet tab (plus the tab bar face and the pet note in Log it). ❌ Don't scale sprites by fractions or mix them with the garden's doodles.
+- ✅ Pixel art and the pixel font live in the Pet tab (plus the tab bar face, the pet note in Log it and small items in the activity feed). ❌ Don't scale sprites by fractions or mix them with the garden's doodles.
 
 ## 9. Adding a component
 

@@ -78,7 +78,7 @@ export function AdoptPet({ again }: { again: boolean }) {
       <SectionHeader eyebrow={again ? "A fresh start" : "New family member"} title={again ? "Pick a new egg" : "Who's coming home?"} />
       <div className="pet-lede-row">
         <p className="t-secondary pet-lede">
-          {DEMO ? "Your workouts and steps help it grow." : "You'll raise it together: both of your workouts and steps help it grow."} It hatches in a day or two.
+          {DEMO ? "Your workouts and steps help it grow." : "You'll raise it together: both of your workouts and steps help it grow."} It hatches after a few days of training.
         </p>
         <SoundButton who={{ species: species ?? "golden", stage: "junior" }} />
       </div>

@@ -107,6 +107,73 @@ for (let i = 0; i < 231; i++) {
 }
 ok("two steady people: junior in ~1 week, adult in ~9, champion in ~24", grown.junior <= 10 && grown.adult >= 49 && grown.adult <= 77 && grown.champion >= 147 && grown.champion <= 189, JSON.stringify(grown));
 
+/* ---------- points: who added what, and how fast the egg hatches ---------- */
+{
+  const first = "2026-12-24";
+  const firstDay = (rows, members = home.members) => P.petState({ home: { ...home, members }, pet, events: [], activity: rows }, at(first + "T21:00:00").getTime(), first);
+  const walk = { steps: 12000 };
+  const big = { cat: "long", result: "rainbow", ...walk };
+  const days = {
+    "10,000 steps": [act("j", first, { plan: "none", ...walk })],
+    "a workout": [act("j", first, { result: "bloom" })],
+    "a long run and 10,000 steps": [act("j", first, big)],
+  };
+  for (const [what, rows] of Object.entries(days))
+    for (const members of [home.members.slice(0, 1), home.members]) ok(`${what} on the first day doesn't hatch it (${members.length} at home)`, !firstDay(rows, members).evolveReady, firstDay(rows, members).xp);
+  s = firstDay([act("j", first, big), act("k", first, big)]);
+  ok("…not even a long run and 10,000 steps by both", !s.evolveReady, s.xp);
+  ok("warmth is the points", Math.round(s.progress * 100) === s.xp && P.STAGES[1].xp === 100);
+
+  // The example in the new-egg guide: "three days like this and the egg is ready".
+  const like = (n, o) => Array.from({ length: n }, (_, i) => iso(addDays(parseISO(first), i))).flatMap((d) => [act("j", d, { result: "bloom", steps: 10000, ...o }), act("k", d, { result: "bloom", ...o })]);
+  ok("the guide's example day: 20 for you, 12 for the other, 6 together", ((p) => p.people[0].xp === 20 && p.people[1].xp === 12 && p.together === 6)(st([], like(1), first + "T21:00:00").points));
+  ok("…and three days like it hatch the egg, two don't", !st([], like(2), "2026-12-25T21:00:00").evolveReady && st([], like(3), "2026-12-26T21:00:00").evolveReady);
+
+  // Every line on the screen, every day of a season, adds up to what the pet really gained.
+  const off = [];
+  let sum = P.POINTS.start;
+  for (let i = 0; i < 231; i++) {
+    const d = iso(addDays(parseISO(first), i));
+    s = st([], year.filter((a) => a.date <= d), d + "T21:00:00");
+    const p = s.points;
+    const lines = p.people.reduce((t, x) => t + x.xp, p.together + p.steady);
+    sum += lines;
+    if (p.date !== d || lines !== p.xp || sum !== s.xp || p.steady < 0 || p.people.some((x) => x.workout + x.rest + x.steps !== x.xp)) off.push(d);
+  }
+  ok("points today always add up to the total", !off.length, off.slice(0, 5).join());
+  s = st([], [act("k", first, { plan: "rest", cat: "rest" }), act("j", first, { result: "bloom" })], first + "T21:00:00");
+  ok("a planned rest day adds nothing itself, but counts for the goal you share", s.points.people.find((x) => x.id === "k").xp === 0 && s.points.together === P.POINTS.together);
+
+  // Both real plans, two weeks of days to start on: about three days with nearly every workout done.
+  const [SF, NAPA] = await Promise.all(["/src/data/plan.generated.ts", "/src/data/napa.ts"].map((f) => srv.ssrLoadModule(f)));
+  const plans = { j: new Map(NAPA.NAPA_DAYS.map((d) => [d.date, d])), k: new Map(SF.DAYS.map((d) => [d.date, d])) };
+  const took = { baby: [], junior: [] };
+  for (let a = 0; a < 14; a++) {
+    const start = iso(addDays(parseISO("2026-12-26"), a));
+    const rows = [];
+    const done = {};
+    for (let i = 0; i < 21; i++) {
+      const d = iso(addDays(parseISO(start), i));
+      for (const u of ["j", "k"]) {
+        const x = plans[u].get(d);
+        rows.push(act(u, d, { plan: x.cat === "rest" ? "rest" : "session", cat: x.cat, result: x.cat !== "rest" && P.seeded("r" + u + d) < 0.95 ? "bloom" : undefined, steps: P.seeded("w" + u + d) < 0.5 ? 11000 : 0 }));
+      }
+      const members = home.members.map((m) => ({ ...m, joinedOn: start }));
+      const xp = P.petState({ home: { ...home, startedOn: start, members }, pet: { ...pet, adoptedOn: start, adoptedAt: at(start + "T08:00:00").toISOString() }, events: [], activity: rows }, at(d + "T21:00:00").getTime(), d).xp;
+      for (const g of P.STAGES.slice(1, 3)) if (xp >= g.xp && !done[g.id]) took[g.id].push((done[g.id] = i + 1));
+    }
+  }
+  ok("on both real plans it hatches on day 2 to 4", took.baby.length === 14 && took.baby.every((d) => d >= 2 && d <= 4), took.baby.join());
+  ok("…and is a junior about a week later", took.junior.length === 14 && took.junior.every((d, i) => d - took.baby[i] >= 4 && d - took.baby[i] <= 8), took.junior.join());
+
+  // Pets from when 20 points were enough.
+  const run = [act("j", "2026-12-25", { result: "bloom" })];
+  s = st([hatch], run, "2026-12-25T12:00:00");
+  ok("a baby from before stays a baby", s.xp < 100 && s.stage === "baby" && s.progress === 0 && !s.evolveReady);
+  s = st([hatch, ev("evolve", "2026-12-30T09:00:00", { item: "junior" })], run, "2026-12-30T12:00:00");
+  ok("…and a junior a junior", s.xp < 330 && s.stage === "junior" && s.progress === 0 && !s.evolveReady);
+}
+
 /* ---------- part two: levels, stickers, quests, road, friends, treats ---------- */
 
 const world = (events, activity, h = home) => ({ home: h, pet, events, activity });
@@ -266,6 +333,14 @@ const kDone = { ...today, userId: "k", result: "bloom", doneAt: at("2027-01-06T1
 ok("the other person finished a workout", nudge({ activity: [kDone] }) === "partner");
 ok("…old news if you've looked since", nudge({ activity: [kDone], me: { ...base.me, lastSeenAt: at("2027-01-06T11:00:00") } }) === null);
 ok("a high-five for you", nudge({ events: [{ userId: "k", kind: "cheer", item: "j", day: "2027-01-06", at: at("2027-01-06T10:00:00") }] }) === "cheer");
+const said = { id: "c1", userId: "k", kind: "comment", item: "run:2027-01-06:j|Hi!", day: "2027-01-06", at: at("2027-01-06T10:00:00") };
+ok("a comment for you, without its words, opening the feed", (() => { const x = decide({ ...base, events: [said] }); return x?.kind === "comment" && x.open === "feed" && !/Hi!/.test(x.title + x.body); })());
+ok("…not your own", nudge({ events: [{ ...said, userId: "j" }] }) === null);
+ok("…not once it's removed", nudge({ events: [said, { userId: "k", kind: "uncomment", item: "c1", day: "2027-01-06", at: at("2027-01-06T10:05:00") }] }) === null);
+ok("…not if you've looked since", nudge({ events: [said], me: { ...base.me, lastSeenAt: at("2027-01-06T11:00:00") } }) === null);
+ok("…and only one reminder for it", nudge({ now: at("2027-01-07T12:00:00"), events: [said], sent: [sent("comment", "2027-01-06T18:00:00")] }) === null);
+ok("…a comment from last night waits for the morning", nudge({ now: at("2027-01-07T08:30:00"), events: [{ ...said, at: at("2027-01-06T22:00:00") }] }) === "comment");
+ok("…within the limits: one a day, four a week", nudge({ events: [said], sent: four }) === null && nudge({ events: [said], sent: [sent("steps", "2027-01-06T09:00:00")] }) === null);
 ok("nearly at 10,000 steps", decide({ ...base, activity: [{ ...today, plan: "rest", steps: 8200 }] })?.title === "1,800 steps to 10,000");
 const eggy = { ...base.pet, name: P.LITTLE_ONE, stage: "egg" };
 ok("an unnamed egg gets reminders that read well", decide({ ...base, pet: { ...eggy, evolveReady: true } })?.title === "The egg is moving!" && decide({ ...base, pet: eggy, activity: [kDone] })?.body === "The egg feels warmer already.");
@@ -280,13 +355,14 @@ for (const { id: species } of CAT.SPECIES)
   for (const { id: stage } of P.STAGES)
     for (const mood of ["happy", "ok", "hungry", "sad", "weak", "leaving", "gone"])
       for (const hour of ["07:30", "14:00", "21:12", "23:00"])
-        for (const flags of [0, 1, 2, 3, 4, 5, 6, 7]) {
+        for (const flags of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) {
           if (stage === "egg" && mood !== "happy") continue;
+          const two = !!(flags & 8);
           const want = { species, name: "Test", stage, mood, muddy: !!(flags & 1) && stage !== "egg" && mood !== "gone", radiant: !!(flags & 2) && stage !== "egg", ready: !!(flags & 4) && stage !== "champion" };
           const now = at(`2026-12-24T${hour}:00`).getTime();
           const today = "2026-12-24";
           // Bought and worn before, a week later than now: the clock was turned back.
-          const before = { home: { ...home, members: home.members.slice(0, 1) }, pet, activity: [act("j", today, { steps: 12500 })], events: [ev("buy", "2026-12-31T12:00:00", { item: "party", amount: 100 }), ev("equip", "2026-12-31T12:01:00", { item: "head:party" })], boost: { coins: 0 } };
+          const before = { home: { ...home, members: home.members.slice(0, two ? 2 : 1) }, pet, activity: [act("j", today, { steps: 12500 }), ...(two ? [act("k", today, { cat: "long", result: "bloom", miles: 8, steps: 6200 })] : [])], events: [ev("buy", "2026-12-31T12:00:00", { item: "party", amount: 100 }), ev("equip", "2026-12-31T12:01:00", { item: "head:party" })], boost: { coins: 0 } };
           const w = T.arrange(before, want, "j", now, today);
           w.boost = T.boostFor(w, want, 5000, now, today);
           const r = P.petState(w, now, today);
@@ -295,7 +371,7 @@ for (const { id: species } of CAT.SPECIES)
             r.stage === stage && r.coins === 5000 && r.muddy === want.muddy && r.radiant === want.radiant && r.wear.head === "party" &&
             r.evolveReady === (want.ready && mood !== "gone") && r.mood === (stage === "egg" ? "egg" : asleep ? "asleep" : mood) && (!want.ready || !want.radiant || r.radiantNext);
           tried++;
-          if (!good) wrong.push(JSON.stringify({ ...want, hour, got: [r.stage, r.mood, r.coins, r.muddy, r.radiant, r.evolveReady, r.wear.head] }));
+          if (!good) wrong.push(JSON.stringify({ ...want, hour, two, got: [r.stage, r.mood, r.coins, r.muddy, r.radiant, r.evolveReady, r.wear.head] }));
         }
 ok(`playground: ${tried.toLocaleString()} situations come out as asked`, !wrong.length, `${wrong.length} wrong, e.g. ${wrong.slice(0, 4).join("\n")}`);
 

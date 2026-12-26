@@ -26,9 +26,9 @@ Deno.serve(async (req) => {
     const vapid: Vapid = { publicKey: env("VAPID_PUBLIC_KEY"), privateKey: env("VAPID_PRIVATE_KEY"), subject: appUrl };
 
     /** Sends to every device; true if at least one accepted it. Forgets devices that are gone. */
-    const deliver = async (devices: Target[], title: string, body: string) => {
+    const deliver = async (devices: Target[], title: string, body: string, page = "pet") => {
       // "web_push: 8030" lets newer iPhones show it even if the app's worker isn't running.
-      const message = JSON.stringify({ web_push: 8030, notification: { title, body, navigate: `${appUrl}#pet`, app_badge: "1" } });
+      const message = JSON.stringify({ web_push: 8030, notification: { title, body, navigate: `${appUrl}#${page}`, app_badge: "1" } });
       let ok = false;
       for (const d of devices) {
         try {
@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
           db.from("pets").select("*").eq("home_id", home.home_id).is("departed_at", null).maybeSingle(),
           db.from("push_log").select("kind,day,sent_at").eq("user_id", id).gte("sent_at", ago(30)),
           db.from("activity_days").select("*").in("user_id", ids).gte("date", ago(2).slice(0, 10)),
-          db.from("pet_events").select("user_id,kind,item,day,at").eq("home_id", home.home_id).gte("at", ago(2)),
+          db.from("pet_events").select("id,user_id,kind,item,day,at").eq("home_id", home.home_id).gte("at", ago(2)),
         ]);
         const p = must(pet);
         const input: Input = {
@@ -80,13 +80,13 @@ Deno.serve(async (req) => {
           pet: p && { name: p.name, stage: p.stage, evolveReady: p.evolve_ready, emptyAt: date(p.tummy_empty_at), leavesAt: date(p.leaves_at) },
           mates: members.filter((m) => m.user_id !== id).map((m) => ({ id: m.user_id, name: m.name })),
           activity: must(activity).map((a) => ({ userId: a.user_id, date: a.date, plan: a.plan, cat: a.cat ?? undefined, result: a.result ?? undefined, steps: a.steps, doneAt: date(a.done_at) })),
-          events: must(events).map((e) => ({ userId: e.user_id, kind: e.kind, item: e.item ?? undefined, day: e.day, at: new Date(e.at) })),
+          events: must(events).map((e) => ({ id: e.id, userId: e.user_id, kind: e.kind, item: e.item ?? undefined, day: e.day, at: new Date(e.at) })),
         };
         const n = decide(input);
         if (!n) continue;
         // Write it down first: better to miss one than to send two.
         must(await db.from("push_log").insert({ user_id: id, kind: n.kind, day: localTime(now, input.me.tz).day }));
-        if (await deliver(devices as Target[], n.title, n.body)) sent++;
+        if (await deliver(devices as Target[], n.title, n.body, n.open)) sent++;
       } catch (e) {
         console.error("skipped one person", String(e)); // the others still get theirs
       }

@@ -3,9 +3,11 @@ import { ACCESSORY_ART } from "../design-system/pixel/accessories";
 import { SPECIES } from "../data/petCatalog";
 import type { GameId } from "../data/petGames";
 import { iso } from "../lib/dates";
+import { commentItem, feedOf } from "../lib/feed";
 import { PLAYGROUND } from "../lib/mode";
-import { LITTLE_ONE, isNamed, type World } from "../lib/pet";
+import { LITTLE_ONE, isNamed, type Activity, type PetEvent, type World } from "../lib/pet";
 import { arrange, boostFor, type TestMood, type Wanted } from "../lib/petTest";
+import { PLAN } from "../lib/plan";
 import type { WeatherKind } from "../lib/weather";
 import { logStore, persist } from "./log";
 import { clock, mirrorActivity, myId, setClock, setSteps, worldOf, worldState } from "./pet";
@@ -78,6 +80,22 @@ export function hatchedElsewhere() {
   markPetSeen(petStore.get().pets[0].id, "egg");
 }
 
+const OTHER = "playground-other";
+const ranToday = (): Activity => ({ userId: OTHER, date: iso(clock()), plan: "session", cat: "long", result: "bloom", miles: 8, steps: 6200, doneAt: clock().toISOString() });
+/** A pretend second person who did a long run today, to see the screens as they are for two. */
+export function setTogether(on: boolean) {
+  const { home, activity, events } = petStore.get();
+  const s = worldState(petStore.get());
+  if (!home || !s || s.departedAt) return;
+  const today = iso(clock());
+  put({
+    home: { ...home, members: [...home.members.filter((m) => m.id !== OTHER), ...(on ? [{ id: OTHER, name: PLAN.partner, joinedOn: today }] : [])] },
+    activity: [...activity.filter((a) => a.userId !== OTHER), ...(on ? [ranToday()] : [])],
+    events: events.filter((e) => e.userId !== OTHER),
+  });
+  setPet({ ready: s.evolveReady }, s);
+}
+
 export function addCoins(n: number) {
   const { boost } = petStore.get();
   put({ boost: { ...boost, coins: (boost?.coins ?? 0) + n } });
@@ -138,6 +156,24 @@ export function freshDay() {
   // What those paid stays in your pocket.
   addCoins(had - (worldState(petStore.get())?.coins ?? 0));
   setSteps(today, 12500);
+}
+
+/** The pretend second person (`setTogether`) finished today's workout and has something to say about your newest entry. */
+export function hearFromPartner() {
+  const s = worldState(petStore.get());
+  if (!s || s.departedAt) setPet({});
+  if (!petStore.get().home!.members.some((m) => m.id === OTHER)) setTogether(true);
+  const d = petStore.get();
+  const me = myId()!;
+  const now = clock();
+  const today = iso(now);
+  const at = now.toISOString();
+  if (!d.activity.some((a) => a.userId === OTHER && a.date === today && a.result)) put({ activity: [...d.activity.filter((a) => a.userId !== OTHER || a.date !== today), ranToday()] });
+  const world = worldOf(petStore.get())!;
+  const entry = feedOf(world, worldState(petStore.get())!, d.pets, me, today).entries.find((e) => e.who !== OTHER);
+  const say = (kind: "highfive" | "comment", item: string): PetEvent => ({ id: `test-${kind}-${now.getTime()}`, petId: d.pets[0].id, userId: OTHER, kind, item, at, day: today });
+  if (entry) put({ events: [...petStore.get().events, say("highfive", entry.id), say("comment", commentItem(entry.id, "So proud of you!"))] });
+  save();
 }
 
 /** Back to choosing an egg, the way it starts for real. */

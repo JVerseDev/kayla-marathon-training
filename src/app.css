@@ -351,3 +351,46 @@ button.cal__cell:active { transform: scale(0.96); }
 .demo-stage { min-height: 100dvh; display: grid; place-items: center; padding: 32px; background: radial-gradient(circle at 50% 30%, var(--accent-soft), var(--bg) 70%); }
 .demo-stage__fit { position: relative; }
 .demo-stage__phone { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+
+/* The bar has seven tabs, two buttons and sometimes the sync pill: the name gives way first, then the tab icons. */
+.brand b, .brand small { white-space: nowrap; }
+@media (min-width: 761px) and (max-width: 1240px) {
+  .top .brand > span { display: none; }
+  .top__in { gap: var(--sp-3); }
+}
+@media (min-width: 761px) and (max-width: 1020px) {
+  .top__in { gap: var(--sp-2); }
+  .top .sync__long { display: none; }
+  .top .ds-tabs a:not(.ds-tabs__raised) > svg { display: none; }
+  .top .ds-tabs a { padding-inline: 10px; }
+}
+@media (max-width: 760px) {
+  .top__in { gap: var(--sp-2); }
+}
+@media (max-width: 420px) {
+  .top__in:has(> .sync) .brand > span { display: none; }
+}
+
+/* ---------- Activity feed (the bell) ---------- */
+.feed-day { display: flex; flex-direction: column; gap: var(--sp-2); }
+.feed-day ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.feed-item { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
+.feed-item[data-new] { box-shadow: var(--shadow-sm), inset 0 0 0 2px var(--accent); }
+.feed-item > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.feed-item > div > b { line-height: 1.35; padding-top: 2px; }
+.feed-badge { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); color: var(--fg-2); }
+.feed-badge > svg { width: 18px; height: 18px; }
+.feed-fives { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--fg-2); }
+.feed-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.feed-actions .ds-btn, .feed-comments .ds-btn { min-height: 40px; }
+.feed-day .feed-comments { margin-top: var(--sp-2); }
+.feed-comments li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--surface-3); }
+.feed-comments li[data-new] { box-shadow: inset 0 0 0 2px var(--accent); }
+.feed-comments p { margin: 0; grid-column: 1; overflow-wrap: anywhere; }
+.feed-comments .ds-btn { grid-column: 2; grid-row: 1 / span 2; }
+.feed-form { margin-top: var(--sp-2); }
+.feed-care { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-lg); background: var(--accent-soft); color: var(--fg); font-weight: 800; text-decoration: none; }
+.feed-care > span:not(.ds-px) { flex: 1; }
+.feed-care > svg { width: 18px; height: 18px; flex: none; }
+.feed-empty { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-8) var(--sp-4); text-align: center; }
+.feed-empty p { margin: 0; }

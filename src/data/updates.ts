@@ -13,6 +13,26 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: "2026-12-25-activity",
+    date: "2026-12-25",
+    title: "Cheer each other on",
+    points: [
+      "Tap the new bell at the top to see what we both finished lately, and how our pet is growing.",
+      "Send a high-five, or leave a comment if you feel like it.",
+      "A little dot means there's something new. It only shows the good stuff, so it stays short.",
+    ],
+  },
+  {
+    id: "2026-12-25-pet-points",
+    date: "2026-12-25",
+    title: "See what we each add for our pet",
+    points: [
+      "The egg takes a little longer now: 100 points, about three days if we both follow our plans. We fill up the same total together.",
+      "The Pet tab shows what each of us added today, with extra points when we both meet our goal.",
+      "Wondering what counts? Tap the little “i” next to the points. Every new egg also comes with a short guide.",
+    ],
+  },
+  {
     id: "2026-12-25-pet-sounds",
     date: "2026-12-25",
     title: "Our pet has a voice now",

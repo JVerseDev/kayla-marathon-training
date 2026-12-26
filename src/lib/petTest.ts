@@ -45,11 +45,13 @@ export function arrange(w: World, want: Wanted, me: string, now: number, today: 
     (s, i): PetEvent => ({ id: `test-${s.id}`, petId: w.pet.id, userId: me, kind: "evolve", item: s.id === want.stage && want.radiant ? `${s.id}:radiant` : s.id, at: at(hatched + i), day: iso(new Date(hatched)) }),
   );
   const bath: PetEvent[] = want.muddy || want.stage === "egg" ? [] : [{ id: "test-bath", petId: w.pet.id, userId: me, kind: "bath", at: at(now - 1000), day: today }];
-  const days = Array.from({ length: DAYS_TOGETHER }, (_, i): Activity => {
-    const date = iso(addDays(parseISO(today), i - DAYS_TOGETHER));
-    if (want.muddy && i === DAYS_TOGETHER - 1) return { userId: me, date, plan: "session", cat: "easy", result: "bloom", miles: 4, steps: 0, doneAt: at(now - 500) };
-    return want.radiant ? { userId: me, date, plan: "rest", miles: 0, steps: 0 } : { userId: me, date, plan: "none", miles: 0, steps: 5000 };
-  });
+  const days = w.home.members.flatMap(({ id: userId }) =>
+    Array.from({ length: DAYS_TOGETHER }, (_, i): Activity => {
+      const date = iso(addDays(parseISO(today), i - DAYS_TOGETHER));
+      if (userId === me && want.muddy && i === DAYS_TOGETHER - 1) return { userId, date, plan: "session", cat: "easy", result: "bloom", miles: 4, steps: 0, doneAt: at(now - 500) };
+      return want.radiant ? { userId, date, plan: "rest", miles: 0, steps: 0 } : { userId, date, plan: "none", miles: 0, steps: 5000 };
+    }),
+  );
   return {
     home: { ...w.home, startedOn: today, members: w.home.members.map((m) => ({ ...m, joinedOn: past })) },
     pet: { ...w.pet, species: want.species, name: want.name, adoptedOn: past, adoptedAt: at(now - DAYS_TOGETHER * 864e5), departedAt: null },

@@ -21,7 +21,8 @@ self.addEventListener("push", (e) => {
 
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const url = new URL("./#pet", self.registration.scope).href;
+  const page = String(e.notification.data?.url).endsWith("#feed") ? "#feed" : "#pet";
+  const url = new URL("./" + page, self.registration.scope).href;
   e.waitUntil(
     (async () => {
       const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

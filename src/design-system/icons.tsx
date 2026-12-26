@@ -32,6 +32,7 @@ export const Icon = {
   Info: (p: P) => (<svg {...base(p)}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>),
   Mountain: (p: P) => (<svg {...base(p)}><path d="M3 19l6-10 4 6 2-3 6 7z" /></svg>),
   Flower: (p: P) => (<svg {...base(p)}><circle cx="12" cy="9" r="2" /><path d="M12 7c-1-3 2-4 2-1M14 9c3-1 4 2 1 2M12 11c1 3-2 4-2 1M10 9c-3 1-4-2-1-2M12 11v10M12 17c-2-2-5-1-5-1s1 3 5 2M12 19c2-2 5-1 5-1s-1 3-5 2" /></svg>),
+  Bell: (p: P) => (<svg {...base(p)}><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20.5a2.2 2.2 0 0 0 4 0" /></svg>),
   Paw: (p: P) => (<svg {...base(p)} fill="currentColor" strokeWidth={0}><ellipse cx="12" cy="16" rx="5" ry="4.2" /><ellipse cx="5.2" cy="11.2" rx="2" ry="2.6" /><ellipse cx="9.4" cy="7" rx="2.1" ry="2.8" /><ellipse cx="14.6" cy="7" rx="2.1" ry="2.8" /><ellipse cx="18.8" cy="11.2" rx="2" ry="2.6" /></svg>),
   Sound: (p: P) => (<svg {...base(p)}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18.3 6.6a7.8 7.8 0 0 1 0 10.8" /></svg>),
   SoundOff: (p: P) => (<svg {...base(p)}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path d="M16 9.7l4.6 4.6M20.6 9.7L16 14.3" /></svg>),
