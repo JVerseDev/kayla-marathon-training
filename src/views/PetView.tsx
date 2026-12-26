@@ -102,7 +102,8 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
   const { data, real } = usePet();
   /** "Not now": the egg keeps rocking in its room, and the button below it brings the scene back. */
   const [later, setLater] = useState(false);
-  const hatching = egg && state.evolveReady && !later;
+  // Waits for an open sheet: steps arriving while you set up Apple Health can be what makes the egg ready.
+  const hatching = egg && state.evolveReady && !later && !open;
   const steps = useStepKey();
 
   const life: Life = {
