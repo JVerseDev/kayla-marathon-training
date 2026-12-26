@@ -1,22 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Dialog, EGG_CROP, PET_CROP, PixelItem, PixelSprite, StepDots } from "../design-system";
+import { EGG_CROP, PET_CROP, PixelSprite } from "../design-system";
 import { PLAN } from "../lib/plan";
 import type { PetView } from "../state/pet";
 import { closeWelcome } from "../state/welcome";
 import { isNamed } from "../lib/pet";
+import { Guide, type GuidePage } from "./Guide";
 import { PetLineup } from "./pet/AdoptPet";
 import { lookOf } from "./pet/PetCards";
 
-interface Step {
-  title: string;
-  art?: ReactNode;
-  text: ReactNode;
-  points?: Array<{ icon: string; title: string; text: string }>;
-  foot?: string;
-}
-
 /** Five short pages about the app and the pet. Kayla's ends at choosing the pet, Jan's at joining it. */
-function stepsFor({ world, state }: PetView): Step[] {
+function pagesFor({ world, state }: PetView): GuidePage[] {
   const { athlete, partner, picksPet } = PLAN;
   const pet = world && state && !world.pet.departedAt ? world.pet : null;
   return [
@@ -75,66 +67,18 @@ function stepsFor({ world, state }: PetView): Step[] {
 }
 
 export function Welcome({ pet }: { pet: PetView }) {
-  const [n, setN] = useState(0);
-  const title = useRef<HTMLHeadingElement>(null);
-  const steps = stepsFor(pet);
-  const step = steps[n];
-  const last = n === steps.length - 1;
   const living = pet.world && !pet.world.pet.departedAt ? pet.world.pet : null;
-  // Screen readers hear each new page, and a scrolled page starts at the top.
-  useEffect(() => {
-    if (n) title.current?.focus();
-  }, [n]);
-
   const finish = () => {
     closeWelcome();
     location.hash = "pet";
   };
   return (
-    <Dialog
-      open
-      sticky
-      onClose={closeWelcome}
+    <Guide
       label="Welcome guide"
-      footer={
-        <>
-          {n ? (
-            <Button variant="ghost" onClick={() => setN(n - 1)}>
-              Back
-            </Button>
-          ) : (
-            <Button variant="ghost" onClick={closeWelcome}>
-              Skip
-            </Button>
-          )}
-          <Button variant="primary" onClick={last ? finish : () => setN(n + 1)}>
-            {!last ? "Next" : living ? `Visit ${isNamed(living) ? living.name : "the little one"}` : PLAN.picksPet ? "Choose the pet" : "Go to the Pet tab"}
-          </Button>
-        </>
-      }
-    >
-      <div className="welcome">
-        <h2 className="welcome__title" ref={title} tabIndex={-1}>
-          {step.title}
-        </h2>
-        {step.art && <div className="welcome__art">{step.art}</div>}
-        <p className="t-secondary">{step.text}</p>
-        {step.points && (
-          <ul className="welcome__points">
-            {step.points.map((p) => (
-              <li key={p.title}>
-                <PixelItem id={p.icon} scale={2} />
-                <span>
-                  <b>{p.title}</b>
-                  {p.text}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {step.foot && <p className="t-secondary">{step.foot}</p>}
-        <StepDots step={n} count={steps.length} />
-      </div>
-    </Dialog>
+      pages={pagesFor(pet)}
+      done={living ? `Visit ${isNamed(living) ? living.name : "the little one"}` : PLAN.picksPet ? "Choose the pet" : "Go to the Pet tab"}
+      onDone={finish}
+      onClose={closeWelcome}
+    />
   );
 }

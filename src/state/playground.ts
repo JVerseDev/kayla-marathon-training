@@ -4,8 +4,9 @@ import { SPECIES } from "../data/petCatalog";
 import type { GameId } from "../data/petGames";
 import { iso } from "../lib/dates";
 import { PLAYGROUND } from "../lib/mode";
-import { LITTLE_ONE, isNamed, type World } from "../lib/pet";
+import { LITTLE_ONE, isNamed, type Activity, type World } from "../lib/pet";
 import { arrange, boostFor, type TestMood, type Wanted } from "../lib/petTest";
+import { PLAN } from "../lib/plan";
 import type { WeatherKind } from "../lib/weather";
 import { logStore, persist } from "./log";
 import { clock, mirrorActivity, myId, setClock, setSteps, worldOf, worldState } from "./pet";
@@ -76,6 +77,21 @@ export function setPet(change: Partial<Wanted>, s = worldState(petStore.get())) 
 export function hatchedElsewhere() {
   setPet({ stage: "baby" });
   markPetSeen(petStore.get().pets[0].id, "egg");
+}
+
+const OTHER = "playground-other";
+/** A pretend second person who did a long run today, to see the screens as they are for two. */
+export function setTogether(on: boolean) {
+  const { home, activity } = petStore.get();
+  const s = worldState(petStore.get());
+  if (!home || !s || s.departedAt) return;
+  const today = iso(clock());
+  const run: Activity = { userId: OTHER, date: today, plan: "session", cat: "long", result: "bloom", miles: 8, steps: 6200, doneAt: clock().toISOString() };
+  put({
+    home: { ...home, members: [...home.members.filter((m) => m.id !== OTHER), ...(on ? [{ id: OTHER, name: PLAN.partner, joinedOn: today }] : [])] },
+    activity: [...activity.filter((a) => a.userId !== OTHER), ...(on ? [run] : [])],
+  });
+  setPet({ ready: s.evolveReady }, s);
 }
 
 export function addCoins(n: number) {

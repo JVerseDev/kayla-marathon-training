@@ -3,11 +3,13 @@ import { Button, Callout, Card, Icon, PixelItem, ProgressBar, Sheet, Spinner, cx
 import { AdoptPet, WaitForPet } from "../components/pet/AdoptPet";
 import { AlbumCard, GrowthCard, LatelyCard, TeamCard, factsOf, lookOf } from "../components/pet/PetCards";
 import { EvolveScene, FarewellScene, HatchScene } from "../components/pet/PetScenes";
+import { EggGuide } from "../components/pet/EggGuide";
 import { NamePet } from "../components/pet/NamePet";
 import { ClosetSheet, FeedSheet, RenameForm, ShopSheet } from "../components/pet/PetSheets";
 import { PetStage, type Reaction } from "../components/pet/PetStage";
 import { HealthCard, HealthSheet, InviteCard, JoinCard, RemindersCard, SyncSteps, useStepKey } from "../components/pet/PetConnect";
 import { PlayGame } from "../components/pet/PlayGame";
+import { PointsButton, PointsSheet } from "../components/pet/PetPoints";
 import { speciesInfo, type Food } from "../data/petCatalog";
 import { gameById } from "../data/petGames";
 import { OWN, type PetSound } from "../data/petSounds";
@@ -19,12 +21,13 @@ import { DEMO } from "../lib/mode";
 import { PLAN } from "../lib/plan";
 import { canPick, currentPet, loadPet, myId, petDo, usePet } from "../state/pet";
 import { gameClosed, movePlayed, usePlayground } from "../state/playground";
-import { markPetSeen, usePetSeen } from "../state/seenPet";
+import { useHatchCalls } from "../state/hatchCall";
+import { knowsEgg, markEggKnown, markPetSeen, usePetSeen } from "../state/seenPet";
 import { play, useSounds } from "../state/sound";
 import { isIdle } from "../state/sync";
 import { replayWelcome } from "../state/welcome";
 
-type Open = "feed" | "shop" | "outfits" | "closet" | "settings" | "health" | "play" | null;
+type Open = "feed" | "shop" | "outfits" | "closet" | "settings" | "health" | "play" | "points" | "guide" | null;
 const CUDDLES: AnimId[] = ["happy", "cuddle", "spin"];
 const pick = (list: string[], seed: string | number) => list[Math.floor(seeded(String(seed)) * list.length)];
 
@@ -100,11 +103,32 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const [scene, setScene] = useState<{ from: PetState["stage"]; to: PetState["stage"]; radiant: boolean } | null>(null);
   const { data, real } = usePet();
-  /** "Not now": the egg keeps rocking in its room, and the button below it brings the scene back. */
-  const [later, setLater] = useState(false);
-  // Waits for an open sheet: steps arriving while you set up Apple Health can be what makes the egg ready.
-  const hatching = egg && state.evolveReady && !later && !open;
+  /**
+   * The hatching covers the screen when the egg was ready before you came here, or when the app calls you over
+   * (`useHatchCall`). Getting ready while you're here, it only shakes in its room: tapping it, or the button, starts it.
+   */
+  const [hatchNow, setHatchNow] = useState(state.evolveReady);
+  const calls = useHatchCalls();
+  const heard = useRef(calls);
+  useEffect(() => {
+    if (calls === heard.current) return;
+    heard.current = calls;
+    setHatchNow(true);
+  }, [calls]);
+  useEffect(() => {
+    if (!state.evolveReady) setHatchNow(false);
+  }, [state.evolveReady]);
+  const hatching = egg && state.evolveReady && hatchNow && !open;
   const steps = useStepKey();
+
+  // A new egg explains itself, a moment after you first see it. One that's ready to hatch goes first.
+  const known = knowsEgg(usePetSeen(), pet.id);
+  const newEgg = egg && !state.evolveReady && !known;
+  useEffect(() => {
+    if (!newEgg) return;
+    const t = window.setTimeout(() => setOpen((o) => o ?? "guide"), 700);
+    return () => window.clearTimeout(t);
+  }, [newEgg]);
 
   const life: Life = {
     stage: state.stage,
@@ -167,6 +191,7 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
   };
 
   const onPet = () => {
+    if (egg && state.evolveReady) return setHatchNow(true);
     if (egg) return react({ anim: "hop", ms: lengthOf(look, "hop"), line: pick(LINES.egg, now + Math.random()) }, "knock");
     // A bounce, a cuddle or a twirl, taking turns.
     const anim = CUDDLES[takes.current % CUDDLES.length];
@@ -273,7 +298,7 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
         />
 
         {state.evolveReady && !scene && !hatching && (
-          <Button variant="primary" size="lg" block className="pet-evolve" onClick={egg ? () => setLater(false) : evolve}>
+          <Button variant="primary" size="lg" block className="pet-evolve" onClick={egg ? () => setHatchNow(true) : evolve}>
             {egg ? "The egg is moving! Take a look" : `Something's happening to ${pet.name}!`}
           </Button>
         )}
@@ -296,8 +321,24 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
         <Card size="lg" className="pet-care">
           {egg ? (
             <>
-              <Meter icon="glow" label="Warmth" value={state.progress * 100} color="var(--px-orange)" />
-              <p className="t-secondary">Workouts, rest days and steps keep the egg warm. It can't get hungry yet, so there's no rush.</p>
+              <div className="pet-warmth">
+                <Meter icon="glow" label="Warmth" value={state.progress * 100} color="var(--px-orange)" />
+                <PointsButton onClick={() => setOpen("points")} />
+              </div>
+              <p>
+                {state.evolveReady ? (
+                  <b>Warm enough! Tap the egg to help it hatch.</b>
+                ) : (
+                  <>
+                    Warmth is how close the egg is to hatching.{" "}
+                    <b>
+                      {state.xp} of {state.next!.xp} points
+                    </b>{" "}
+                    so far{together ? ", from both of you" : ""}.
+                  </>
+                )}
+              </p>
+              {!state.evolveReady && <p className="t-secondary">Workouts, steps and rest days warm it up. It can't get hungry yet, so there's no rush.</p>}
             </>
           ) : (
             <>
@@ -323,14 +364,24 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
 
       <div className="pet-side">
         {solo && <InviteCard code={world.home.code} name={pet.name} />}
-        <TeamCard world={world} today={today} onSync={!DEMO && steps.key !== undefined && <SyncSteps connected={!!steps.key} onConnect={() => setOpen("health")} />} />
-        <GrowthCard state={state} look={look} />
+        <TeamCard world={world} state={state} today={today} onInfo={() => setOpen("points")} onSync={!DEMO && steps.key !== undefined && <SyncSteps connected={!!steps.key} onConnect={() => setOpen("health")} />} />
+        <GrowthCard state={state} look={look} onInfo={egg ? undefined : () => setOpen("points")} />
         <LatelyCard world={world} now={now} />
         <AlbumCard world={world} past={past} now={now} today={today} />
       </div>
 
       <FeedSheet open={open === "feed"} onClose={() => setOpen(null)} state={state} look={look} kibble={can.kibble} onFeed={onFeed} onShop={() => setOpen("shop")} />
       <ShopSheet key={open === "outfits" ? "o" : "f"} open={open === "shop" || open === "outfits"} tab={open === "outfits" ? "outfits" : "food"} onClose={() => setOpen(null)} state={state} look={look} today={today} />
+      {open === "guide" && (
+        <EggGuide
+          world={world}
+          onClose={() => {
+            markEggKnown(pet.id);
+            setOpen(null);
+          }}
+        />
+      )}
+      <PointsSheet open={open === "points"} onClose={() => setOpen(null)} together={together} />
       <ClosetSheet open={open === "closet"} onClose={() => setOpen(null)} state={state} look={look} onShop={() => setOpen("outfits")} />
       <Sheet open={open === "settings"} onClose={() => setOpen(null)} eyebrow="Pet settings" label="Pet settings">
         {isNamed(pet) ? (
@@ -347,6 +398,11 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
           <p className="t-secondary">
             {canPick() ? "You get" : `${PLAN.partner} gets`} to name it{egg ? " when it hatches" : ""}.
           </p>
+        )}
+        {egg && (
+          <Button variant="soft" block onClick={() => setOpen("guide")}>
+            How to hatch the egg
+          </Button>
         )}
         {!DEMO && (
           <>
@@ -387,7 +443,7 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
         />
       )}
       {scene && <EvolveScene from={{ ...look, mud: false, stage: scene.from, radiant: false }} to={{ ...look, mud: false, stage: scene.to, radiant: scene.radiant }} pet={pet} onDone={endScene} />}
-      {hatching && <HatchScene pet={currentPet(data)} radiant={state.radiantNext} names={canPick()} onCrack={crack} onLater={() => setLater(true)} onDone={hatched} />}
+      {hatching && <HatchScene pet={currentPet(data)} radiant={state.radiantNext} names={canPick()} onCrack={crack} onLater={() => setHatchNow(false)} onDone={hatched} />}
     </section>
   );
 }

@@ -124,7 +124,7 @@ export function PetStage({ look, state, life, paused, name, line, reaction, onPe
       <button
         type="button"
         className="pet-stage__pet"
-        aria-label={look.stage === "egg" ? "Warm the egg" : `Pet ${name}`}
+        aria-label={look.stage === "egg" ? (state.evolveReady ? "Help the egg hatch" : "Warm the egg") : `Pet ${name}`}
         onClick={onPet}
         style={{ bottom: 2 * scale, transform: `translateX(calc(-50% + ${x * scale}px))`, transition: act.dist ? `transform ${act.ms}ms steps(${act.dist})` : "none" }}
       >

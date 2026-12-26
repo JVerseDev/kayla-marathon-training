@@ -8,6 +8,7 @@ import { played } from "../../lib/petPlays";
 import { CATEGORY } from "../../design-system";
 import { DEMO } from "../../lib/mode";
 import { myId, petDo, setSteps } from "../../state/pet";
+import { PointsButton, PointsToday } from "./PetPoints";
 
 /* ---------- today's team ---------- */
 
@@ -18,7 +19,7 @@ function workoutText(a: Activity | undefined): string {
   return a.result ? `${label} done${a.miles ? ` · ${fmtMi(a.miles)} mi` : ""}` : `${label} to do`;
 }
 
-export function TeamCard({ world, today, onSync, footer }: { world: World; today: string; onSync?: ReactNode; footer?: ReactNode }) {
+export function TeamCard({ world, state, today, onSync, onInfo }: { world: World; state: PetState; today: string; onSync?: ReactNode; onInfo: () => void }) {
   const me = myId();
   const can = myDay(world, me!, today);
   const members = [...world.home.members].sort((a, b) => Number(b.id === me) - Number(a.id === me));
@@ -59,7 +60,7 @@ export function TeamCard({ world, today, onSync, footer }: { world: World; today
         );
       })}
       <StepsForm key={today} date={today} steps={world.activity.find((a) => a.userId === me && a.date === today)?.steps ?? 0} sync={onSync} />
-      {footer}
+      <PointsToday world={world} state={state} onInfo={onInfo} />
     </Card>
   );
 }
@@ -171,14 +172,15 @@ export function LatelyCard({ world, now }: { world: World; now: number }) {
 
 /* ---------- growth & album ---------- */
 
-export function GrowthCard({ state, look }: { state: PetState; look: PetLook }) {
+export function GrowthCard({ state, look, onInfo }: { state: PetState; look: PetLook; onInfo?: () => void }) {
   return (
     <Card size="lg">
       <div className="upnext-head">
         <div>
           <span className="t-eyebrow">Growing up</span>
-          <h2 className="h-card">{state.evolveReady ? "Ready to grow!" : state.next ? `${Math.max(0, state.next.xp - state.xp).toLocaleString()} growth to ${state.next.label.toLowerCase()}` : "Fully grown champion"}</h2>
+          <h2 className="h-card">{state.evolveReady ? (state.stage === "egg" ? "Ready to hatch!" : "Ready to grow!") : state.next ? `${Math.max(0, state.next.xp - state.xp).toLocaleString()} points to ${state.next.label.toLowerCase()}` : "Fully grown champion"}</h2>
         </div>
+        {onInfo && <PointsButton onClick={onInfo} />}
       </div>
       <ol className="pet-path">
         {STAGES.map((s, i) => (
@@ -188,14 +190,6 @@ export function GrowthCard({ state, look }: { state: PetState; look: PetLook }) 
           </li>
         ))}
       </ol>
-      <ul className="pet-how">
-        <li>
-          <PixelItem id="shoe" scale={1} /> Workouts and 10,000-step days make it grow.
-        </li>
-        <li>
-          <PixelItem id="glow" scale={1} /> A steady week raises Glow, which adds up to 25% more growth. Rest days count.
-        </li>
-      </ul>
     </Card>
   );
 }
