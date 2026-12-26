@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Callout, Card, Icon, PixelItem, ProgressBar, Sheet, Spinner, cx, lengthOf, type AnimId } from "../design-system";
 import { AdoptPet, WaitForPet } from "../components/pet/AdoptPet";
 import { AlbumCard, GrowthCard, LatelyCard, TeamCard, factsOf, lookOf } from "../components/pet/PetCards";
-import { EvolveScene, FarewellScene } from "../components/pet/PetScenes";
+import { EvolveScene, FarewellScene, HatchScene } from "../components/pet/PetScenes";
 import { NamePet } from "../components/pet/NamePet";
 import { ClosetSheet, FeedSheet, RenameForm, ShopSheet } from "../components/pet/PetSheets";
 import { PetStage, type Reaction } from "../components/pet/PetStage";
@@ -17,7 +17,7 @@ import type { Life } from "../lib/petLife";
 import { bestOf, gameAfter, gameOn, played } from "../lib/petPlays";
 import { DEMO } from "../lib/mode";
 import { PLAN } from "../lib/plan";
-import { canPick, loadPet, myId, petDo, usePet } from "../state/pet";
+import { canPick, currentPet, loadPet, myId, petDo, usePet } from "../state/pet";
 import { gameClosed, movePlayed, usePlayground } from "../state/playground";
 import { markPetSeen, usePetSeen } from "../state/seenPet";
 import { play, useSounds } from "../state/sound";
@@ -99,7 +99,10 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
   const [open, setOpen] = useState<Open>(null);
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const [scene, setScene] = useState<{ from: PetState["stage"]; to: PetState["stage"]; radiant: boolean } | null>(null);
-  const { data } = usePet();
+  const { data, real } = usePet();
+  /** "Not now": the egg keeps rocking in its room, and the button below it brings the scene back. */
+  const [later, setLater] = useState(false);
+  const hatching = egg && state.evolveReady && !later;
   const steps = useStepKey();
 
   const life: Life = {
@@ -150,11 +153,16 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
     setScene({ from: state.stage, to, radiant: state.radiantNext });
     petDo("evolve", state.radiantNext ? `${to}:radiant` : to);
   };
+  /** Only the first of you really hatches it. For the other one it already happened, and the scene plays all the same. */
+  const crack = () => real?.stage === "egg" && petDo("evolve", state.radiantNext ? "baby:radiant" : "baby");
+  const hatched = (named?: string) => {
+    markPetSeen(pet.id, "baby");
+    if (named) onNamed(named);
+  };
   const onNamed = (name: string) => react({ anim: "happy", ms: 2600, fx: "hearts", line: pick(NAMED, now).replace("{name}", name) }, "named");
-  const endScene = (named?: string) => {
+  const endScene = () => {
     markPetSeen(pet.id, scene!.to);
     setScene(null);
-    if (named) onNamed(named);
   };
 
   const onPet = () => {
@@ -221,7 +229,7 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
           look={look}
           state={state}
           life={life}
-          paused={!!open || !!scene}
+          paused={!!open || !!scene || hatching}
           name={pet.name}
           line={line}
           reaction={reaction}
@@ -263,8 +271,8 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
           }
         />
 
-        {state.evolveReady && !scene && (
-          <Button variant="primary" size="lg" block className="pet-evolve" onClick={evolve}>
+        {state.evolveReady && !scene && !hatching && (
+          <Button variant="primary" size="lg" block className="pet-evolve" onClick={egg ? () => setLater(false) : evolve}>
             {egg ? "The egg is moving! Take a look" : `Something's happening to ${pet.name}!`}
           </Button>
         )}
@@ -383,7 +391,8 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
           onClose={() => (tryOut ? gameClosed() : setOpen(null))}
         />
       )}
-      {scene && <EvolveScene from={{ ...look, mud: false, stage: scene.from, radiant: false }} to={{ ...look, mud: false, stage: scene.to, radiant: scene.radiant }} pet={pet} names={canPick()} onDone={endScene} />}
+      {scene && <EvolveScene from={{ ...look, mud: false, stage: scene.from, radiant: false }} to={{ ...look, mud: false, stage: scene.to, radiant: scene.radiant }} pet={pet} onDone={endScene} />}
+      {hatching && <HatchScene pet={currentPet(data)} radiant={state.radiantNext} names={canPick()} onCrack={crack} onLater={() => setLater(true)} onDone={hatched} />}
     </section>
   );
 }

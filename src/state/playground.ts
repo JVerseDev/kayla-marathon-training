@@ -72,6 +72,12 @@ export function setPet(change: Partial<Wanted>, s = worldState(petStore.get())) 
   save();
 }
 
+/** As if the other person already hatched it, fed it and gave it a name, and this phone hasn't been opened since. */
+export function hatchedElsewhere() {
+  setPet({ stage: "baby" });
+  markPetSeen(petStore.get().pets[0].id, "egg");
+}
+
 export function addCoins(n: number) {
   const { boost } = petStore.get();
   put({ boost: { ...boost, coins: (boost?.coins ?? 0) + n } });

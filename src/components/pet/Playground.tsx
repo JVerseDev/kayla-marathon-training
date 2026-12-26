@@ -10,7 +10,7 @@ import { LIVELY } from "../../lib/petLife";
 import type { WeatherKind } from "../../lib/weather";
 import { usePet } from "../../state/pet";
 import { play, setSound, useSoundOn, wake } from "../../state/sound";
-import { addCoins, emptyCloset, freshDay, ownEverything, partNow, playMove, setPart, setPet, setWeather, startOver, tryGame, usePlayground, type Part } from "../../state/playground";
+import { addCoins, emptyCloset, freshDay, hatchedElsewhere, ownEverything, partNow, playMove, setPart, setPet, setWeather, startOver, tryGame, usePlayground, type Part } from "../../state/playground";
 
 const MOODS: Array<[TestMood, string]> = [
   ["happy", "Happy"],
@@ -135,6 +135,16 @@ export default function Playground() {
                   {egg ? "Make it ready to hatch" : "Make it ready to grow"}
                 </Button>
               )}
+              <Button
+                size="sm"
+                variant="soft"
+                onClick={() => {
+                  location.hash = "#pet";
+                  hatchedElsewhere();
+                }}
+              >
+                Already hatched on the other phone
+              </Button>
             </Group>
             <Group title="Coins" note={state ? `You have ${state.coins.toLocaleString()}. Tap the coins in the room to open the shop.` : undefined}>
               {[100, 1000, 10000].map((n) => (

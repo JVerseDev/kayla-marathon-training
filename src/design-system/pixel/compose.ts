@@ -85,6 +85,12 @@ const RADIANT: Record<SpeciesId, string[]> = {
   bunny: ["bun"],
 };
 
+const brighten = (p: Painter, species: SpeciesId) =>
+  p.px.forEach((k, i) => {
+    const [coat, tone = ""] = k?.split("-") ?? [];
+    if (coat && RADIANT[species].includes(coat)) p.px[i] = `${coat}-r${tone}`;
+  });
+
 const bodyOf = (stage: StageId): BodyId => (stage === "champion" ? "adult" : stage === "egg" ? "baby" : stage);
 
 export function drawPet(look: PetLook, pose: Partial<Pose> = {}): Painter {
@@ -140,13 +146,7 @@ export function drawPet(look: PetLook, pose: Partial<Pose> = {}): Painter {
   arm(p, f, 1, q.right, art.limb);
   p.outline = "ink";
   p.ox = SPRITE_PAD;
-  if (look.radiant) {
-    const coats = RADIANT[look.species];
-    p.px.forEach((k, i) => {
-      const [coat, tone = ""] = k?.split("-") ?? [];
-      if (coat && coats.includes(coat)) p.px[i] = `${coat}-r${tone}`;
-    });
-  }
+  if (look.radiant) brighten(p, look.species);
   p.oy = SPRITE_TOP + q.y;
   if (look.mud) splatter(p);
   if (q.flip !== 1) flipAround(p, q.flip);
@@ -155,6 +155,20 @@ export function drawPet(look: PetLook, pose: Partial<Pose> = {}): Painter {
   // Things that belong on the head land on top of a hat, if there is one.
   drawProps(p, q, f.cx + q.lean, wear.head ? topOf(h) - SPRITE_TOP : a.headTop + q.y + q.head, f.eye + 6 + q.y + q.head);
   return p;
+}
+
+/** Just the head, closed at the neck, and where its top is: for a pet that's still in its shell. */
+export function drawHead(look: PetLook, pose: Partial<Pose> = {}): { head: Painter; top: number } {
+  const q: Pose = { ...BASE, ...pose };
+  const body = bodyOf(look.stage);
+  const f = posed(frameOf(look.species, body), q);
+  const art = SPECIES_ART[look.species];
+  const head = sprite();
+  head.oy = SPRITE_TOP + q.y;
+  head.outline = art.outline ?? "ink";
+  art.head(head, f, q, false);
+  if (look.radiant) brighten(head, look.species);
+  return { head, top: anchorsOf(look.species, body, f).headTop + q.y };
 }
 
 /** First row with a pixel near the middle. */

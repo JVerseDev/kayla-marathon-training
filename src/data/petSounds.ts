@@ -1,4 +1,5 @@
 import type { StageId } from "../design-system/pixel/compose";
+import { HATCH, hatchAt } from "../design-system/pixel/hatch";
 import type { AnimId } from "../design-system/pixel/motion";
 import type { SpeciesId } from "../design-system/pixel/species";
 import type { GameId } from "./petGames";
@@ -127,6 +128,25 @@ for (let t = 1200, gap = 340; t < 3300; gap = Math.max(60, gap * 0.82)) FLICKER.
 export const FLASH = 3.3;
 const sparkle: Tone[] = run(FLASH, 0.05, [7, 8, 10], 0.2, { vol: 0.6 });
 
+/** Follows the pictures (`HATCH`): three knocks, a peek, a shy lid, pop, its very first word, and a hop out of the shell. */
+const hatchSound = (who: Who): Part[] => {
+  const { cracks, lid, shut, pop, word, out } = HATCH;
+  const at = (frame: number, wait = 0) => hatchAt(frame) + wait;
+  return [
+    ...cracks.flatMap((c, i) => [...knock(at(c, 0.01), 620 - i * 40, 0.6 + i * 0.1), ...[0.05, 0.11, 0.16, 0.24, 0.29].slice(0, 2 + i).flatMap((wait) => crack(at(c, wait), 0.55 + i * 0.12))]),
+    { at: at(lid), len: 0.22, hz: [300, 460], wave: "sine", hold: true, vol: 0.3 },
+    ...run(at(lid, 0.32), 0.14, [5, 7], 0.2, { vol: 0.28 }),
+    ...knock(at(shut), 520, 0.5),
+    { at: at(pop), len: 0.12, hz: [280, 800], wave: "sine", vol: 0.9 },
+    ...[0, 0.04, 0.09].flatMap((wait) => crack(at(pop, wait), 0.7)),
+    ...run(at(pop, 0.1), 0.05, [5, 7, 8, 10], 0.2, { vol: 0.45 }),
+    ...voiceOf(who).map((p) => ({ ...p, at: at(word) + p.at!, vol: (p.vol ?? 1) * 0.8 })),
+    ...[0, 0.06, 0.11, 0.19].flatMap((wait) => crack(at(out, wait), 0.7)),
+    { at: at(out, 0.05), len: 0.12, hz: [300, 590], wave: "sine", vol: 0.5 },
+    { at: at(out + 3), len: 0.1, hz: [440, 300], wave: "chip", vol: 0.4 },
+  ];
+};
+
 /** Mallets: one phrase to be proud of, two seconds long. */
 const PHRASE: Array<[beat: number, n: number, len: number]> = [[0, 0, 0.3], [1, 2, 0.3], [2, 3, 0.3], [3, 5, 0.5], [5, 4, 0.3], [6, 5, 0.3], [7, 7, 0.9]];
 const BEAT = 0.145;
@@ -161,7 +181,7 @@ export const SOUNDS: Record<SoundId, Sound> = {
     },
   },
 
-  hatching: { level: LOUD.scene, takes: 1, parts: () => [...[0.25, 0.62, 0.7, 1.1, 1.2, 1.55, 1.8, 1.88, 2.15, 2.35, 2.45, 2.62, 2.75, 2.83, 2.95, 3.03, 3.1, 3.17].flatMap((t, i) => crack(t, 0.35 + i * 0.035)), ...FLICKER.map((at, i): Tone => ({ at, len: 0.2, hz: climb(Math.floor(i / 3)), vol: 0.12 + i * 0.014 })), ...sparkle] },
+  hatching: { level: LOUD.scene, parts: hatchSound },
   growing: { level: LOUD.scene, parts: () => [...FLICKER.map((at, i): Tone => ({ at, len: 0.24, hz: climb(i < 6 ? i : i % 2 ? 4 : 5), vol: 0.22 + i * 0.026 })), ...sparkle] },
   tune: { level: LOUD.scene + 1, parts: () => [...PHRASE.map(([b, n, len]): Tone => ({ at: b * BEAT, len, hz: note(n), wave: "chip" })), ...PHRASE.slice(3).map(([b, n, len]): Tone => ({ at: b * BEAT, len, hz: note(n - 2), vol: 0.35 })), { at: 3 * BEAT, len: 0.6, hz: note(-5), vol: 0.45 }, { at: 7 * BEAT, len: 1, hz: note(-5), vol: 0.45 }] },
   /** A music box, running down. */
@@ -170,7 +190,8 @@ export const SOUNDS: Record<SoundId, Sound> = {
   yawn: { level: LOUD.own, vary: 0.05, parts: (who) => say(who, { at: 0.51, say: [290, 400, 330, 190], len: 1, mouth: [[330, 900], [720, 1150], [760, 1150], [380, 850]], breath: 0.3 }) },
   stretch: { level: LOUD.own, vary: 0.05, parts: (who) => say(who, { at: 0.4, say: [260, 370, 240], len: 0.62, mouth: [[300, 900], [420, 1000], [300, 900]], breath: 0.2 }) },
   hiccup: { level: LOUD.own, vary: 0.05, parts: (who) => say(who, { at: 0.22, say: [330, 720], len: 0.075, mouth: [[480, 1100], [700, 1300]] }, { at: 1.21, say: [320, 660], len: 0.07, mouth: [[480, 1100], [700, 1300]], vol: 0.8 }) },
-  sigh: { level: LOUD.own, vary: 0.05, parts: (who) => [...say(who, { at: 0.72, say: [270, 180], len: 0.6, mouth: [[420, 950], [330, 850]], breath: 0.75 }), { at: 0.75, len: 0.55, air: [400, 1300], swell: true, vol: 0.5 }] },
+  /** A soft "hmmm" that sinks: only round tones, because breath at this pitch sounds like static. */
+  sigh: { level: LOUD.own - 1, vary: 0.05, parts: (who) => say(who, { at: 0.72, hz: [400, 430, 360, 290, 255], len: 0.66, wave: "sine", hold: true }, { at: 0.72, hz: [800, 860, 720, 580, 510], len: 0.5, wave: "sine", hold: true, vol: 0.14 }) },
   tummy: { level: LOUD.own, vary: 0.08, parts: () => [{ at: 0.4, say: [170, 230, 150, 215, 140], len: 0.6, mouth: [[420, 850], [520, 900], [400, 800]], snort: 0.55 }] },
   tap: { level: LOUD.own + 1, vary: 0.04, parts: () => [...knock(0.24, 860), ...knock(0.72, 860, 0.9), ...knock(1.32, 780, 0.8)] },
 

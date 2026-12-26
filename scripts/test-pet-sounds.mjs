@@ -79,7 +79,7 @@ function starts(x) {
 const STAGES = ["baby", "junior", "adult", "champion"];
 const adult = { species: "golden", stage: "adult" };
 /** These depend on who is speaking. */
-const PERSONAL = ["voice", "hush", "named"];
+const PERSONAL = ["voice", "hush", "named", "hatching"];
 const SIZED = ["nope", "yawn", "stretch", "hiccup", "sigh"];
 const ids = Object.keys(S.SOUNDS);
 const everyone = SPECIES_IDS.flatMap((species) => STAGES.map((stage) => ({ species, stage })));
@@ -111,7 +111,7 @@ if (process.argv[2]) for (const s of all.filter((x) => !x.take)) console.log(`  
 
 /* ---------- every sound ---------- */
 
-const LONG = { growing: 4.2, hatching: 4.2, tune: 2.4, bye: 4.8, bath: 2.8, eat: 2.1, yum: 2.7, named: 1.6, bell: 1, home: 1.3, yawn: 1.6, sigh: 1.5, hiccup: 1.4, tap: 1.5, stretch: 1.2, tummy: 1.1, wind: 1, gift: 0.9, best: 1.2, end: 1 };
+const LONG = { growing: 4.2, hatching: 6.2, tune: 2.4, bye: 4.8, bath: 2.8, eat: 2.1, yum: 2.7, named: 1.6, bell: 1, home: 1.3, yawn: 1.6, sigh: 1.5, hiccup: 1.4, tap: 1.5, stretch: 1.2, tummy: 1.1, wind: 1, gift: 0.9, best: 1.2, end: 1 };
 const list = (test, say) => all.filter(test).map((s) => `${s.name}: ${say(s)}`);
 ok("every sound can be made", all.filter((s) => s.x.some((v) => !Number.isFinite(v)) || s.peak < 0.01).map((s) => s.name));
 ok("no sound is longer than it should be", list((s) => s.secs > (LONG[s.id] ?? 0.72), (s) => s.secs.toFixed(2) + "s"));
@@ -159,6 +159,26 @@ ok("eight different voices", (() => {
 })());
 ok("a pet that's had enough answers shorter and softer", everyone.filter((w) => one("hush", w).secs > one("voice", w).secs * 0.75 || one("hush", w).loud > one("voice", w).loud - 2).map((w) => w.species + " " + w.stage));
 
+/** How much of it repeats itself, 0–1, at its roughest moment that you can still hear: a hum is 1, static is near 0. */
+function smooth({ x }) {
+  const n = Math.round(RATE * 0.025);
+  const loud = (i) => Math.sqrt(x.slice(i, i + n).reduce((a, v) => a + v * v, 0) / n);
+  const spots = Array.from({ length: Math.floor((x.length - n * 2) / n) }, (_, i) => i * n);
+  const most = Math.max(...spots.map(loud));
+  return Math.min(...spots.filter((i) => loud(i) > most * 0.3).map((i) => {
+    let best = 0;
+    for (let lag = 14; lag < RATE / 90; lag++) {
+      let [ab, aa, bb] = [0, 0, 0];
+      for (let k = 0; k < n; k++) (ab += x[i + k] * x[i + k + lag]), (aa += x[i + k] ** 2), (bb += x[i + k + lag] ** 2);
+      best = Math.max(best, ab / Math.sqrt(aa * bb + 1e-12));
+    }
+    return best;
+  }));
+}
+const soft = ["sigh", "yawn", "stretch", "hiccup"].flatMap((id) => STAGES.map((stage) => [`${id} ${stage}`, smooth(one(id, { species: "golden", stage }))]));
+console.log("     how smooth, 0 to 1: " + soft.map(([n, v]) => `${n} ${v.toFixed(2)}`).join(", "));
+ok("what it does by itself is smooth, never static", soft.filter(([n, v]) => v < (n.startsWith("sigh") ? 0.9 : 0.5)).map(([n, v]) => `${n} ${v.toFixed(2)}`));
+
 /* ---------- in time with what you see ---------- */
 
 /** Seconds at which `anim` shows a frame that passes `test`, first frame of each stretch. */
@@ -172,6 +192,16 @@ const chews = when("eat", (f) => f.mouth === "chew");
 ok("four crunches, one for each chew", near(S.CHEWS, chews, 0.001) ? [] : [both(S.CHEWS, chews)]);
 const wet = moveOf(adult, "bath").frames.flatMap((f, i) => (f.prop ? [(i * moveOf(adult, "bath").ms) / 1000] : []));
 ok("a splash for every shake", near(S.SHAKES, wet, 0.001) ? [] : [both(S.SHAKES, wet)]);
+{
+  const { HATCH, hatchAt } = await load("design-system/pixel/hatch.ts");
+  const energy = (x, from, to) => x.slice(Math.max(0, Math.round(from * RATE)), Math.round(to * RATE)).reduce((a, v) => a + v * v, 0) / (to - from);
+  const moments = Object.entries({ "second crack": HATCH.cracks[1], "third crack": HATCH.cracks[2], lid: HATCH.lid, pop: HATCH.pop, "first word": HATCH.word, "out it hops": HATCH.out });
+  ok("hatching: every moment is heard when it's seen", SPECIES_IDS.flatMap((species) => {
+    const { x } = one("hatching", { species, stage: "baby" });
+    return moments.filter(([, f]) => energy(x, hatchAt(f), hatchAt(f) + 0.15) < 2 * energy(x, hatchAt(f) - 0.08, hatchAt(f))).map(([name]) => `${species}: ${name}`);
+  }));
+  ok("hatching: over before the tune starts", everyone.filter((w) => lengthOfSound(S.SOUNDS.hatching.parts(w)) > hatchAt(HATCH.end) + 0.05).map((w) => w.species + " " + w.stage));
+}
 const has = (id) => (f) => [f.prop].flat().some((p) => p?.id === id);
 const seen = { hiccup: when("hiccup", has("hic")), tap: moveOf({ species: "golden", stage: "egg" }, "tap").frames.flatMap((f, i, a) => (has("tap")(f) && !(i && has("tap")(a[i - 1])) ? [(i * 120) / 1000] : [])) };
 for (const id of ["hiccup", "tap"]) ok(`${id}: heard when it's seen`, near(starts(one(id).x), seen[id]) ? [] : [both(starts(one(id).x), seen[id])]);

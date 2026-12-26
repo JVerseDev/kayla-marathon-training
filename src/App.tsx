@@ -16,6 +16,7 @@ import { GardenView } from "./views/GardenView";
 import { PetView } from "./views/PetView";
 import { PetFace, petBadge } from "./components/pet/PetTab";
 import { usePet, usePetKeeper, type PetView as PetInfo } from "./state/pet";
+import { useHatchCall } from "./state/hatchCall";
 import { useToday } from "./state/useToday";
 import { useTheme } from "./state/useTheme";
 import { useWelcome } from "./state/welcome";
@@ -64,6 +65,7 @@ export default function App() {
   const pet = usePet();
   usePetKeeper(pet);
   const welcome = useWelcome(pet, route, sheet !== null);
+  useHatchCall(pet, route, welcome.pending || sheet !== null);
 
   useEffect(() => {
     const on = () => {

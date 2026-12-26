@@ -1,6 +1,6 @@
 import { createStore } from "./store";
 
-/** Pet scenes already watched on this device: `{ [petId]: stage id, or "bye" }`. Each person gets to see each one once. */
+/** Pet scenes already watched on this device (never saved to the account, so watching it on one phone leaves it to be watched on the other): `{ [petId]: stage id, or "bye" }`. Each person gets to see each one once. */
 const KEY = "sfm27.pet.seen.v1";
 const read = (): Record<string, string> => {
   try {
@@ -11,6 +11,8 @@ const read = (): Record<string, string> => {
 };
 const store = createStore<Record<string, string>>(read());
 export const usePetSeen = () => store.use();
+/** This phone hasn't shown the egg hatching yet. */
+export const missedHatching = (seen: Record<string, string>, petId: string) => (seen[petId] ?? "egg") === "egg";
 export function markPetSeen(petId: string, what: string) {
   store.set({ ...store.get(), [petId]: what });
   try {

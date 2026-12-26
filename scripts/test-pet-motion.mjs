@@ -37,6 +37,31 @@ ok("resting loops are long and uneven, so they don't look like loops", STAGES.sl
   return lengthOf({ species: "golden", stage: s }, "idle") < 6000 || new Set(blinks.map((b, i) => (blinks[(i + 1) % blinks.length] - b + frames.length) % frames.length)).size < 2;
 }));
 
+/* ---------- hatching ---------- */
+
+{
+  const { HATCH, hatchFrames, brokenShell } = await load("design-system/pixel/hatch.ts");
+  const count = (p, ...keys) => p.px.filter((k) => keys.includes(k)).length;
+  const px = (p) => p.px.join();
+  const all = SPECIES_IDS.flatMap((species) => [false, true].map((radiant) => ({ species, radiant, f: hatchFrames(species, radiant) })));
+  const bad = (test) => all.filter((a) => test(a)).map((a) => a.species + (a.radiant ? " radiant" : ""));
+  const { cracks, lid, shut, pop, out, end } = HATCH;
+  ok("hatching: all in order, and over in six seconds", cracks[0] === 0 && [...cracks, lid, shut, pop, HATCH.word, out, end].every((v, i, a) => !i || v > a[i - 1]) && end * HATCH.ms <= 6000 ? [] : [""]);
+  ok("hatching: a still picture is held at the end, so it never starts over", bad(({ f }) => f.length < end + 2 || f.slice(end - 1).some((p) => px(p) !== px(f[f.length - 1]))));
+  ok("hatching: every knock moves the egg", bad(({ f }) => cracks.some((c) => px(f[c]) === px(f[c + 1]) || px(f[c + 1]) === px(f[c + 2]))));
+  const crackAt = (species, i) => count(drawPet({ species, stage: "egg" }, { crack: i }), "ink");
+  ok("hatching: each crack is longer than the last", SPECIES_IDS.filter((s) => ![1, 2, 3].every((i) => crackAt(s, i) > crackAt(s, i - 1))));
+  // Two white eyes in a dark gap, and none of the coat that would give it away.
+  ok("hatching: two eyes look out before you see who it is", bad(({ f, species }) => count(f[lid + 4], "white") - count(drawPet({ species, stage: "egg" }), "white") < 8));
+  ok("hatching: nobody shows until it pops out", bad(({ f }) => f.slice(0, pop).some((p) => count(p, "blush", "tongue", "snout") > 0)));
+  ok("hatching: ends as the little one, with its shell on the floor", bad(({ species, radiant, f }) => {
+    const baby = drawPet({ species, stage: "baby", radiant }, { eyes: "happy" });
+    const shell = brokenShell(species);
+    return baby.px.some((k, i) => k && k !== f[end].px[i]) || shell.px.some((k, i) => k && !baby.px[i] && k !== f[end].px[i]);
+  }));
+  ok("hatching: nothing is cut off at the sides or the floor", bad(({ f }) => f.some((p) => p.px.some((k, i) => k && k !== "white" && (i % p.w === 0 || i % p.w === p.w - 1 || i >= p.w * (SPRITE_TOP + 43))))));
+}
+
 /* ---------- drawing: all animals × stages × movements ---------- */
 
 const box = (p) => {

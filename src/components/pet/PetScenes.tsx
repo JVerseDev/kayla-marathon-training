@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Button, PixelItem, PixelSprite, PixelStrip, customStrip, lengthOf, type AnimId, type PetLook, type StageId } from "../../design-system";
-import { drawPet } from "../../design-system/pixel/compose";
+import { Button, HATCH, PixelItem, PixelSprite, PixelStrip, brokenShell, customStrip, hatchAt, hatchFrames, lengthOf, type AnimId, type PetLook, type StageId } from "../../design-system";
 import { fmtMi } from "../../lib/dates";
 import { speciesInfo } from "../../data/petCatalog";
 import { STAGES, isNamed, seeded, type PetRow } from "../../lib/pet";
 import { PLAN } from "../../lib/plan";
-import { play } from "../../state/sound";
+import { play, prepare } from "../../state/sound";
 import { NamePet } from "./NamePet";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -38,6 +37,8 @@ function Scene({ label, canClose, onClose, children, tone }: { label: string; ca
 
 /** Screens lower than this get a smaller pet. pet.css knows it too. */
 const SHORT = 720;
+/** Smaller on short phones, so the name and its button fit under it. */
+const useSceneScale = () => useState(() => (window.innerHeight < SHORT ? 4 : 6))[0];
 const STAGE_LINE: Record<StageId, string> = {
   egg: "",
   baby: "Hello, world! Feed it a little every day and give it plenty of cuddles.",
@@ -49,13 +50,10 @@ const STAGE_LINE: Record<StageId, string> = {
 /**
  * Evolution: the old shape flickers into the new one, a flash, then the reveal.
  * 0 ms wobble · 1200 flicker, getting faster · 3300 flash · 3500 reveal + confetti.
- * Hatching ends with its name: whoever chose the pet gives it one (`onDone` hears which), the other person sees who will.
  */
-export function EvolveScene({ from, to, pet, names, onDone }: { from: PetLook; to: PetLook; pet: PetRow; names: boolean; onDone: (named?: string) => void }) {
+export function EvolveScene({ from, to, pet, onDone }: { from: PetLook; to: PetLook; pet: PetRow; onDone: () => void }) {
   const { name } = pet;
-  const close = () => onDone();
-  // Smaller on short phones, so the name and its button fit under it.
-  const [scale] = useState(() => (window.innerHeight < SHORT ? 4 : 6));
+  const scale = useSceneScale();
   const [step, setStep] = useState<"build" | "flash" | "reveal">(() => (reduced() ? "reveal" : "build"));
   const [showNew, setShowNew] = useState(false);
   useEffect(() => {
@@ -73,26 +71,16 @@ export function EvolveScene({ from, to, pet, names, onDone }: { from: PetLook; t
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const label = STAGES.find((s) => s.id === to.stage)!.label;
-  const hatch = from.stage === "egg";
-  const egg = useMemo(
-    () =>
-      hatch &&
-      // Rocks harder and harder while the crack runs around it and light comes out.
-      customStrip(`hatch:${from.species}`, 100, () =>
-        Array.from({ length: 18 }, (_, i) => drawPet(from, { turn: (i % 2 ? 1 : -1) * (i > 11 ? 2 : 1), crack: Math.min(3, Math.ceil(i / 5)), lit: i > 5 && i % 6 > 2 ? 1 : 0, squash: i % 6 === 5 ? 2 : 0, y: i > 11 && i % 6 === 0 ? -2 : 0 })),
-      ),
-    [hatch, from.species],
-  );
   const done = step === "reveal";
   // Two sounds: one while it changes (its last notes are the flash), one for the new pet.
   const sounds = useRef<Array<() => void>>([]);
   useEffect(() => {
-    if (step !== "flash") sounds.current.push(play(step === "reveal" ? "tune" : hatch ? "hatching" : "growing", { who: to }));
+    if (step !== "flash") sounds.current.push(play(step === "reveal" ? "tune" : "growing", { who: to }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
   useEffect(() => () => sounds.current.forEach((stop) => stop()), []);
   return (
-    <Scene label={hatch ? "The egg is hatching" : `${name} is growing`} canClose={done} onClose={close} tone="night">
+    <Scene label={`${name} is growing`} canClose={done} onClose={onDone} tone="night">
       <div className="pet-scene__art" data-step={step}>
         {done ? (
           <>
@@ -103,38 +91,123 @@ export function EvolveScene({ from, to, pet, names, onDone }: { from: PetLook; t
           </>
         ) : (
           <span className={showNew ? "pet-scene__shape" : step === "build" ? undefined : "pet-scene__shape"}>
-            {egg && !showNew ? <PixelStrip strip={egg} scale={scale} /> : <PixelSprite look={showNew ? to : from} scale={scale} still={showNew} />}
+            <PixelSprite look={showNew ? to : from} scale={scale} still={showNew} />
           </span>
         )}
       </div>
       <div className="pet-scene__text" aria-live="polite">
-        {done && hatch ? (
-          <>
-            <h2>{isNamed(pet) ? `${name} hatched!` : "It hatched!"}</h2>
-            <p>{names || isNamed(pet) ? STAGE_LINE.baby : `A baby ${speciesInfo(pet.species).name.toLowerCase()}! ${PLAN.partner} gets to name it.`}</p>
-            {to.radiant && <p className="pet-scene__radiant">✨ Radiant coat, for training so consistently</p>}
-            {names ? (
-              <NamePet pet={pet} onNamed={onDone} />
-            ) : (
-              <Button variant="primary" size="lg" onClick={close}>
-                {isNamed(pet) ? `Hi, ${name}!` : "Hi, little one!"}
-              </Button>
-            )}
-          </>
-        ) : done ? (
+        {done ? (
           <>
             <h2>{to.stage === "champion" ? `${name} is a champion!` : `${name} is ${to.stage === "adult" ? "all grown up" : `a ${label.toLowerCase()} now`}!`}</h2>
             <p>{STAGE_LINE[to.stage]}</p>
             {to.radiant && <p className="pet-scene__radiant">✨ Radiant coat, for training so consistently</p>}
-            <Button variant="primary" size="lg" onClick={close}>
+            <Button variant="primary" size="lg" onClick={onDone}>
               Amazing!
             </Button>
           </>
         ) : (
-          <h2>{hatch ? "The egg is cracking…" : `${name} feels tingly…`}</h2>
+          <h2>{`${name} feels tingly…`}</h2>
         )}
       </div>
       {step === "flash" && <div className="pet-scene__flash" />}
+    </Scene>
+  );
+}
+
+/** What's said while the shell breaks, from which picture on (see `HATCH`). */
+const HATCH_LINES: Array<[from: number, line: string]> = [
+  [0, "The egg is cracking…"],
+  [HATCH.lid + 2, "Who's in there?"],
+  [HATCH.shut, "Oh! A bit shy…"],
+  [HATCH.pop, "Peekaboo!"],
+];
+
+/**
+ * Hatching. The egg waits for a tap (without one, phones stay silent), then breaks open and the little one climbs out
+ * (`hatchFrames`). It ends with its name: whoever chose the pet gives it one (`onDone` hears which), the other person sees
+ * who will. Each phone plays it once, however long after the other one. `onCrack`: it has begun.
+ */
+export function HatchScene({ pet, radiant, names, onCrack, onLater, onDone }: { pet: PetRow; radiant: boolean; names: boolean; onCrack: () => void; onLater: () => void; onDone: (named?: string) => void }) {
+  const { species, name } = pet;
+  const scale = useSceneScale();
+  const [step, setStep] = useState<"wait" | "open" | "out">("wait");
+  const [line, setLine] = useState(0);
+  const baby: PetLook = { species, stage: "baby", radiant };
+  // Drawn before the tap, so it answers right away.
+  const [strip, shell] = useMemo(
+    () => [customStrip(`hatch:${species}:${radiant}`, HATCH.ms, () => hatchFrames(species, radiant)), customStrip(`shell:${species}`, 0, () => [brokenShell(species)])],
+    [species, radiant],
+  );
+  const sounds = useRef<Array<() => void>>([]);
+  const say = (id: "hatching" | "tune") => sounds.current.push(play(id, { who: { species, stage: "baby" } }));
+  useEffect(() => {
+    prepare(["hatching", "tune"], { species, stage: "baby" });
+    return () => sounds.current.forEach((stop) => stop());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const tap = () => {
+    if (step !== "wait") return;
+    onCrack();
+    const calm = reduced();
+    say(calm ? "tune" : "hatching");
+    setStep(calm ? "out" : "open");
+  };
+  useEffect(() => {
+    if (step !== "open") return;
+    const ts = HATCH_LINES.map(([from], i) => window.setTimeout(() => setLine(i), hatchAt(from) * 1000));
+    ts.push(
+      window.setTimeout(() => {
+        setStep("out");
+        say("tune");
+      }, hatchAt(HATCH.end) * 1000),
+    );
+    return () => ts.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+  const out = step === "out";
+  return (
+    <Scene label="The egg is hatching" canClose={step !== "open"} onClose={() => (out ? onDone() : onLater())} tone="night">
+      <div className="pet-scene__art">
+        {(out || line === HATCH_LINES.length - 1) && <Confetti />}
+        {step === "wait" ? (
+          <button type="button" className="pet-scene__egg" onClick={tap} aria-label="Tap the egg to help it hatch">
+            <PixelSprite look={{ species, stage: "egg" }} anim="hatching" scale={scale} />
+          </button>
+        ) : step === "open" ? (
+          <PixelStrip strip={strip} scale={scale} />
+        ) : (
+          <>
+            <PixelStrip strip={shell} scale={scale} className="pet-scene__shell" />
+            <Debut look={baby} scale={scale} />
+          </>
+        )}
+      </div>
+      <div className="pet-scene__text" aria-live="polite">
+        {step === "wait" ? (
+          <>
+            <h2>It's time!</h2>
+            <p>Someone wants to come out. Tap the egg to help.</p>
+            <Button variant="ghost" onClick={onLater}>
+              Not now
+            </Button>
+          </>
+        ) : step === "open" ? (
+          <h2>{HATCH_LINES[line][1]}</h2>
+        ) : (
+          <>
+            <h2>{isNamed(pet) ? `${name} hatched!` : "It hatched!"}</h2>
+            <p>{names || isNamed(pet) ? STAGE_LINE.baby : `A baby ${speciesInfo(species).name.toLowerCase()}! ${PLAN.partner} gets to name it.`}</p>
+            {radiant && <p className="pet-scene__radiant">✨ Radiant coat, for training so consistently</p>}
+            {names ? (
+              <NamePet pet={pet} onNamed={onDone} />
+            ) : (
+              <Button variant="primary" size="lg" onClick={() => onDone()}>
+                {isNamed(pet) ? `Hi, ${name}!` : "Hi, little one!"}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
     </Scene>
   );
 }

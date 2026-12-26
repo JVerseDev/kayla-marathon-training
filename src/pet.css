@@ -154,6 +154,12 @@ button.pet-tag:first-child { flex-direction: column; align-items: flex-start; ga
 .pet-scene__art[data-step="build"] { animation: pet-shake 420ms steps(4) infinite; }
 @keyframes pet-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @keyframes pet-reveal { from { transform: scale(0.6); } }
+/* The egg is a button; the shell stays behind on the floor while the little one shows off. */
+.pet-scene__egg { padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; -webkit-tap-highlight-color: transparent; }
+.pet-scene__shell { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
+.pet-scene__shell ~ * { position: relative; }
+.pet-scene--night .ds-btn--ghost { color: var(--px-white); }
+.pet-scene--night .ds-btn--ghost:hover { background: color-mix(in srgb, var(--px-white) 14%, transparent); }
 .pet-scene__text { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; min-height: 190px; width: 100%; max-width: 420px; }
 .pet-scene__text h2 { font-family: var(--font-pixel); font-weight: 600; font-size: var(--fs-2xl); line-height: 1.15; }
 .pet-scene__text p { font-weight: 700; }
