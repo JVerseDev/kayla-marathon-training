@@ -1,4 +1,5 @@
 import { friendlyError, supabase } from "../lib/supabase";
+import { currentUserId } from "./session";
 
 /**
  * Apple Health → steps. A web app can't read Apple Health, so an Apple Shortcut sends the day's
@@ -31,4 +32,11 @@ export async function newStepKey(): Promise<string> {
   const r = await supabase.rpc("new_step_key");
   check(r.error);
   return r.data as string;
+}
+/** Starts over: removes the key, so the old Shortcut stops working. Steps already saved stay. */
+export async function resetStepKey(): Promise<void> {
+  const uid = currentUserId();
+  if (!uid) throw new Error("You're signed out. Sign in and try again.");
+  const r = await supabase.from("step_keys").delete().eq("user_id", uid);
+  check(r.error);
 }

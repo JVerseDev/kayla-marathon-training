@@ -17,6 +17,7 @@ const F = await load("/src/lib/games/fetch.ts");
 const R = await load("/src/lib/games/drop.ts");
 const T = await load("/src/lib/games/trail.ts");
 const { GAMES } = await load("/src/data/petGames.ts");
+const { GAME_SOUNDS, note, stepUp } = await load("/src/data/petSounds.ts");
 const { iso, addDays, parseISO } = await load("/src/lib/dates.ts");
 const { seeded } = await load("/src/lib/seeded.ts");
 
@@ -360,6 +361,31 @@ for (const { id, name } of GAMES.filter((g) => !only || only.includes(g.id))) {
     const all = by(k);
     row[k] = { treats: mean(all.map((s) => s.treats)), coins: mean(all.map((s) => G.coinsFor(s.treats))), secs: mean(all.map((s) => s.t)) };
   }
+  // What the rules ask to be heard, the way the screen would collect it.
+  const rounds = seeds.slice(0, 12).flatMap((d) => ["beginner", "practiced"].map((k) => {
+    const game = G.RULES[id];
+    const s = game.start(d);
+    const p = PLAYERS[id](SKILL[k], luck(d + k + "ears"));
+    const heard = [];
+    while (!s.over && s.t < 60) game.step(s, p(s)), heard.push(...s.cues.splice(0).map(([sound, step]) => ({ sound, step, at: s.t })));
+    const n = (sound) => heard.filter((h) => h.sound === sound).length;
+    return { s, heard, n };
+  }));
+  const sounds = new Set(rounds.flatMap((r) => r.heard.map((h) => h.sound)));
+  ok(`${name}: every sound it has is used, and no other`, GAME_SOUNDS[id].every((x) => sounds.has(x)) && [...sounds].every((x) => GAME_SOUNDS[id].includes(x)), [...sounds].join(" "));
+  const adds = {
+    dash: ({ s, n }) => n("oops") === 3 - s.hearts && n("treat") <= s.treats && n("treat") > 0,
+    balloon: ({ s, n }) => n("oops") === 3 - s.hearts && n("treat") <= s.treats,
+    drop: ({ s, n }) => n("oops") === 3 - s.hearts && n("treat") <= s.treats && n("treat") > 0,
+    stack: ({ s, n }) => n("plop") + n("perfect") === s.cakes.length - 1 && n("oops") === Number(s.over),
+    // Dances get one move longer each time, starting with two: 2 + 3 + 4 … treats. The last one may still be waiting for its chime.
+    copycat: ({ s, n }) => n("oops") === 3 - s.hearts && [n("roll"), n("roll") + 1].some((k) => (k * (k + 3)) / 2 === s.treats),
+    fetch: ({ n }) => n("throw") === 6 && n("catch") + n("perfect") + n("plop") === 6,
+    trail: ({ s, n }) => !s.over || n("solved") === 3,
+  }[id];
+  ok(`${name}: one sound for each thing that happens`, rounds.every(adds), rounds.filter((r) => !adds(r)).length + " rounds");
+  // On the trail every step is your own finger moving, and only a soft tick.
+  ok(`${name}: no note is too high, and it never gets busy`, rounds.every((r) => r.heard.every((h) => note(0) * stepUp(h.sound, h.step) <= note(6) + 1) && r.heard.length / r.s.t < (id === "trail" ? 7 : 4.5)), Math.max(...rounds.map((r) => r.heard.length / r.s.t)).toFixed(1) + " a second");
   row.wild = mean(seeds.map((d) => G.coinsFor(round(id, d, WILD(), 60).treats)));
   row.nothing = mean(seeds.map((d) => G.coinsFor(round(id, d, NOTHING(), 60).treats)));
   report.push(row);

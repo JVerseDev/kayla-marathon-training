@@ -1,4 +1,4 @@
-import { EARLY, STEP, base, clean, dice, ouch, ramp, win, type Base, type Dice, type Game } from "./core";
+import { EARLY, STEP, base, clean, cue, dice, ouch, ramp, win, type Base, type Dice, type Game } from "./core";
 
 /** Treat Dash. The pet runs by itself; a tap hops, holding jumps higher. */
 export const DASH = {
@@ -119,6 +119,7 @@ export const dash: Game<DashState> = {
       s.vy = DASH.jump;
       s.held = DASH.hold;
       s.want = 0;
+      cue(s, "hop");
     }
     s.want -= STEP;
     if (!i.held) s.held = 0;

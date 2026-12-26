@@ -365,6 +365,20 @@ function scoreDays(home: Home, activity: Activity[], free: Set<string>, from: st
 
 const CARE: EventKind[] = ["feed", "pet", "bath", "play"];
 
+/**
+ * The pet as a phone sees it that hasn't shown the hatching yet: still an egg, ready to go, whatever the other person
+ * already did with it. So nobody finds out who's inside, or its name, from a tab icon.
+ */
+export function stillEgg(world: World, now: number, today: string): { world: World; state: PetState } {
+  const mine = (e: PetEvent) => e.petId === world.pet.id;
+  const hatched = world.events.find((e) => mine(e) && e.kind === "evolve" && e.item?.startsWith("baby"));
+  const state = petState({ ...world, events: world.events.filter((e) => !(mine(e) && e.kind === "evolve")) }, now, today);
+  return {
+    world: { ...world, pet: { ...world.pet, name: LITTLE_ONE }, events: world.events.filter((e) => !(mine(e) && (e.kind === "evolve" || CARE.includes(e.kind)))) },
+    state: { ...state, evolveReady: true, progress: 1, radiantNext: !!hatched?.item?.endsWith(":radiant") },
+  };
+}
+
 export function petState({ home, pet, events, activity, boost }: World, now: number, today: string): PetState {
   const all = [...events].sort((a, b) => ms(a.at) - ms(b.at) || (a.id < b.id ? -1 : 1)).filter((e) => ms(e.at) <= now + 5 * 60000);
   const mine = all.filter((e) => e.petId === pet.id);

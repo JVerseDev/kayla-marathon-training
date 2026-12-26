@@ -1,4 +1,4 @@
-import { FIELD, STEP, base, dice, pop, type Base, type Dice, type Game } from "./core";
+import { FIELD, STEP, base, cue, dice, pop, type Base, type Dice, type Game } from "./core";
 
 /** Trail Map. One path over every paw print, on three maps. Every map starts from a finished path, so it can always be solved. */
 export const TRAIL = {
@@ -112,13 +112,17 @@ function visit(s: TrailState, c: number) {
     s.path = s.path.slice(0, been + 1);
     if (!s.backing) s.bonus = Math.max(0, s.bonus - TRAIL.back);
     s.backing = true;
+    tread(s);
     return true;
   }
   if (rocks.includes(c) || !beside(n, s.path[s.path.length - 1]).includes(c)) return false;
   s.path.push(c);
   s.backing = false;
+  tread(s);
   return true;
 }
+/** The fuller the map, the higher the note; a step back goes down again. Left foot, right foot. */
+const tread = (s: TrailState) => cue(s, "step", Math.floor((s.path.length / s.map.answer.length) * 4) + (s.path.length % 2));
 
 export const trail: Game<TrailState> = {
   start(seed) {
@@ -173,5 +177,6 @@ export const trail: Game<TrailState> = {
     s.phase = "solved";
     s.since = s.t;
     s.hint = "You found the way!";
+    cue(s, "solved");
   },
 };

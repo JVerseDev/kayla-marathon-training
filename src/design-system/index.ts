@@ -20,6 +20,7 @@ export { BouquetWrapArt, WRAP_W, WRAP_H, WRAP_GATHER } from "./components/Bouque
 export { DeviceFrame, DEVICE_W, DEVICE_H, DEVICE_EDGE } from "./components/DeviceFrame";
 export { PixelSprite, PixelItem, PixelStrip, type Crop } from "./components/PixelSprite";
 export { petStrip, roomStrip, layerStrip, customStrip } from "./pixel/render";
+export { HATCH, brokenShell, hatchAt, hatchFrames } from "./pixel/hatch";
 export { roomLife, passerBy, type RoomLook } from "./pixel/room";
 export { artCrop, PET_CROP, EGG_CROP } from "./pixel/species";
 export type { PetLook, StageId } from "./pixel/compose";

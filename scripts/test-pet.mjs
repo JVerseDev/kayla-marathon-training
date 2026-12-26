@@ -75,6 +75,20 @@ ok("coins never go below zero", s.coins === 0);
 s = st([ev("gift", "2026-12-24T12:00:00"), ev("gift", "2026-12-24T12:00:01"), ev("chest", "2026-12-24T12:00:00", { item: "2026-12-24" }), ev("chest", "2026-12-24T12:00:00", { item: "2026-12-24", userId: "k" })], [], "2026-12-24T13:00:00");
 ok("gifts and chests pay once", s.coins === 30 + P.giftCoins("2026-12-24", "j") + P.chestCoins("2026-12-24", "h"));
 const ran = act("k", "2026-12-25", { result: "bloom", doneAt: at("2026-12-25T11:00:00").toISOString(), miles: 4 });
+/* ---------- hatching, on two phones ---------- */
+
+const early = (events, activity, now) => P.stillEgg({ home, pet, events, activity }, at(now).getTime(), now.slice(0, 10));
+{
+  const since = [hatch, ev("feed", "2026-12-25T10:00:00", { item: "apple" }), ev("buy", "2026-12-25T10:05:00", { item: "apple", amount: 1 }), ev("play", "2026-12-25T10:10:00", { item: "dash:30", amount: 6 }), ev("gift", "2026-12-25T10:12:00")];
+  const later = [...since, ev("evolve", "2027-01-20T09:00:00", { item: "junior" })];
+  const seen = early(since, [ran], "2026-12-25T12:00:00");
+  const real = st(since, [ran], "2026-12-25T12:00:00");
+  ok("hatched on one phone, still an egg on the other", real.stage === "baby" && seen.state.stage === "egg" && seen.state.stageIdx === 0 && seen.state.evolveReady && seen.state.progress === 1);
+  ok("…even weeks later, when it has grown", early(later, [], "2027-01-21T09:00:00").state.stage === "egg" && early(later, [], "2027-01-21T09:00:00").state.evolveReady);
+  ok("…with nothing that gives it away", seen.world.pet.name === P.LITTLE_ONE && !seen.world.events.some((e) => ["evolve", "feed", "play", "bath", "pet"].includes(e.kind)) && !seen.state.muddy && seen.state.mood === "egg" && !seen.state.leavesAt);
+  ok("…and the same coins", seen.state.coins === real.coins, `${seen.state.coins} against ${real.coins}`);
+  ok("it hatches with the coat it really has", !seen.state.radiantNext && early([ev("evolve", "2026-12-25T09:00:00", { item: "baby:radiant" })], [], "2026-12-25T12:00:00").state.radiantNext);
+}
 ok("a run makes it muddy", st([hatch], [ran], "2026-12-25T12:00:00").muddy);
 ok("a bath cleans it", !st([hatch, ev("bath", "2026-12-25T11:30:00")], [ran], "2026-12-25T12:00:00").muddy);
 

@@ -2,23 +2,25 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Callout, Card, Icon, PixelItem, ProgressBar, Sheet, Spinner, cx, lengthOf, type AnimId } from "../design-system";
 import { AdoptPet, WaitForPet } from "../components/pet/AdoptPet";
 import { AlbumCard, GrowthCard, LatelyCard, TeamCard, factsOf, lookOf } from "../components/pet/PetCards";
-import { EvolveScene, FarewellScene } from "../components/pet/PetScenes";
+import { EvolveScene, FarewellScene, HatchScene } from "../components/pet/PetScenes";
 import { NamePet } from "../components/pet/NamePet";
 import { ClosetSheet, FeedSheet, RenameForm, ShopSheet } from "../components/pet/PetSheets";
 import { PetStage, type Reaction } from "../components/pet/PetStage";
-import { HealthSheet, InviteCard, JoinCard, RemindersCard, SyncSteps, useStepKey } from "../components/pet/PetConnect";
+import { HealthCard, HealthSheet, InviteCard, JoinCard, RemindersCard, SyncSteps, useStepKey } from "../components/pet/PetConnect";
 import { PlayGame } from "../components/pet/PlayGame";
 import { speciesInfo, type Food } from "../data/petCatalog";
 import { gameById } from "../data/petGames";
+import { OWN, type PetSound } from "../data/petSounds";
 import { BATHED, CLEAN, FAVORITE, FED, FULL, LINES, NAMED, PETTED_OUT } from "../data/petLines";
 import { STAGES, chestCoins, giftCoins, isNamed, localHour, myDay, seeded, type PetState, type World } from "../lib/pet";
 import type { Life } from "../lib/petLife";
 import { bestOf, gameAfter, gameOn, played } from "../lib/petPlays";
 import { DEMO } from "../lib/mode";
 import { PLAN } from "../lib/plan";
-import { canPick, loadPet, myId, petDo, usePet } from "../state/pet";
+import { canPick, currentPet, loadPet, myId, petDo, usePet } from "../state/pet";
 import { gameClosed, movePlayed, usePlayground } from "../state/playground";
 import { markPetSeen, usePetSeen } from "../state/seenPet";
+import { play, useSounds } from "../state/sound";
 import { isIdle } from "../state/sync";
 import { replayWelcome } from "../state/welcome";
 
@@ -31,6 +33,7 @@ export function PetView() {
   const view = usePet();
   const { data, world, state, now, today } = view;
   const seen = usePetSeen();
+  useSounds();
 
   // Keep up with the other person while this tab is open.
   useEffect(() => {
@@ -90,12 +93,17 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
   const me = myId()!;
   const pet = world.pet;
   const look = lookOf(pet, state);
+  const who = { species: pet.species, stage: state.stage };
   const can = myDay(world, me, today);
   const egg = state.stage === "egg";
   const [open, setOpen] = useState<Open>(null);
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const [scene, setScene] = useState<{ from: PetState["stage"]; to: PetState["stage"]; radiant: boolean } | null>(null);
-  const { data } = usePet();
+  const { data, real } = usePet();
+  /** "Not now": the egg keeps rocking in its room, and the button below it brings the scene back. */
+  const [later, setLater] = useState(false);
+  // Waits for an open sheet: steps arriving while you set up Apple Health can be what makes the egg ready.
+  const hatching = egg && state.evolveReady && !later && !open;
   const steps = useStepKey();
 
   const life: Life = {
@@ -118,12 +126,18 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
   const game = tryOut ?? gameOn(today);
 
   const takes = useRef(Math.floor(Math.random() * 3));
-  const react = (r: Omit<Reaction, "key">) => setReaction({ key: ++takes.current, ...r });
+  /** The pet answers: a movement, a line in its bubble and the sound that goes with them. */
+  const react = (r: Omit<Reaction, "key">, sound: PetSound) => {
+    setReaction({ key: ++takes.current, ...r });
+    play(sound, { who });
+  };
 
   const asked = test?.play;
   useEffect(() => {
     if (!asked) return;
-    react({ anim: asked, ms: lengthOf(look, asked) });
+    setReaction({ key: ++takes.current, anim: asked, ms: lengthOf(look, asked) });
+    const sound = OWN[asked] ?? (CUDDLES.includes(asked) ? "voice" : undefined);
+    if (sound) play(sound, { who });
     movePlayed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
@@ -140,48 +154,53 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
     setScene({ from: state.stage, to, radiant: state.radiantNext });
     petDo("evolve", state.radiantNext ? `${to}:radiant` : to);
   };
-  const onNamed = (name: string) => react({ anim: "happy", ms: 2600, fx: "hearts", line: pick(NAMED, now).replace("{name}", name) });
-  const endScene = (named?: string) => {
+  /** Only the first of you really hatches it. For the other one it already happened, and the scene plays all the same. */
+  const crack = () => real?.stage === "egg" && petDo("evolve", state.radiantNext ? "baby:radiant" : "baby");
+  const hatched = (named?: string) => {
+    markPetSeen(pet.id, "baby");
+    if (named) onNamed(named);
+  };
+  const onNamed = (name: string) => react({ anim: "happy", ms: 2600, fx: "hearts", line: pick(NAMED, now).replace("{name}", name) }, "named");
+  const endScene = () => {
     markPetSeen(pet.id, scene!.to);
     setScene(null);
-    if (named) onNamed(named);
   };
 
   const onPet = () => {
-    if (egg) return react({ anim: "hop", ms: lengthOf(look, "hop"), line: pick(LINES.egg, now + Math.random()) });
+    if (egg) return react({ anim: "hop", ms: lengthOf(look, "hop"), line: pick(LINES.egg, now + Math.random()) }, "knock");
     // A bounce, a cuddle or a twirl, taking turns.
     const anim = CUDDLES[takes.current % CUDDLES.length];
     const ms = lengthOf(look, anim) * (anim === "happy" ? 2 : 1);
     if (can.pets > 0) {
       petDo("pet");
-      react({ anim, ms, fx: "hearts", line: speciesInfo(pet.species).sound });
-    } else react({ anim, ms, line: PETTED_OUT });
+      react({ anim, ms, fx: "hearts", line: speciesInfo(pet.species).sound }, "voice");
+    } else react({ anim, ms, line: PETTED_OUT }, "hush");
   };
   const onFeed = (f: Food) => {
     setOpen(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    if (state.tummy >= 95) return react({ anim: "look", ms: 1800, line: FULL });
+    if (state.tummy >= 95) return react({ anim: "look", ms: 1800, line: FULL }, "nope");
     const fav = f.id === speciesInfo(pet.species).favorite;
     petDo("feed", f.id);
-    react({ anim: "eat", ms: 2100, food: f.id, fx: fav ? "hearts" : undefined, line: pick(fav ? FAVORITE : FED, Math.random()) });
+    react({ anim: "eat", ms: 2100, food: f.id, fx: fav ? "hearts" : undefined, line: pick(fav ? FAVORITE : FED, Math.random()) }, fav ? "yum" : "eat");
   };
   const onBath = () => {
-    if (!state.muddy) return react({ anim: "look", ms: 1800, line: CLEAN });
+    if (!state.muddy) return react({ anim: "look", ms: 1800, line: CLEAN }, "nope");
     petDo("bath");
-    react({ anim: "bath", ms: 2600, fx: "bubbles", line: pick(BATHED, Math.random()) });
+    react({ anim: "bath", ms: 2600, fx: "bubbles", line: pick(BATHED, Math.random()) }, "bath");
   };
   const onPlay = () => {
     if (can.tickets) return setOpen("play");
-    react({ anim: "look", ms: 2600, line: can.stepsToTicket ? `No tickets left! ${can.stepsToTicket.toLocaleString()} more steps for another.` : `That was a lot of games! Tomorrow: ${gameAfter(today).name}.` });
+    react({ anim: "look", ms: 2600, line: can.stepsToTicket ? `No tickets left! ${can.stepsToTicket.toLocaleString()} more steps for another.` : `That was a lot of games! Tomorrow: ${gameAfter(today).name}.` }, "nope");
   };
   const onGift = () => {
     petDo("gift");
-    react({ anim: "happy", ms: 1500, fx: "coins", line: `Daily gift: +${giftCoins(today, me)} coins!` });
+    react({ anim: "happy", ms: 1500, fx: "coins", line: `Daily gift: +${giftCoins(today, me)} coins!` }, "gift");
   };
   const onChest = () => {
     const day = state.chests[0];
     petDo("chest", day);
-    react({ anim: "happy", ms: 1700, fx: "coins", line: `${together ? "Team" : "Goal"} chest: +${chestCoins(day, world.home.id)} coins!` });
+    react({ anim: "happy", ms: 1700, fx: "coins", line: `${together ? "Team" : "Goal"} chest: +${chestCoins(day, world.home.id)} coins!` }, "gift");
   };
 
   const together = world.home.members.length > 1;
@@ -211,7 +230,7 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
           look={look}
           state={state}
           life={life}
-          paused={!!open || !!scene}
+          paused={!!open || !!scene || hatching}
           name={pet.name}
           line={line}
           reaction={reaction}
@@ -253,8 +272,8 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
           }
         />
 
-        {state.evolveReady && !scene && (
-          <Button variant="primary" size="lg" block className="pet-evolve" onClick={evolve}>
+        {state.evolveReady && !scene && !hatching && (
+          <Button variant="primary" size="lg" block className="pet-evolve" onClick={egg ? () => setLater(false) : evolve}>
             {egg ? "The egg is moving! Take a look" : `Something's happening to ${pet.name}!`}
           </Button>
         )}
@@ -315,7 +334,7 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
       <ClosetSheet open={open === "closet"} onClose={() => setOpen(null)} state={state} look={look} onShop={() => setOpen("outfits")} />
       <Sheet open={open === "settings"} onClose={() => setOpen(null)} eyebrow="Pet settings" label="Pet settings">
         {isNamed(pet) ? (
-          <RenameForm key={pet.name} name={pet.name} />
+          <RenameForm key={pet.name} name={pet.name} onSaved={() => play("voice", { who })} />
         ) : canPick() && !egg ? (
           <NamePet
             pet={pet}
@@ -332,13 +351,7 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
         {!DEMO && (
           <>
             <RemindersCard />
-            <Card size="lg">
-              <h3 className="h-card">Apple Health</h3>
-              <p className="t-secondary">{steps.key?.lastUsedAt ? "Your steps arrive through the Shortcut on your phone." : "Send your daily steps to the pet automatically."}</p>
-              <Button variant="soft" block onClick={() => setOpen("health")}>
-                {steps.key ? "Shortcut setup" : "Connect Apple Health"}
-              </Button>
-            </Card>
+            <HealthCard info={steps.key} onOpen={() => setOpen("health")} onChanged={steps.refresh} />
             {solo && (
               <>
                 <InviteCard code={world.home.code} name={pet.name} />
@@ -373,7 +386,8 @@ function Living({ world, state, now, today, seenStage }: { world: World; state: 
           onClose={() => (tryOut ? gameClosed() : setOpen(null))}
         />
       )}
-      {scene && <EvolveScene from={{ ...look, mud: false, stage: scene.from, radiant: false }} to={{ ...look, mud: false, stage: scene.to, radiant: scene.radiant }} pet={pet} names={canPick()} onDone={endScene} />}
+      {scene && <EvolveScene from={{ ...look, mud: false, stage: scene.from, radiant: false }} to={{ ...look, mud: false, stage: scene.to, radiant: scene.radiant }} pet={pet} onDone={endScene} />}
+      {hatching && <HatchScene pet={currentPet(data)} radiant={state.radiantNext} names={canPick()} onCrack={crack} onLater={() => setLater(true)} onDone={hatched} />}
     </section>
   );
 }

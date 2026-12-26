@@ -1,4 +1,4 @@
-import { STEP, base, clamp, dice, pop, ramp, type Base, type Dice, type Game } from "./core";
+import { STEP, base, clamp, cue, dice, pop, ramp, type Base, type Dice, type Game } from "./core";
 
 /** Fetch! Pull back and let go. The pet runs to where the ball comes down. */
 export const FETCH = {
@@ -111,6 +111,7 @@ export const fetch: Game<FetchState> = {
       s.landX = pathAt(s.pull, s.landAt, s.wind).x;
       s.thrownAt = s.t;
       s.hint = "Go, go, go!";
+      cue(s, "throw");
     } else if (s.phase === "fly") {
       const t = s.t - s.thrownAt;
       const at = pathAt(s.pull, Math.min(t, s.landAt), s.wind);
@@ -125,6 +126,10 @@ export const fetch: Game<FetchState> = {
       s.streak = s.prize === 10 ? s.streak + 1 : 0;
       const words = s.prize === 10 ? "Bullseye! +10" : s.prize ? "+" + s.prize : s.landX < goalX(s) ? "Too short" : "Too far";
       pop(s, clamp(s.landX, 20, 100), FETCH_GROUND - 58, words, s.prize > 0);
+      // The better the throw, the higher the note. In the grass it just lands.
+      if (s.prize === 10) cue(s, "perfect", 3 + s.streak);
+      else if (s.prize) cue(s, "catch", s.prize > 3 ? 2 : s.prize > 1 ? 1 : 0);
+      else cue(s, "plop");
       s.goal = { ...s.goal, x: goalX(s), roam: 0 };
       s.phase = "land";
       s.since = s.t;

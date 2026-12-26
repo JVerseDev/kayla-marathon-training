@@ -2,10 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { PixelItem, PixelSprite, PixelStrip, cx, layerStrip, passerBy, roomLife, roomStrip, type AnimId, type PetLook, type RoomLook } from "../../design-system";
 import { SPRITE_H, SPRITE_TOP, anchorsOf } from "../../design-system/pixel/species";
 import { speciesInfo } from "../../data/petCatalog";
+import { OWN } from "../../data/petSounds";
 import type { PetState } from "../../lib/pet";
 import { restingAnim, type Life } from "../../lib/petLife";
 import { clock } from "../../state/pet";
+import { playOwn } from "../../state/sound";
 import { useWeather } from "../../state/useWeather";
+import { SoundButton } from "./SoundButton";
 import { usePetLife } from "./usePetLife";
 
 const ROOM_H = 60;
@@ -95,6 +98,12 @@ export function PetStage({ look, state, life, paused, name, line, reaction, onPe
   const reach = Math.floor(Math.min(22, roomW / 2 - 22));
   const right = shelf ? Math.max(0, Math.min(reach, Math.floor(roomW / 2 - 60 / scale - 18))) : reach;
   const act = usePetLife(playing && !reaction, life, look, [-reach, right]);
+  // Once in a while a yawn or a hiccup can be heard, very softly. Stops with the movement.
+  useEffect(() => {
+    const sound = act.anim && OWN[act.anim];
+    if (sound) return playOwn(sound, { species: look.species, stage: look.stage });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [act.take, act.anim]);
   const x = Math.min(act.x, right);
   const anim: AnimId = reaction?.anim ?? act.anim ?? rest;
   const going = !reaction && act.dist > 0;
@@ -136,6 +145,7 @@ export function PetStage({ look, state, life, paused, name, line, reaction, onPe
         )}
         {!reaction && look.radiant && rest === "idle" && <Sparkles />}
       </button>
+      <SoundButton who={look} />
       {shelf && <div className="pet-stage__shelf" data-left={state.mood === "leaving" || undefined}>{shelf}</div>}
     </div>
   );

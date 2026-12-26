@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { DAYS, PLAN, actual, dayIndexOf } from "../lib/plan";
 import { bloomState, isGrown } from "../lib/garden";
 import { addDays, diffDays, iso, parseISO } from "../lib/dates";
-import { LITTLE_ONE, cleanName, petState, type Activity, type ActivityResult, type EventKind, type Home, type PetEvent, type PetRow, type PetState, type World } from "../lib/pet";
+import { LITTLE_ONE, cleanName, petState, stillEgg, type Activity, type ActivityResult, type EventKind, type Home, type PetEvent, type PetRow, type PetState, type World } from "../lib/pet";
 import type { SpeciesId } from "../design-system/pixel/species";
 import { DEMO, PLAYGROUND } from "../lib/mode";
 import { friendlyError, supabase } from "../lib/supabase";
 import { logStore, persist } from "./log";
 import { petStore, type PetData } from "./petStore";
+import { missedHatching, usePetSeen } from "./seenPet";
 import { currentUserId } from "./session";
 import { isIdle } from "./sync";
 
@@ -338,8 +339,11 @@ export function worldState(d: PetData): PetState | null {
 
 export interface PetView {
   data: PetData;
+  /** On a phone that hasn't watched it hatch, these two still show an egg (`stillEgg`). */
   world: World | null;
   state: PetState | null;
+  /** How it's really doing. */
+  real: PetState | null;
   now: number;
   today: string;
 }
@@ -347,6 +351,7 @@ export interface PetView {
 /** The pet as of now; recalculates when something happens and once a minute. */
 export function usePet(): PetView {
   const data = petStore.use();
+  const seen = usePetSeen();
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const t = window.setInterval(() => setTick((n) => n + 1), 60000);
@@ -356,9 +361,11 @@ export function usePet(): PetView {
     const now = clock().getTime();
     const today = todayISO();
     const world = worldOf(data);
-    return { data, world, state: world && petState(world, now, today), now, today };
+    const real = world && petState(world, now, today);
+    const early = world && real && real.stage !== "egg" && !real.departedAt && !world.pet.departedAt && missedHatching(seen, world.pet.id);
+    return { data, ...(early ? stillEgg(world, now, today) : { world, state: real }), real, now, today };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, tick]);
+  }, [data, tick, seen]);
 }
 
 let savedSnap = "";
@@ -374,7 +381,7 @@ async function confirmDeparture() {
 }
 
 /** Runs once, in App: keeps the reminder service's copy fresh and makes a departure final. */
-export function usePetKeeper({ state, world }: PetView) {
+export function usePetKeeper({ real: state, world }: PetView) {
   const gone = state?.departedAt;
   const recorded = world?.pet.departedAt;
   useEffect(() => {

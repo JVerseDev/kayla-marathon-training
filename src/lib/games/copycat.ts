@@ -1,4 +1,4 @@
-import { STEP, base, dice, ouch, pop, ramp, type Base, type Dice, type Game } from "./core";
+import { STEP, base, cue, dice, ouch, pop, ramp, type Base, type Dice, type Game } from "./core";
 
 /** Copycat. The pet dances, you repeat it. One move longer each time, then faster, and now and then backwards. */
 export const COPYCAT = {
@@ -75,6 +75,7 @@ export const copycat: Game<CopycatState> = {
       if (showing && s.move === undefined) {
         s.move = s.moves[k];
         s.moveAt = s.t;
+        cue(s, "move", s.move);
       } else if (!showing) s.move = undefined;
     } else if (s.phase === "echo") {
       if (s.move !== undefined && s.t - s.moveAt > 0.45) s.move = undefined;
@@ -88,6 +89,7 @@ export const copycat: Game<CopycatState> = {
         ouch(s, 60, 70, 0);
         return;
       }
+      cue(s, "move", i.pick);
       if (++s.done < s.n) return;
       s.streak++;
       s.treats += s.n;
@@ -95,6 +97,9 @@ export const copycat: Game<CopycatState> = {
       s.since = s.t;
       s.phase = "right";
       s.hint = "You got it!";
+    } else if (s.phase === "right" && into >= 0.3 && into < 0.3 + STEP) {
+      // After the last note, not on top of it.
+      cue(s, "roll");
     } else if (into > COPYCAT.rest) {
       learn(s, s.phase === "right" ? s.n + 1 : s.n);
       go(s, "ready");
