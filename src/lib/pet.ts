@@ -20,14 +20,33 @@ export { seeded };
 
 export const STAGES: Array<{ id: StageId; xp: number; label: string }> = [
   { id: "egg", xp: 0, label: "Egg" },
-  { id: "baby", xp: 20, label: "Baby" },
-  { id: "junior", xp: 250, label: "Junior" },
+  // About three days for two people who follow their plans, and never on the first one.
+  { id: "baby", xp: 100, label: "Baby" },
+  { id: "junior", xp: 330, label: "Junior" },
   { id: "adult", xp: 2600, label: "Adult" },
   { id: "champion", xp: 6500, label: "Champion" },
 ];
 export const STEP_GOAL = 10000;
-const STEP_HALF = 5000;
-const WELCOME_XP = 6;
+export const STEP_HALF = 5000;
+/** What gives the pet points. The app explains them from this same list (components/pet/PetPoints.tsx). */
+export const POINTS = {
+  /** Every egg starts with these. */
+  start: 6,
+  workout: 10,
+  long: 16,
+  race: 60,
+  /** On top of a workout: all of it done, or above & beyond. */
+  full: 2,
+  extra: 4,
+  /** A rest day, checked off. */
+  rest: 4,
+  steps: 8,
+  halfSteps: 3,
+  /** Everyone met their goal that day. */
+  together: 6,
+  /** The share a perfectly steady week adds to all of it. */
+  steady: 0.25,
+};
 export const WELCOME_COINS = 30;
 /** Waking hours from a full tummy to an empty one. */
 const TUMMY_HOURS = 30;
@@ -138,6 +157,15 @@ export interface World {
 
 export type Mood = "happy" | "ok" | "hungry" | "sad" | "weak" | "leaving" | "asleep" | "egg" | "gone";
 
+/** What one person's day gave the pet. */
+export interface PersonPoints {
+  id: string;
+  workout: number;
+  rest: number;
+  steps: number;
+  /** The three together. */
+  xp: number;
+}
 export interface DayScore {
   date: string;
   /** Everyone met their goal. */
@@ -145,6 +173,10 @@ export interface DayScore {
   glow: number;
   xp: number;
   coins: number;
+  /** Where the points came from: these, plus `together`, plus `steady`, make `xp`. */
+  people: PersonPoints[];
+  together: number;
+  steady: number;
 }
 export interface PetState {
   stage: StageId;
@@ -192,7 +224,10 @@ export interface PetState {
   claimed: Set<string>;
   offers: Offer[];
   vouchers: Voucher[];
+  /** Today for the home: its goals, coins and team chest. */
   today: DayScore;
+  /** Today for this pet: what it gained. Its own Glow starts when it arrives, so this can differ from `today`. */
+  points: DayScore;
 }
 
 /** A real-life treat someone wrote for the other person. */
@@ -293,28 +328,30 @@ function consistency(a: Activity | undefined): number {
   if (a.steps >= STEP_GOAL) return 0.8;
   return a.steps >= STEP_HALF ? 0.4 : 0;
 }
-export function effort(a: Activity): { xp: number; coins: number } {
-  let xp = 0;
+export function effort(a: Activity): Omit<PersonPoints, "id"> & { coins: number } {
+  let workout = 0;
+  let rest = 0;
+  let steps = 0;
   let coins = 0;
   if (a.result === "clover") {
-    xp += 4;
+    rest = POINTS.rest;
     coins += 3;
   } else if (a.result) {
-    xp += a.cat === "race" ? 60 : a.cat === "long" ? 16 : 10;
+    workout = a.cat === "race" ? POINTS.race : a.cat === "long" ? POINTS.long : POINTS.workout;
     coins += a.cat === "race" ? 50 : a.cat === "long" ? 15 : 10;
     if (a.result !== "sprout") {
-      xp += a.result === "rainbow" ? 4 : 2;
+      workout += a.result === "rainbow" ? POINTS.extra : POINTS.full;
       coins += a.result === "rainbow" ? 5 : 3;
     }
   }
   if (a.steps >= STEP_GOAL) {
-    xp += 8;
+    steps = POINTS.steps;
     coins += 10;
   } else if (a.steps >= STEP_HALF) {
-    xp += 3;
+    steps = POINTS.halfSteps;
     coins += 4;
   }
-  return { xp, coins };
+  return { workout, rest, steps, xp: workout + rest + steps, coins };
 }
 
 /**
@@ -357,8 +394,17 @@ function scoreDays(home: Home, activity: Activity[], free: Set<string>, from: st
     const missing = Math.max(0, 7 - raw.length);
     const glow = (week.reduce((s, r) => s + r.score!, 0) + missing * 0.6) / (week.length + missing);
     const team = here.length > 0 && acts.every((a, k) => rests[k] || goalMet(a));
-    const e = acts.reduce((s, a) => (a ? { xp: s.xp + effort(a).xp, coins: s.coins + effort(a).coins } : s), { xp: 0, coins: 0 });
-    out.push({ date, team, glow: Math.round(glow * 100), xp: Math.round((e.xp + (team ? 6 : 0)) * (1 + 0.25 * glow)), coins: e.coins });
+    let coins = 0;
+    const people = here.map((m, k): PersonPoints => {
+      if (!acts[k]) return { id: m.id, workout: 0, rest: 0, steps: 0, xp: 0 };
+      const { coins: c, ...points } = effort(acts[k]);
+      coins += c;
+      return { id: m.id, ...points };
+    });
+    const together = team ? POINTS.together : 0;
+    const plain = people.reduce((s, p) => s + p.xp, together);
+    const xp = Math.round(plain * (1 + POINTS.steady * glow));
+    out.push({ date, team, glow: Math.round(glow * 100), xp, coins, people, together, steady: xp - plain });
   }
   return out;
 }
@@ -459,7 +505,7 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
   const lastDay = departedAt !== undefined ? min(iso(new Date(departedAt)), today) : today;
   const free = freeRestDays(home, activity, today);
   const petDays = scoreDays(home, activity, free, min(pet.adoptedOn, lastDay), lastDay, today);
-  const xp = WELCOME_XP + (head?.xp ?? 0) + petDays.reduce((s, d) => s + d.xp, 0);
+  const xp = POINTS.start + (head?.xp ?? 0) + petDays.reduce((s, d) => s + d.xp, 0);
   const evolved = mine.filter((e) => e.kind === "evolve");
   const stageIdx = evolved.reduce((m, e) => Math.max(m, STAGES.findIndex((s) => s.id === e.item?.split(":")[0])), 0);
   const stage = STAGES[stageIdx];
@@ -616,6 +662,7 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
     age: diffDays(parseISO(lastDay), parseISO(min(pet.adoptedOn, lastDay))) + 1,
     chests: homeDays.filter((d) => d.team && !opened.has(d.date) && diffDays(parseISO(today), parseISO(d.date)) < CHEST_DAYS).map((d) => d.date),
     today: homeDays[homeDays.length - 1],
+    points: petDays[petDays.length - 1],
     level: levelOf(xp),
     teamDays: homeDays.filter((d) => d.team).length,
     room,

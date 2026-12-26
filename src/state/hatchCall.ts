@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 import type { PetView } from "./pet";
+import { createStore } from "./store";
+
+const calls = createStore(0);
+/** Goes up each time the app calls you over, so the Pet tab can open the scene when you're already there. */
+export const useHatchCalls = () => calls.use();
 
 const typing = () => !!document.activeElement?.matches("input, textarea, select");
 
@@ -27,6 +32,7 @@ export function useHatchCall({ world, state }: PetView, route: string, busy: boo
     if (!due || !fresh || busy || typing()) return;
     // Once each time the app opens: after "Not now" it leaves you alone.
     setFresh(false);
+    calls.set(calls.get() + 1);
     if (route !== "pet") location.replace("#pet");
   }, [due, fresh, busy, route]);
 }

@@ -128,13 +128,33 @@ button.pet-tag:first-child { flex-direction: column; align-items: flex-start; ga
 .pet-feed small { font-weight: 600; white-space: nowrap; }
 .pet-path { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .pet-path li { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: var(--fs-xs); font-weight: 800; color: var(--muted); }
-.pet-path li .ds-px { filter: brightness(0); opacity: 0.16; }
+.pet-path li .ds-px, .pet-soon .ds-px { filter: brightness(0); opacity: 0.16; }
+.pet-soon { flex: none; width: 44px; display: grid; justify-items: center; }
 .pet-path li[data-on] { color: var(--fg-2); }
 .pet-path li[data-on] .ds-px { filter: none; opacity: 1; }
 .pet-path li[data-now] span:last-child { background: var(--accent-soft); color: var(--accent-ink); padding: 1px 8px; border-radius: var(--r-pill); }
-:root[data-theme="dark"] .pet-path li:not([data-on]) .ds-px { filter: brightness(0) invert(1); }
-.pet-how { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--fg-2); }
-.pet-how li { display: grid; grid-template-columns: 16px 1fr; gap: var(--sp-3); align-items: start; }
+:root[data-theme="dark"] :is(.pet-path li:not([data-on]), .pet-soon) .ds-px { filter: brightness(0) invert(1); }
+/* Points: today's list in the team card, and the legend behind the info buttons. */
+.pet-info { color: var(--fg-2); }
+.upnext-head:has(> .pet-info) { flex-wrap: nowrap; }
+.pet-info svg { width: 21px; height: 21px; }
+.pet-warmth { display: flex; align-items: center; gap: var(--sp-2); }
+.pet-warmth > .pet-meter { flex: 1; min-width: 0; }
+.pet-points { display: flex; flex-direction: column; padding: var(--sp-2) var(--sp-4) var(--sp-4); border-radius: var(--r-md); background: var(--surface-2); }
+.pet-points--example { padding-top: var(--sp-4); }
+.pet-points__head { display: flex; align-items: center; justify-content: space-between; margin-right: calc(-1 * var(--sp-3)); }
+.pet-points ul, .pet-legend ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.pet-points li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--sp-4); font-weight: 700; }
+.pet-points li > span, .pet-legend li > span:not(.ds-px) { display: flex; flex-direction: column; min-width: 0; }
+.pet-points li > b, .pet-legend li > b { font-family: var(--font-display); font-weight: 600; font-size: var(--fs-lg); text-align: right; }
+.pet-points small, .pet-legend small { font-size: var(--fs-sm); font-weight: 600; color: var(--fg-2); }
+.pet-points .pet-points__sum { padding-top: var(--sp-3); border-top: 2px solid var(--line); font-weight: 800; }
+.pet-points__sum > b { color: var(--accent-ink); }
+.pet-legend { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
+.pet-legend li { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.pet-legend li > .ds-px { flex: none; margin-top: 3px; }
+.pet-legend li > span:not(.ds-px) { flex: 1; }
+.pet-legend li > b { flex: none; }
 .pet-album { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--sp-3); }
 .pet-album li { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 8px 14px; border-radius: var(--r-md); background: var(--surface-2); }
 .pet-note { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-2); border-radius: var(--r-md); background: var(--surface-3); color: inherit; text-decoration: none; }

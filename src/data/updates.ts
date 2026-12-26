@@ -23,6 +23,16 @@ export const UPDATES: Update[] = [
     ],
   },
   {
+    id: "2026-12-25-pet-points",
+    date: "2026-12-25",
+    title: "See what we each add for our pet",
+    points: [
+      "The egg takes a little longer now: 100 points, about three days if we both follow our plans. We fill up the same total together.",
+      "The Pet tab shows what each of us added today, with extra points when we both meet our goal.",
+      "Wondering what counts? Tap the little “i” next to the points. Every new egg also comes with a short guide.",
+    ],
+  },
+  {
     id: "2026-12-25-pet-sounds",
     date: "2026-12-25",
     title: "Our pet has a voice now",
