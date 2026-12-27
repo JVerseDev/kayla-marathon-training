@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { artCrop, PixelSprite } from "../design-system";
+import { PetPortrait } from "../design-system";
 import { DataTable, IconButton, Pix, SaveLight, Segmented, SHELL_NAMES, ShellBar, ShellPicker, TabBar, type SaveState, type Shell, type TabItem } from "../design-system/pocket";
 import logo from "../assets/logo.png";
 import { Demo, PAL, Section } from "./kit";
@@ -7,7 +7,7 @@ import { Demo, PAL, Section } from "./kit";
 /* The app shell: what holds every page. Built in plan 1. */
 
 /** Head and shoulders, as the app shows the real pet in the tab. */
-const face = <PixelSprite look={PAL} anim="idle" scale={2} crop={artCrop(8, 8, 24, 24)} />;
+const face = <PetPortrait look={PAL} />;
 export const APP_TABS: TabItem[] = [
   { id: "today", label: "Today", icon: <Pix name="sun" /> },
   { id: "route", label: "Route", icon: <Pix name="signpost" /> },

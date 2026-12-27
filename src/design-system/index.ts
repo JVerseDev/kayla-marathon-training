@@ -3,8 +3,8 @@ import "./pixel/pixel.css";
 
 export { CATEGORY, CATEGORY_ORDER } from "./category";
 export { cx } from "./cx";
-export { PixelSprite, PixelItem, PixelStrip, type Crop } from "./pixel/PixelSprite";
-export { guestStrip, guestStill, petStrip, petStill, homeStrip, decorStrip, tileStrip, layerStrip, customStrip, flowerStrip, yardSkyStrip, yardStrip, poseStill, stickerStill } from "./pixel/render";
+export { PixelSprite, PetPortrait, PixelItem, PixelStrip, type Crop } from "./pixel/PixelSprite";
+export { guestStrip, guestStill, petStrip, petStill, portrait, homeStrip, decorStrip, tileStrip, layerStrip, customStrip, flowerStrip, yardSkyStrip, yardStrip, poseStill, stickerStill } from "./pixel/render";
 export { STICKER_ART } from "./pixel/stickers";
 export { HATCH, brokenShell, hatchAt, hatchFrames } from "./pixel/hatch";
 export { HOME_MIN, layoutOf, passerBy, type HomeLayout, type RoomLook } from "./pixel/home";
