@@ -426,7 +426,7 @@ export function Icons() {
         ))}
       </div>
       <p className="dg-note">16×16, one color (the text color around them), whole-number scale only. The ribbon and gold star keep their own colors, like the coin.</p>
-      <Demo name="TabBar" rule="The handheld's button row. Five tabs at most on a phone, one of them raised: the pet. See it in place under “The app shell”.">
+      <Demo name="TabBar" rule="The handheld's button row. Five tabs at most on a phone, one of them raised: the pet. Nothing may sit behind the raised button: whatever is pinned above the bar starts at --pk-dock. See it in place under “The app shell”.">
         <div style={{ maxWidth: 400, paddingTop: 30 }}>
           <TabBar current="today" onPick={() => {}} items={APP_TABS} />
         </div>

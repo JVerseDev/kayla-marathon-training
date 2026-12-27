@@ -72,10 +72,12 @@ function useFill(ref: RefObject<HTMLElement | null>) {
     const root = document.documentElement;
     const fit = () => {
       const dock = document.querySelector<HTMLElement>(".pk-tabs--dock")?.getBoundingClientRect();
-      const bottom = dock?.height ? dock.top : window.innerHeight;
+      // The pet's button stands above the bar: nothing may end up behind it.
+      const bump = document.querySelector<HTMLElement>(".pk-tabs--dock .pk-tabs__bump");
+      const bottom = dock?.height ? Math.min(dock.top, bump ? bump.getBoundingClientRect().top : Infinity) : window.innerHeight;
       const top = el.getBoundingClientRect().top + window.scrollY;
-      el.style.setProperty("--home-h", `${Math.max(0, Math.floor(bottom - top - 8))}px`);
-      root.style.setProperty("--home-pad", `${Math.ceil(window.innerHeight - bottom + 8)}px`);
+      el.style.setProperty("--home-h", `${Math.max(0, Math.floor(bottom - top - 6))}px`);
+      root.style.setProperty("--home-pad", `${Math.ceil(window.innerHeight - bottom + 6)}px`);
     };
     fit();
     const ro = new ResizeObserver(fit);

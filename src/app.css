@@ -149,7 +149,7 @@
 
 /* ---- Responsive ---- */
 @media (max-width: 760px) {
-  .main { padding-block: var(--pk-3) calc(110px + env(safe-area-inset-bottom, 0px)); }
+  .main { padding-block: var(--pk-3) calc(var(--pk-dock) + var(--pk-2) + env(safe-area-inset-bottom, 0px)); }
   }
 
 /* ---------- Starting up, signing in, load error: what's on the handheld's screen ---------- */

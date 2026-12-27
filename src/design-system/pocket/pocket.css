@@ -219,7 +219,7 @@ button.pk-stamp::before { content: ""; position: absolute; inset: -7px; }
 .pk-dialog__foot { display: flex; justify-content: flex-end; gap: var(--pk-3); flex-wrap: wrap; }
 @media (max-width: 480px) { .pk-dialog__foot .pk-btn { flex: 1; } }
 .pk-toast { display: inline-flex; align-items: center; gap: var(--pk-2); min-height: 44px; padding: 0 16px; font: var(--pk-hud-m); color: var(--pk-ink); background: var(--pk-panel); border: 3px solid var(--pk-outline); border-radius: var(--pk-r-pill); box-shadow: 0 4px 0 0 var(--pk-outline); animation: pk-pop var(--pk-t-pop) var(--pk-ease-pop); }
-.pk-toast--dock { position: fixed; z-index: var(--pk-z-toast); left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); translate: -50% 0; }
+.pk-toast--dock { position: fixed; z-index: var(--pk-z-toast); left: 50%; bottom: calc(var(--pk-dock) + env(safe-area-inset-bottom, 0px)); translate: -50% 0; }
 
 /* ---- Meter: the pet's own bars, in segments ---- */
 .pk-meter { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: var(--pk-2); font: var(--pk-hud-s); }
