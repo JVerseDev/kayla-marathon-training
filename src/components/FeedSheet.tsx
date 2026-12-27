@@ -117,7 +117,7 @@ function markOf(e: FeedEntry, pet: PetView) {
   if (e.kind === "week") return { mark: <Pix name="calendar" />, color: "var(--pk-shell)" };
   if (e.kind === "steps") return { mark: <PixelItem id="shoe" scale={1} />, color: "var(--pk-shell-soft)" };
   if (e.kind === "workout") return { mark: <Pix name="check" />, color: e.cat ? catColor(e.cat).dot : "var(--pk-shell)" };
-  return { mark: <PetFace view={pet} /> };
+  return { mark: <PetFace view={pet} size={42} /> };
 }
 
 function One({ entry: e, pet, fresh, name, writing, onWrite }: { entry: FeedEntry; pet: PetView; fresh: Set<string>; name: (id: string) => string; writing: boolean; onWrite: (on: boolean) => void }) {

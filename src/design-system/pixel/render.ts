@@ -1,4 +1,4 @@
-import { drawPet, petFrames, type PetLook } from "./compose";
+import { drawPet, petFrames, type PetLook, portraitOf } from "./compose";
 import { friendFrames, type FriendAnim } from "./friends";
 import { drawItem } from "./items";
 import { NEIGHBOR_LOOK } from "./neighbors";
@@ -85,6 +85,14 @@ export function friendSheet(id: string, anim: FriendAnim, move?: AnimId) {
 }
 export const itemCanvas = (id: string) => toCanvas([drawItem(id)]);
 
+const portraits = new Map<string, ReturnType<typeof portraitOf>>();
+/** Where to cut a small square picture of the pet, so all of it is in there. */
+export function portrait(look: PetLook, anim: AnimId) {
+  const key = JSON.stringify([look, anim]);
+  let p = portraits.get(key);
+  if (!p) portraits.set(key, (p = portraitOf(look, anim)));
+  return p;
+}
 export const petStrip = (look: PetLook, anim: AnimId) => strip(JSON.stringify([look, anim]), () => petFrames(look, anim));
 /** The pet standing still: one picture, for a shelf full of outfits. */
 export const petStill = (look: PetLook) => strip("still:" + JSON.stringify(look), () => ({ ms: 0, frames: [drawPet(look, moveOf(look, "idle").frames[0])] }));

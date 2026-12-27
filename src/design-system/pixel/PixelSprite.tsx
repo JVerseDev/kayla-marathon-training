@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { PetLook } from "./compose";
 import type { AnimId } from "./motion";
-import { itemStrip, petStrip, type Strip } from "./render";
+import { itemStrip, petStrip, portrait, type Strip } from "./render";
+import { artCrop } from "./species";
 import { cx } from "../cx";
 
 export interface Crop {
@@ -48,6 +49,12 @@ export function PixelStrip({ strip, scale = 4, crop, still, take, label, classNa
 /** The pet, in any pose. */
 export function PixelSprite({ look, anim = "idle", ...rest }: { look: PetLook; anim?: AnimId; scale?: number; crop?: Crop; still?: boolean; take?: number; label?: string; className?: string; style?: CSSProperties }) {
   return <PixelStrip strip={petStrip(look, anim)} {...rest} />;
+}
+
+/** All of the egg or the pet in a small square, hat and ears included. */
+export function PetPortrait({ look, anim = "idle", size = 56 }: { look: PetLook; anim?: AnimId; size?: number }) {
+  const { x, y, n } = portrait(look, anim);
+  return <PixelSprite look={look} anim={anim} scale={size / n} crop={artCrop(x, y, n, n)} />;
 }
 
 /** Food, coins, hearts and other 16×16 art. */

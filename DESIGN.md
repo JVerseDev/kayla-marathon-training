@@ -34,7 +34,7 @@ The app is a small handheld called **Pocket**: a colored shell around a warm, li
 
 ## 3. Type
 
-Three voices: **Nunito**, the manual (`--pk-font-manual`: body text), **Fredoka**, the readout (`--pk-font-readout`: numbers and calm headings), **Pixelify Sans**, the game (`--pk-font-game`). Use the ready-made styles: `--pk-t-hero`, `-num`, `-title-l/m/s`, `-body`, `-small`, `-label`, and `--pk-hud-l/m/s` for the game. Numbers are tabular everywhere. Caveat (`--font-hand`) is only ever on the Garden's paper.
+Three voices: **Nunito**, the manual (`--pk-font-manual`: body text), **Fredoka**, the readout (`--pk-font-readout`: numbers and calm headings), **Pixelify Sans**, the game (`--pk-font-game`). Use the ready-made styles: `--pk-t-hero`, `-num`, `-title-l/m/s`, `-body`, `-small`, `-label`, and `--pk-hud-l/m/s` for the game. What you use to find your way (the tab bar, the switch in the header, the greeting on Today) is never in the pixel font: it has to be read at a glance. Numbers are tabular everywhere. Caveat (`--font-hand`) is only ever on the Garden's paper.
 
 ## 4. Shape, space, motion
 

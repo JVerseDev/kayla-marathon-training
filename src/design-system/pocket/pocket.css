@@ -44,7 +44,7 @@
 /* A second row: the switch between the pages of one tab, as wide as the bar on a phone. */
 .pk-shellbar__below { flex: 0 0 100%; display: flex; justify-content: center; padding-bottom: var(--pk-1); }
 .pk-shellbar__below > .pk-seg { display: flex; width: min(100%, 420px); padding: 0; background: var(--pk-panel); }
-.pk-shellbar__below > .pk-seg button { flex: 1; min-height: var(--pk-tap); padding: 0 8px; font: var(--pk-hud-s); }
+.pk-shellbar__below > .pk-seg button { flex: 1; min-height: var(--pk-tap); padding: 0 8px; font: 800 14px/1.2 var(--pk-font-manual); }
 
 /* ---- Divider: a dotted pixel rule ---- */
 .pk-rule { height: 2px; border: 0; margin: 0; background: repeating-linear-gradient(90deg, var(--pk-line) 0 4px, transparent 4px 8px); }
@@ -165,15 +165,17 @@ button.pk-stamp::before { content: ""; position: absolute; inset: -7px; }
 
 /* ---- Tab bar: the handheld's button row ---- */
 .pk-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 6px; background: var(--pk-panel); border: 3px solid var(--pk-outline); border-radius: var(--pk-r-xl); box-shadow: 0 4px 0 0 var(--pk-outline); }
-.pk-tabs a { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 4px 2px; color: var(--pk-ink-2); text-decoration: none; font: 600 11px/1 var(--pk-font-game); border: 2px solid transparent; border-radius: var(--pk-r-l); -webkit-tap-highlight-color: transparent; }
-.pk-tabs a span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pk-tabs a { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 4px 2px; color: var(--pk-ink-2); text-decoration: none; font: 800 12px/1.2 var(--pk-font-manual); border: 2px solid transparent; border-radius: var(--pk-r-l); -webkit-tap-highlight-color: transparent; }
+.pk-tabs a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .pk-tabs a[aria-current="page"] { color: var(--pk-on-shell); background: var(--pk-shell); border-color: var(--pk-outline); box-shadow: inset 0 -3px 0 0 var(--pk-shell-lip); }
 .pk-tabs a:active { transform: translateY(2px); }
 .pk-tabs__bump { display: grid; place-items: center; overflow: hidden; flex: none; }
 .pk-tabs__dot { position: absolute; top: 2px; right: calc(50% - 20px); width: 11px; height: 11px; background: var(--pk-new); border: 2px solid var(--pk-outline); border-radius: 4px; animation: pk-pop var(--pk-t-pop) var(--pk-ease-pop); }
 /* The row: one button may be raised above the others (the pet). */
 .pk-tabs:not(.pk-tabs--bar) .pk-tabs__raised { flex: 1.25; background: none; border-color: transparent; box-shadow: none; color: var(--pk-ink); }
-.pk-tabs:not(.pk-tabs--bar) .pk-tabs__bump { width: 60px; height: 60px; margin-top: -30px; background: var(--pk-shell-soft); border: 3px solid var(--pk-outline); border-radius: 22px; box-shadow: 0 5px 0 -3px var(--pk-shell-lip), 0 5px 0 0 var(--pk-outline); transition: transform var(--pk-t-press), box-shadow var(--pk-t-press); }
+.pk-tabs:not(.pk-tabs--bar) .pk-tabs__bump { width: 66px; height: 66px; margin-top: -38px; background: var(--pk-shell-soft); border: 3px solid var(--pk-outline); border-radius: 22px; box-shadow: 0 5px 0 -3px var(--pk-shell-lip), 0 5px 0 0 var(--pk-outline); transition: transform var(--pk-t-press), box-shadow var(--pk-t-press); }
+/* On the button's corner, off the pet. */
+.pk-tabs:not(.pk-tabs--bar) .pk-tabs__raised .pk-tabs__dot { top: -36px; right: calc(50% - 35px); }
 .pk-tabs:not(.pk-tabs--bar) .pk-tabs__raised[aria-current="page"] .pk-tabs__bump { background: var(--pk-shell); }
 .pk-tabs:not(.pk-tabs--bar) .pk-tabs__raised:active { transform: none; }
 .pk-tabs:not(.pk-tabs--bar) .pk-tabs__raised:active .pk-tabs__bump { transform: translateY(5px); box-shadow: none; }
@@ -182,9 +184,9 @@ button.pk-stamp::before { content: ""; position: absolute; inset: -7px; }
 :root:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="file"]), textarea):focus) .pk-tabs--dock { display: none; }
 /* The bar: inside the shell bar on a wide screen. Words beside small pictures, nothing raised. */
 .pk-tabs--bar { align-items: center; gap: 4px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
-.pk-tabs--bar a { flex: none; flex-direction: row; gap: 8px; min-height: var(--pk-tap); padding: 0 12px; font: var(--pk-hud-s); color: var(--pk-on-shell); border-radius: var(--pk-r-m); }
+.pk-tabs--bar a { flex: none; flex-direction: row; gap: 8px; min-height: var(--pk-tap); padding: 0 12px; font: 800 14px/1.2 var(--pk-font-manual); color: var(--pk-on-shell); border-radius: var(--pk-r-m); }
 .pk-tabs--bar a[aria-current="page"] { color: var(--pk-ink); background: var(--pk-panel); box-shadow: inset 0 -3px 0 0 var(--pk-line); }
-.pk-tabs--bar .pk-tabs__bump { width: 24px; height: 24px; border-radius: 7px; }
+.pk-tabs--bar .pk-tabs__bump { width: 28px; height: 28px; }
 .pk-tabs--bar .pk-tabs__bump > * { zoom: 0.5; }
 .pk-tabs--bar .pk-tabs__dot { top: 4px; right: 4px; }
 /* In a shell bar that's short of room, the small pictures give way; the words and the pet stay. */
@@ -304,9 +306,9 @@ button.pk-stamp::before { content: ""; position: absolute; inset: -7px; }
 .pk-bay__drift { left: 0; transform: translateX(calc(var(--_from) + (var(--_to) - var(--_from)) * var(--_at))); animation: pk-drift calc(var(--_n) * 0.9s) steps(var(--_n)) calc(var(--_n) * var(--_at) * -0.9s) infinite; }
 .pk-bay[data-paused] * { animation-play-state: paused !important; }
 .pk-bay__words { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 7px 44px 0 var(--pk-4); font: var(--pk-t-small); line-height: 1.25; font-weight: 700; }
-.pk-bay__words h1 { margin: 0; font: var(--pk-hud-l); font-size: 20px; }
+.pk-bay__words h1 { margin: 0; font: var(--pk-t-title-m); font-size: 21px; }
 .pk-bay__words p { margin: 0; }
-.pk-bay__words b { font: var(--pk-hud-m); font-size: 15px; line-height: 1; }
+.pk-bay__words b { font: var(--pk-t-title-s); font-size: 15px; line-height: 1; }
 .pk-bay__words button { appearance: none; min-height: var(--pk-tap); margin-block: -14px; padding: 0 8px; border: 0; background: none; font: inherit; font-weight: 800; color: inherit; text-decoration: underline; cursor: pointer; }
 .pk-bay__actor { position: absolute; right: 0; bottom: 6px; }
 .pk-bay__actor > a { position: relative; display: block; -webkit-tap-highlight-color: transparent; }

@@ -77,7 +77,7 @@ export function PlanView() {
           spans={PLAN.phases.map((_, i) => ({ label: PHASE_SHORT[i + 1], weeks: stats.filter((s) => s.w.phase === i + 1).length, color: phaseColor(i + 1) }))}
           notes={PLAN.stages}
           now={now}
-          marker={<PetFace view={pet} scale={1} />}
+          marker={<PetFace view={pet} tight />}
           value={reading}
           onChange={setReading}
           onOpen={() => goTo(reading)}

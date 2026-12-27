@@ -247,3 +247,28 @@ export function petFrames(look: PetLook, anim: AnimId): { ms: number; frames: Pa
     }),
   };
 }
+
+/** What's drawn, over all frames, in drawing-grid coordinates. */
+export function boundsOf(frames: Painter[]) {
+  let [x0, y0, x1, y1] = [SPRITE_W, SPRITE_H, 0, 0];
+  for (const p of new Set(frames))
+    p.px.forEach((v, i) => {
+      if (!v) return;
+      const [x, y] = [i % p.w, Math.floor(i / p.w)];
+      [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+    });
+  return { x: x0 - SPRITE_PAD, y: y0 - SPRITE_TOP, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+/** The three sizes of a small picture: 56 px over any of them is a whole number of an iPhone's own pixels. */
+const PORTRAITS = [28, 34, 42];
+/** A square that shows all of the egg or the pet, for a small picture. With a very tall hat on, the hat and the face go first. */
+export function portraitOf(look: PetLook, anim: AnimId) {
+  // Standing still decides the size, so it doesn't grow or shrink when it lies down.
+  const still = boundsOf(petFrames(look, "idle").frames);
+  const b = boundsOf(petFrames(look, anim).frames);
+  const n = PORTRAITS.find((s) => s >= Math.max(still.w, still.h, b.w, b.h)) ?? PORTRAITS[2];
+  const x = Math.round(b.x + (b.w - n) / 2);
+  const y = b.h > n ? b.y : Math.floor(b.y + (b.h - n) / 2);
+  return { x: Math.max(-SPRITE_PAD, Math.min(SPRITE_W - SPRITE_PAD - n, x)), y: Math.max(-SPRITE_TOP, y), n };
+}
