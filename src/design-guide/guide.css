@@ -1,0 +1,118 @@
+/* The Pocket design guide's own layout (`dg-`). Never part of the real site. Colors and sizes come from Pocket's tokens. */
+body { background: var(--pk-screen); }
+.dg { min-height: 100dvh; }
+.dg-top { position: sticky; top: 0; z-index: var(--pk-z-nav); }
+/* The app shell example: a phone's worth of screen, with the real parts. */
+.dg-shell { display: grid; grid-template-columns: minmax(0, 375px) minmax(0, 1fr); gap: var(--pk-6); align-items: start; }
+.dg-shell__phone { display: flex; flex-direction: column; overflow: hidden; background: var(--pk-screen); border: 3px solid var(--pk-outline); border-radius: var(--pk-r-xl); }
+.dg-shell__page { display: grid; place-content: center; justify-items: center; gap: 4px; min-height: 250px; padding-bottom: 30px; text-transform: capitalize; font: var(--pk-t-title-m); }
+.dg-shell__phone > .pk-tabs { margin: 0 10px 12px; }
+.dg-shell__bar { padding: var(--pk-2) var(--pk-3); background: var(--pk-shell); border: 2px solid var(--pk-outline); border-radius: var(--pk-r-m); overflow-x: auto; }
+@media (max-width: 760px) { .dg-shell { grid-template-columns: minmax(0, 1fr); } }
+.dg-tabs { display: flex; gap: 6px; }
+.dg-tabs a { display: flex; align-items: center; min-height: 40px; padding: 0 12px; font: var(--pk-hud-s); color: var(--pk-on-shell); text-decoration: none; border: 2px solid transparent; border-radius: var(--pk-r-s); }
+.dg-tabs a[aria-current="page"] { color: var(--pk-ink); background: var(--pk-panel); border-color: var(--pk-outline); }
+.dg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-3); padding: var(--pk-2) var(--pk-4); background: var(--pk-panel); border-bottom: 2px solid var(--pk-line); }
+.dg-tools > span { display: inline-flex; align-items: center; gap: var(--pk-2); }
+.dg-shells { display: inline-flex; gap: 6px; }
+.dg-shells button { appearance: none; width: 30px; height: 30px; padding: 0; border: 2px solid var(--pk-outline); border-radius: 9px; cursor: pointer; box-shadow: 0 2px 0 0 var(--pk-outline); }
+.dg-shells button[aria-pressed="true"] { outline: 3px solid var(--pk-ink); outline-offset: 2px; }
+.dg-nav { display: flex; gap: 6px; padding: var(--pk-2) var(--pk-4); overflow-x: auto; background: var(--pk-panel); border-bottom: 2px solid var(--pk-line); scrollbar-width: none; }
+.dg-nav a { flex: none; padding: 6px 10px; font: var(--pk-t-small); font-weight: 800; color: var(--pk-ink-2); text-decoration: none; border-radius: var(--pk-r-pill); }
+.dg-nav a:hover { background: var(--pk-inset); color: var(--pk-ink); }
+
+.dg-main { max-width: 1040px; margin: 0 auto; padding: var(--pk-6) var(--pk-4) 120px; display: flex; flex-direction: column; gap: var(--pk-12); }
+.dg-section { display: flex; flex-direction: column; gap: var(--pk-5); scroll-margin-top: 190px; }
+.dg-section > header { display: flex; flex-direction: column; gap: 6px; max-width: 720px; }
+.dg-section > header h2 { font: var(--pk-t-title-l); margin: 0; }
+.dg-section > header p { margin: 0; font: var(--pk-t-body-l); color: var(--pk-ink-2); }
+.dg-h3 { font: var(--pk-t-title-s); margin: var(--pk-3) 0 0; }
+.dg-note { margin: 0; font: var(--pk-t-small); color: var(--pk-ink-3); max-width: 720px; }
+.dg-note b, .dg-note code { color: var(--pk-ink-2); }
+.dg code, .dg-code { font: 600 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+.dg-grid { display: grid; gap: var(--pk-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-items: start; }
+.dg-grid--2 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); }
+.dg-grid--tiles { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--pk-3); }
+.dg-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-3); }
+.dg-row--end { align-items: flex-end; }
+.dg-col { display: flex; flex-direction: column; gap: var(--pk-3); min-width: 0; }
+
+/* One example: a name, the thing, and the rule for using it. */
+.dg-demo { display: flex; flex-direction: column; gap: var(--pk-3); min-width: 0; padding: var(--pk-4); background: var(--pk-panel); border: 2px dashed var(--pk-line); border-radius: var(--pk-r-l); }
+.dg-demo > h4 { margin: 0; display: flex; align-items: baseline; gap: 8px; font: var(--pk-t-title-s); font-size: 16px; }
+.dg-demo > h4 small { font: var(--pk-t-label); letter-spacing: var(--pk-track-label); text-transform: uppercase; color: var(--pk-ink-3); }
+.dg-demo > p { margin: 0; font: var(--pk-t-small); color: var(--pk-ink-3); }
+.dg-demo__stage { display: flex; flex-direction: column; gap: var(--pk-3); min-width: 0; }
+
+/* Direction */
+.dg-hero { display: grid; grid-template-columns: 1fr auto; gap: var(--pk-6); align-items: center; }
+.dg-hero h1 { margin: 0; font: var(--pk-t-hero); }
+.dg-hero p { margin: var(--pk-3) 0 0; font: var(--pk-t-body-l); color: var(--pk-ink-2); max-width: 560px; }
+.dg-hero__pet { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--pk-2); padding: var(--pk-5) var(--pk-6) var(--pk-4); }
+@media (max-width: 720px) { .dg-hero { grid-template-columns: 1fr; } }
+.dg-rules { counter-reset: rule; }
+.dg-rule { counter-increment: rule; }
+.dg-rule h3 { margin: 0; font: var(--pk-t-title-s); }
+.dg-rule h3::before { content: counter(rule) ". "; color: var(--pk-shell-text); }
+.dg-rule p { margin: 0; color: var(--pk-ink-2); }
+.dg-voice { display: flex; flex-direction: column; gap: 2px; }
+
+/* Color */
+.dg-ramp { display: grid; grid-template-columns: 64px repeat(6, 1fr); gap: 4px; align-items: stretch; }
+.dg-ramp > span { align-self: center; font: var(--pk-t-small); font-weight: 800; color: var(--pk-ink-2); text-transform: capitalize; }
+.dg-sw { appearance: none; display: flex; align-items: flex-end; min-height: 44px; padding: 4px 6px; font: 700 10px/1 ui-monospace, Menlo, monospace; text-align: left; border: 2px solid rgb(46 28 20 / 0.14); border-radius: 8px; cursor: copy; }
+.dg-sw:active { transform: scale(0.96); }
+.dg-role { display: grid; grid-template-columns: 40px 1fr; gap: var(--pk-3); align-items: center; }
+.dg-role > i { width: 40px; height: 40px; border: 2px solid var(--pk-outline); border-radius: 10px; }
+.dg-role b { display: block; font: 700 12px/1.3 ui-monospace, Menlo, monospace; }
+.dg-role span { font: var(--pk-t-small); color: var(--pk-ink-3); }
+.dg-pass { color: var(--pk-good-ink); font-weight: 800; }
+.dg-fail { color: var(--pk-miss-ink); font-weight: 800; }
+
+/* Type */
+.dg-type { display: grid; grid-template-columns: 110px 1fr; gap: var(--pk-2) var(--pk-4); align-items: baseline; }
+.dg-type code { color: var(--pk-ink-3); }
+.dg-type > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Shape */
+.dg-box { display: grid; place-items: center; min-width: 84px; min-height: 64px; padding: var(--pk-2); font: var(--pk-t-small); color: var(--pk-ink-2); background: var(--pk-panel); border: 2px solid var(--pk-outline); text-align: center; }
+
+/* Volume: one small screen, twice */
+.dg-phone { display: flex; flex-direction: column; gap: var(--pk-3); padding: var(--pk-4); background: var(--pk-screen); border: 3px solid var(--pk-outline); border-radius: var(--pk-r-xl); min-width: 0; }
+
+/* Icons */
+.dg-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: var(--pk-2); }
+.dg-icon { appearance: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; font: 600 10px/1.2 ui-monospace, Menlo, monospace; color: var(--pk-ink-2); background: var(--pk-inset); border: 0; border-radius: var(--pk-r-m); cursor: copy; min-width: 0; }
+.dg-icon > :first-child { color: var(--pk-ink); }
+.dg-icon svg:not(.pk-pix) { width: 24px; height: 24px; }
+
+/* Ceremonies */
+.dg-stage { position: relative; display: grid; place-items: center; min-height: 150px; padding: var(--pk-4); background: var(--pk-inset); border-radius: var(--pk-r-m); overflow: hidden; }
+.dg-stage > div { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--pk-2); }
+.dg-floor { align-items: flex-end !important; flex-direction: row !important; }
+
+.dg-copied { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; z-index: var(--pk-z-toast); }
+
+/* On a phone the tools fit one row that scrolls sideways, so the page keeps its room. */
+@media (max-width: 720px) {
+  .dg-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .dg-tools > * { flex: none; }
+  .dg-tools .pk-label { display: none; }
+  .dg-section { scroll-margin-top: 182px; }
+}
+.dg-icons:has(.dg-icon--move) { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); max-width: 760px; }
+
+.dg-road { display: flex; flex-direction: column; height: 420px; }
+.dg-road > .pk-road { flex: 1; }
+
+/* ---- People ---- */
+.dg-plain { list-style: none; margin: 0; padding: 0; width: 100%; }
+.dg-cake { padding: 0; background: none; border: 0; cursor: pointer; }
+.dg-handheld .pk-handheld { min-height: 0; background: none; place-items: center; }
+.dg-handheld .pk-handheld__case { max-width: 340px; min-height: 560px; padding: var(--pk-4); background: var(--pk-shell); border: 3px solid var(--pk-outline); border-radius: 44px; box-shadow: 0 8px 0 0 var(--pk-shell-lip), 0 8px 0 3px var(--pk-outline); }
+.dg-handheld .pk-handheld__keys { display: grid; }
+.dg-splash { display: flex; flex-direction: column; align-items: center; gap: var(--pk-3); }
+.dg-splash img { border: 3px solid var(--pk-outline); border-radius: 22px; }
+.dg-splash .pk-loader { color: var(--pk-shell-lip); }
+.dg-signin { display: flex; flex-direction: column; gap: var(--pk-3); }

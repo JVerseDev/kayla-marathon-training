@@ -1,0 +1,107 @@
+/* The Game plan tab (`gp-`). Guide only. Colors and sizes come from Pocket's tokens. */
+.gp-p { margin: 0; color: var(--pk-ink-2); }
+
+/* The loop */
+.gp-loop { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--pk-4) var(--pk-5); }
+.gp-loop li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.gp-loop li > span { display: grid; place-items: center; width: 64px; height: 64px; background: var(--pk-panel); border: 2px solid var(--pk-outline); border-radius: var(--pk-r-m); }
+.gp-loop li::after { content: ""; position: absolute; top: 27px; right: calc(var(--pk-5) * -0.5 - 6px); width: 6px; height: 6px; background: var(--pk-ink-3); box-shadow: -10px 0 var(--pk-ink-3), 6px 0 var(--pk-shell); }
+.gp-loop li:last-child::after { display: none; }
+.gp-loop b { font: var(--pk-hud-m); }
+.gp-loop small { font: var(--pk-t-small); color: var(--pk-ink-2); }
+.gp-gives { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--pk-3); }
+.gp-gives > div { display: flex; align-items: center; gap: var(--pk-3); padding: var(--pk-3); background: var(--pk-inset); border-radius: var(--pk-r-m); }
+.gp-gives span:last-child { min-width: 0; }
+
+/* The room */
+.gp-home { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--pk-6); align-items: start; }
+.gp-device { width: 334px; max-width: 100%; overflow: hidden; background: var(--pk-panel); border: 3px solid var(--pk-outline); border-radius: var(--pk-r-xl); box-shadow: 0 5px 0 0 var(--pk-outline); }
+.gp-device .pk-wallet { min-height: 36px; }
+.gp-scene { position: relative; overflow: hidden; isolation: isolate; }
+.gp-scene__sky { position: absolute; inset: 0; pointer-events: none; }
+.gp-friend { appearance: none; display: block; padding: 0; background: none; border: 0; cursor: pointer; }
+.gp-say { position: absolute; z-index: 600; max-width: 210px; pointer-events: none; overflow-wrap: anywhere; }
+.gp-say > span { display: block; }
+.gp-care { display: flex; flex-direction: column; gap: var(--pk-2); padding: var(--pk-3) var(--pk-4) var(--pk-4); border-top: 3px solid var(--pk-outline); }
+.gp-care__row { position: relative; display: grid; margin-top: var(--pk-1); }
+.gp-controls { display: flex; flex-direction: column; gap: var(--pk-4); min-width: 0; }
+[id^="g-"] .pk-seg { align-self: flex-start; }
+.gp-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: var(--pk-2); }
+.gp-tray--food { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.gp-toy { appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-height: 64px; padding: 6px 4px; font: var(--pk-t-small); font-weight: 700; color: var(--pk-ink); background: var(--pk-panel); border: 2px solid var(--pk-outline); border-radius: var(--pk-r-s); box-shadow: 0 2px 0 0 var(--pk-outline); cursor: pointer; }
+.gp-toy > span { flex: 1; display: grid; place-items: center; }
+.gp-toy:active { transform: translateY(2px); box-shadow: none; }
+.gp-toy[aria-pressed="true"] { background: var(--pk-shell); color: var(--pk-on-shell); }
+.gp-why { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.gp-why button { appearance: none; width: 100%; min-height: 40px; padding: 4px 0; font: var(--pk-t-body); text-align: left; color: var(--pk-ink-2); background: none; border: 0; cursor: pointer; }
+.gp-why b { color: var(--pk-ink); }
+
+/* The Guest Book */
+.gp-guest { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+/* Away and back */
+.gp-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--pk-3); }
+.gp-step b { font: var(--pk-hud-m); }
+.gp-step p { margin: 0; font: var(--pk-t-small); color: var(--pk-ink-2); }
+.gp-step__art { display: flex; justify-content: center; align-items: flex-end; gap: 4px; height: 104px; background: var(--pk-inset); border-radius: var(--pk-r-s); overflow: hidden; }
+.gp-step--away .gp-step__art { background: var(--pk-sky-100); }
+
+/* The shop */
+.gp-shop { overflow: hidden; background: var(--pk-panel); border: 3px solid var(--pk-outline); border-radius: var(--pk-r-l); box-shadow: 0 5px 0 0 var(--pk-outline); }
+.gp-shop__sign { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pk-2); padding: var(--pk-3) var(--pk-4); font: var(--pk-hud-l); color: var(--pk-on-shell); background: var(--pk-shell); border-bottom: 3px solid var(--pk-outline); }
+.gp-shop__awning { height: 26px; background: repeating-linear-gradient(90deg, var(--pk-coral-500) 0 24px, var(--pk-cream-50) 24px 48px); border-bottom: 3px solid var(--pk-outline); }
+.gp-shop__counter { display: flex; align-items: flex-end; gap: var(--pk-3); padding: var(--pk-3) var(--pk-4) 0; background: var(--pk-inset); border-bottom: 3px solid var(--pk-outline); }
+.gp-shop__counter > .pk-pop { margin-bottom: 40px; min-width: 0; }
+.gp-shop__shelves { display: flex; flex-direction: column; gap: var(--pk-4); padding: var(--pk-4); }
+.gp-goods { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: var(--pk-3); }
+.gp-shop__buy { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-3); min-height: 56px; padding-top: var(--pk-3); border-top: 2px dotted var(--pk-line); font: var(--pk-hud-m); }
+.gp-shop__buy b { margin-right: auto; font: inherit; }
+.gp-shell { width: 34px; height: 44px; background: var(--pk-gold-500); border: 2px solid var(--pk-outline); border-radius: 8px; box-shadow: inset 0 -5px 0 var(--pk-gold-700); }
+
+/* Ribbons, one by one */
+.gp-ribbons { display: grid; grid-template-columns: 170px minmax(0, 1fr) 32px; gap: var(--pk-3); align-items: center; }
+.gp-ribbons small { display: block; font: var(--pk-t-small); color: var(--pk-ink-3); }
+.gp-ribbons > span { display: flex; flex-wrap: wrap; gap: 2px; }
+.gp-ribbons > b { font: var(--pk-t-title-m); text-align: right; }
+
+/* The arcade */
+.gp-curve { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }
+.gp-curve > span { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; background: var(--pk-inset); border-radius: 6px; }
+.gp-curve > .is-hard { background: var(--pk-shell-soft); }
+.gp-curve b { font: var(--pk-t-title-s); font-size: 15px; }
+.gp-curve small { font: var(--pk-t-small); font-size: 11px; color: var(--pk-ink-3); }
+
+/* The road */
+.gp-road-wrap { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--pk-6); align-items: start; }
+.gp-road { display: flex; flex-direction: column; height: 560px; }
+.gp-road > .pk-road { flex: 1; }
+.gp-slider { display: flex; flex-direction: column; gap: var(--pk-2); font: var(--pk-t-body); }
+.gp-slider b { font: var(--pk-t-title-l); }
+.gp-slider input { width: 100%; height: 40px; margin: 0; accent-color: var(--pk-shell-lip); }
+
+/* The season */
+.gp-weeks { display: flex; gap: 4px; }
+.gp-weeks button { appearance: none; flex-basis: 0; min-width: 0; display: flex; gap: 1px; height: 56px; padding: 0; overflow: hidden; color: var(--pk-ink-900); border: 2px solid var(--pk-outline); border-radius: var(--pk-r-s); cursor: pointer; }
+.gp-weeks button[aria-pressed="true"] { outline: 3px solid var(--pk-shell-text); outline-offset: 2px; }
+.gp-weeks i { flex: 1; display: grid; place-items: center; min-width: 0; border-right: 1px solid rgb(46 28 20 / 0.18); }
+.gp-weeks i:last-child { border: 0; }
+.gp-weeks .is-now { background: var(--pk-ink-900); }
+.gp-list { margin: 0; padding-left: 1.2em; color: var(--pk-ink-2); }
+.gp-list li + li { margin-top: 4px; }
+
+/* Build order */
+.gp-plans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--pk-2) var(--pk-4); }
+.gp-plans li { display: flex; align-items: center; gap: var(--pk-3); min-height: 60px; padding: var(--pk-2) var(--pk-3); background: var(--pk-inset); border-radius: var(--pk-r-m); }
+.gp-plans li.is-game { background: var(--pk-shell-soft); }
+.gp-plans li > b { flex: none; width: 28px; font: var(--pk-t-title-m); text-align: center; }
+.gp-plans li > div { flex: 1; min-width: 0; }
+.gp-plans strong { display: block; }
+.gp-plans span { font: var(--pk-t-small); }
+
+@media (max-width: 760px) {
+  .gp-home, .gp-road-wrap { grid-template-columns: minmax(0, 1fr); }
+  .gp-device { justify-self: center; }
+  .gp-ribbons { grid-template-columns: minmax(0, 1fr) 32px; }
+  .gp-ribbons > span { grid-row: 2; grid-column: 1 / -1; }
+}
+@media (max-width: 420px) { .gp-device { margin-inline: -3px; } }

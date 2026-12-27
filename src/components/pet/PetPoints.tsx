@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { CATEGORY, Icon, IconButton, PixelItem, Sheet } from "../../design-system";
+import { CATEGORY, PixelItem } from "../../design-system";
+import { IconButton, Panel, Pix, Sheet } from "../../design-system/pocket";
 import { DEMO } from "../../lib/mode";
 import { POINTS, STAGES, STEP_GOAL, STEP_HALF, type Activity, type PersonPoints, type PetState, type World } from "../../lib/pet";
 import { myId } from "../../state/pet";
@@ -7,8 +8,8 @@ import { myId } from "../../state/pet";
 /** Opens the explanation (`PointsSheet`). Sits wherever points are shown. */
 export function PointsButton({ onClick }: { onClick: () => void }) {
   return (
-    <IconButton plain className="pet-info" label="How points work" aria-haspopup="dialog" onClick={onClick}>
-      <Icon.Info />
+    <IconButton variant="plain" label="How points work" aria-haspopup="dialog" onClick={onClick}>
+      <Pix name="info" />
     </IconButton>
   );
 }
@@ -76,7 +77,7 @@ export function PointsToday({ world, state, onInfo }: { world: World; state: Pet
   return (
     <section className="pet-points" aria-label="Points today">
       <div className="pet-points__head">
-        <span className="t-eyebrow">Points today</span>
+        <span className="pk-label">Points today</span>
         <PointsButton onClick={onInfo} />
       </div>
       <PointsList lines={lines} together={together} steady={steady} sum={state.stage === "egg" ? "Added to the egg today" : "Added today"} />
@@ -115,12 +116,12 @@ const workout = (base: number) => ({ value: String(base + POINTS.full), text: `$
 /** Every number here comes from the rules themselves (`POINTS`, `STAGES`), so it can't go out of date. */
 export function PointsSheet({ open, onClose, together }: { open: boolean; onClose: () => void; together: boolean }) {
   return (
-    <Sheet open={open} onClose={onClose} eyebrow="How points work" label="How points work">
-      <p className="t-secondary">
+    <Sheet open={open} onClose={onClose} title="How points work">
+      <p className="pk-second">
         {together ? "What the two of you do goes into one total, for the same pet." : "Everything you do goes into one total for your pet."} Points make it hatch and grow up.
       </p>
-      <section className="pet-legend">
-        <h3 className="h-card">{together ? "Each of you can add" : "What adds points"}</h3>
+      <Panel className="pet-legend">
+        <h3 className="pk-panel__title">{together ? "Each of you can add" : "What adds points"}</h3>
         <ul>
           <Row icon="flame" title="Workout" {...workout(POINTS.workout)} />
           <Row icon="flame" title="Long run" {...workout(POINTS.long)} />
@@ -128,24 +129,24 @@ export function PointsSheet({ open, onClose, together }: { open: boolean; onClos
           <Row icon="shoe" title={`${STEP_GOAL.toLocaleString()} steps`} value={String(POINTS.steps)} text={`${STEP_HALF.toLocaleString()} steps give ${POINTS.halfSteps}`} />
           <Row icon="glow" title="Rest day" value={String(POINTS.rest)} text="When you check it off on Today" />
         </ul>
-      </section>
-      <section className="pet-legend">
-        <h3 className="h-card">Extra on top</h3>
+      </Panel>
+      <Panel className="pet-legend">
+        <h3 className="pk-panel__title">Extra on top</h3>
         <ul>
           <Row icon="chest" title={together ? "You both meet your goal" : "You meet your goal"} value={String(POINTS.together)} text={`A workout, ${STEP_GOAL.toLocaleString()} steps or a planned rest day. A rest day counts by itself.`} />
           <Row icon="glow" title="Steady week" value={`up to ${POINTS.steady * 100}%`} text="The steadier your last seven days, the more everything counts" />
         </ul>
-      </section>
-      <section className="pet-legend">
-        <h3 className="h-card">What the words mean</h3>
+      </Panel>
+      <Panel className="pet-legend">
+        <h3 className="pk-panel__title">What the words mean</h3>
         <ul>
           <Row icon="glow" title="Warmth" text={`How close the egg is to hatching. It starts at ${POINTS.start} and hatches at ${STAGES[1].xp}.`} />
           <Row icon="glow" title="Glow" text="How steady your last seven days were. Rest days count." />
           <Row icon="coin" title="Coins" text="For the shop only. Food, cuddles, baths and games keep your pet happy, but they don't add points." />
         </ul>
-      </section>
-      <section className="pet-legend">
-        <h3 className="h-card">Points for each stage</h3>
+      </Panel>
+      <Panel className="pet-legend">
+        <h3 className="pk-panel__title">Points for each stage</h3>
         <ul>
           {STAGES.slice(1).map((s) => (
             <li key={s.id}>
@@ -156,8 +157,8 @@ export function PointsSheet({ open, onClose, together }: { open: boolean; onClos
             </li>
           ))}
         </ul>
-      </section>
-      <p className="t-secondary">A missed day never takes points away.</p>
+      </Panel>
+      <p className="pk-second">A missed day never takes points away.</p>
     </Sheet>
   );
 }

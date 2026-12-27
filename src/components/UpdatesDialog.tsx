@@ -1,64 +1,63 @@
-import { useEffect, useState } from "react";
-import { Button, Dialog } from "../design-system";
+import { Tour } from "../design-system/pocket";
 import { UPDATES, type Update } from "../data/updates";
 import { fmtDate, parseISO } from "../lib/dates";
+import { PLAN } from "../lib/plan";
+import { spendPopup, usePopupSpent, useSettled } from "../state/firstOpen";
 import { markUpdatesSeen, useSeenUpdates } from "../state/seenUpdates";
 import { useApp } from "./AppContext";
 import developer from "../assets/developer.jpg";
 
-/** One developer note: capybara dev avatar, date, title and a few plain bullets. Used in the pop-up and the Kayla tab log. */
-export function UpdateNote({ update, as: Heading = "h3" }: { update: Update; as?: "h2" | "h3" }) {
+const From = ({ update }: { update: Update }) => (
+  <span className="devnote__from">
+    <img src={developer} alt="" width={44} height={44} />
+    <span>
+      <span className="pk-label">From Babe, the Developer</span>
+      <small>{fmtDate(parseISO(update.date), true)}</small>
+    </span>
+  </span>
+);
+const Points = ({ update }: { update: Update }) => (
+  <ul className="devnote__list">
+    {update.points.map((p) => (
+      <li key={p}>{p}</li>
+    ))}
+  </ul>
+);
+
+/** One developer note, as it stays listed in the Locker: who it's from, the date, a title and a few plain lines. */
+export function UpdateNote({ update }: { update: Update }) {
   return (
     <article className="devnote">
-      <div className="devnote__head">
-        <img className="devnote__avatar" src={developer} alt="" width={48} height={48} />
-        <span>
-          <span className="t-eyebrow">From Babe, the Developer</span>
-          <small>{fmtDate(parseISO(update.date), true)}</small>
-        </span>
-      </div>
-      <Heading className="devnote__title">Bloop! {update.title}</Heading>
-      <ul className="devnote__list">
-        {update.points.map((p) => (
-          <li key={p}>{p}</li>
-        ))}
-      </ul>
+      <From update={update} />
+      <h3>Bloop! {update.title}</h3>
+      <Points update={update} />
     </article>
   );
 }
 
 /**
- * Shows developer notes Kayla hasn't read yet, once. Closing it any way (Got it, ×, Escape, tapping outside)
- * (or going through the welcome guide, `hold`, which covers the pet) records them as seen on this device (state/seenUpdates.ts), so it doesn't come back here; the full log stays in the Kayla tab.
+ * Developer notes Kayla hasn't read yet, once on each device, one to a page and oldest first. Closing it any way marks them
+ * as seen (`state/seenUpdates.ts`). `hold`: the birthday party, the welcome guide or the tour goes first.
  */
 export function UpdatesDialog({ route, hold }: { route: string; hold: boolean }) {
   const updatesSeen = useSeenUpdates();
   const { sheetOpen } = useApp();
-  const unseen = UPDATES.filter((u) => !updatesSeen.includes(u.id));
-  // Wait a beat after the app appears, and stay out of the way of the day sheet, the Garden celebration and the pet's scenes.
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const t = window.setTimeout(() => setReady(true), 700);
-    return () => window.clearTimeout(t);
-  }, []);
-  const open = ready && !hold && unseen.length > 0 && !sheetOpen && route !== "garden" && route !== "pet";
-  const dismiss = () => markUpdatesSeen(unseen.map((u) => u.id));
-
+  const settled = useSettled();
+  const spent = usePopupSpent();
+  const unseen = UPDATES.filter((u) => !updatesSeen.includes(u.id)).reverse();
+  // Out of the way of the Garden's celebration and the pet's scenes.
+  if (!settled || hold || spent || !unseen.length || sheetOpen || route === "garden" || route === "pet") return null;
+  const dismiss = () => {
+    markUpdatesSeen(unseen.map((u) => u.id));
+    spendPopup();
+  };
   return (
-    <Dialog
-      open={open}
+    <Tour
+      label="Notes from Babe, the Developer"
+      done="Got it"
+      onDone={dismiss}
       onClose={dismiss}
-      label="Updates from Babe, the Developer"
-      footer={
-        <Button variant="primary" onClick={dismiss}>
-          Got it
-        </Button>
-      }
-    >
-      {unseen.map((u) => (
-        <UpdateNote key={u.id} update={u} as="h2" />
-      ))}
-      <p className="t-muted devnote__foot">You can find these again anytime in the Kayla tab.</p>
-    </Dialog>
+      pages={unseen.map((u) => ({ eyebrow: <From update={u} />, title: `Bloop! ${u.title}`, extra: <Points update={u} />, foot: `It stays in the ${PLAN.athlete} tab, under Notes from Babe.` }))}
+    />
   );
 }

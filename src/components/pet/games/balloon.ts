@@ -1,6 +1,6 @@
-import { BALLOON_X, GATE_W, GULL_SPEED, ahead, balloonDist, type BalloonState } from "../../../lib/games/balloon";
+import { BALLOON_X, GATE_W, GULL_SPEED, ahead, balloonDist, gateMid, snackY, type BalloonState } from "../../../lib/games/balloon";
 import { rolling } from "../../../lib/games/core";
-import { band, clouds, drawPet, image, loop, oval, rect, sparkle, tall, type Screen, type View } from "./paint";
+import { band, clouds, drawPet, golden, image, loop, night, oval, rect, sparkle, tall, type Screen, type View } from "./paint";
 
 const SEA = 186;
 
@@ -37,10 +37,12 @@ export const balloonScreen: Screen<BalloonState> = (cast) => {
   const calm = cast.sheet("idle");
   const wow = cast.sheet("jump");
   const [envelope, basket, gull, gull2, treat] = [cast.art("envelope"), cast.art("basket"), cast.art("gull"), cast.art("gull2"), cast.treat];
+  const gold = cast.item("glow");
   const head = tall(calm);
   return (v, s) => {
-    const far = balloonDist(s.t);
-    const at = (when: number, extra = 0) => BALLOON_X + ahead(when, s.t, extra);
+    const { drift } = s;
+    const far = balloonDist(drift, s.t);
+    const at = (when: number, extra = 0) => BALLOON_X + ahead(drift, when, s.t, extra);
     band(v, -v.oy, SEA + v.oy, "sky");
     clouds(v, v.still ? 0 : far * 0.12, 40);
     // Hills across the bay.
@@ -51,7 +53,7 @@ export const balloonScreen: Screen<BalloonState> = (cast) => {
     s.gates.forEach((g, i) => {
       const n = s.gates[i + 1];
       if (!n) return;
-      const [x0, x1, y0, y1] = [at(g.at), at(n.at), g.mid + g.gap / 2 + 2, n.mid + n.gap / 2 + 2];
+      const [x0, x1, y0, y1] = [at(g.at), at(n.at), gateMid(g, s.t) + g.gap / 2 + 2, gateMid(n, s.t) + n.gap / 2 + 2];
       for (let x = Math.max(x0, -v.ox); x < Math.min(x1, v.w); x += 1) {
         const k = (x - x0) / (x1 - x0);
         const y = y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * 26;
@@ -64,10 +66,16 @@ export const balloonScreen: Screen<BalloonState> = (cast) => {
     s.gates.forEach((g) => {
       const x = at(g.at);
       if (x > v.w || x < -v.ox - 30) return;
-      tower(v, x, g.mid + g.gap / 2);
-      storm(v, x, g.mid - g.gap / 2);
+      const mid = gateMid(g, s.t);
+      tower(v, x, mid + g.gap / 2);
+      storm(v, x, mid - g.gap / 2);
     });
-    s.snacks.forEach((n) => !n.got && image(v, treat, at(n.at) - 8, n.y - 8));
+    s.snacks.forEach((n) => {
+      if (n.got) return;
+      const y = snackY(n, s.t);
+      if (n.gold) golden(v, gold, at(n.at), y, s.t);
+      else image(v, treat, at(n.at) - 8, y - 8);
+    });
     s.gulls.forEach((g) => image(v, Math.floor(s.t * 6) % 2 ? gull : gull2, at(g.at, GULL_SPEED) - 9, g.y - 6));
     const gust = s.gusts.find((g) => s.t >= g.at && s.t < g.till);
     if (gust)
@@ -75,9 +83,23 @@ export const balloonScreen: Screen<BalloonState> = (cast) => {
         const k = ((s.t * 1.6 + i * 0.37) % 1) * 200;
         rect(v, (i * 29) % 124, gust.dir > 0 ? k : 200 - k, 1, 10, "white");
       }
-    if (s.t < s.safeTill && !(Math.floor(s.t * 12) % 2)) return;
-    // Balloon, ropes, pet, basket. Only the pet's top shows over the rim.
     const y = Math.round(s.y);
+    const dark = () => {
+      if (s.twist !== "night") return;
+      night(v, [{ x: BALLOON_X, y: y - 24, rx: 30, ry: 44 }]);
+      // Stars at the edges of every gap: the way through.
+      s.gates.forEach((g) => {
+        const x = at(g.at);
+        if (x > v.w || x < -v.ox - 30) return;
+        [-1, 1].forEach((side) => {
+          const edge = gateMid(g, s.t) + (side * g.gap) / 2;
+          for (let i = -1; i <= 1; i++) rect(v, x + i * 8 - 1, edge - 1, i ? 2 : 3, i ? 2 : 3, "yellow");
+        });
+      });
+      s.gulls.forEach((g) => rect(v, at(g.at, GULL_SPEED) - 5, g.y - 1, 2, 2, "white"));
+    };
+    if (s.t < s.safeTill && !(Math.floor(s.t * 12) % 2)) return dark();
+    // Balloon, ropes, pet, basket. Only the pet's top shows over the rim.
     image(v, envelope, BALLOON_X - 22, y - 70);
     [-8, 8].forEach((x) => rect(v, BALLOON_X + x, y - 29, 1, 34, "ink"));
     v.g.save();
@@ -89,5 +111,6 @@ export const balloonScreen: Screen<BalloonState> = (cast) => {
     v.g.restore();
     image(v, basket, BALLOON_X - 17, y + 3);
     if (rolling(s) && !v.still) sparkle(v, BALLOON_X, y - 10, (s.t * 1.4) % 1, "yellow");
+    dark();
   };
 };

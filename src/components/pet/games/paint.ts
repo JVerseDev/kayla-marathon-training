@@ -1,8 +1,9 @@
 import type { PetLook } from "../../../design-system";
 import { speciesInfo } from "../../../data/petCatalog";
 import { GAME_ART, type GameArt } from "../../../design-system/pixel/gameArt";
+import type { FriendAnim } from "../../../design-system/pixel/friends";
 import type { AnimId } from "../../../design-system/pixel/motion";
-import { color, itemCanvas, petSheet, toCanvas } from "../../../design-system/pixel/render";
+import { color, friendSheet, itemCanvas, petSheet, toCanvas } from "../../../design-system/pixel/render";
 import { SPRITE_H, SPRITE_PAD, SPRITE_W } from "../../../design-system/pixel/species";
 import { FIELD } from "../../../lib/games/core";
 
@@ -26,9 +27,11 @@ export interface Cast {
   item: (id: string) => HTMLCanvasElement;
   /** The pet's favorite food: what the treats look like. */
   treat: HTMLCanvasElement;
+  /** Someone you've met, who joins in on two of the machines. */
+  friend: (anim: FriendAnim, move?: AnimId) => Sheet;
 }
 /** Everything a game draws, made once. Moves are painted when first asked for, so ask while the game loads. */
-export function castOf(look: PetLook): Cast {
+export function castOf(look: PetLook, friend: string): Cast {
   const made = new Map<string, unknown>();
   const once = <T,>(key: string, make: () => T): T => (made.has(key) || made.set(key, make()), made.get(key) as T);
   const clean = { ...look, mud: false };
@@ -38,6 +41,7 @@ export function castOf(look: PetLook): Cast {
     art: (id) => once("a" + id, () => toCanvas([GAME_ART[id]()])),
     item,
     treat: item(speciesInfo(look.species).favorite),
+    friend: (anim, move) => once(`f${anim}${move}`, () => friendSheet(friend, anim, move)),
   };
 }
 
@@ -116,6 +120,48 @@ export function clouds(v: View, drift: number, y: number) {
     oval(v, at + r * 0.7, y + dy + 1, r * 0.8, r * 0.3, "white");
     oval(v, at - 1, y + dy - r * 0.3, r * 0.5, r * 0.4, "white");
   });
+}
+/** A golden snack: worth more, and brighter than anything around it. */
+export const golden = (v: View, art: HTMLCanvasElement, x: number, y: number, t: number) => {
+  oval(v, x, y, 9, 9, "white");
+  image(v, art, x - 8, y - 8);
+  if (!v.still && Math.floor(t * 3) % 2) rect(v, x + 6, y - 8, 2, 2, "yellow");
+};
+/** Wind you can see: streaks across the whole field. `way` is where it blows. */
+export const gusts = (v: View, t: number, way: number, n = 5) => {
+  for (let i = 0; i < n; i++) {
+    const k = v.still ? (i * 0.29) % 1 : (t * 0.45 + i * 0.29) % 1;
+    const at = k * (v.w + 20) - 10 - v.ox;
+    rect(v, way > 0 ? at : 120 - at, 14 + ((i * 41) % 96), 9, 1, "white");
+  }
+};
+/** A light in the dark, by its middle. */
+export interface Lamp {
+  x: number;
+  y: number;
+  rx: number;
+  ry?: number;
+}
+let shade: HTMLCanvasElement | undefined;
+/** Night: what's outside the lights is hard to see, but never gone, so nothing jumps out of nowhere. */
+export function night(v: View, lamps: Lamp[], deep = 0.8) {
+  shade ??= document.createElement("canvas");
+  if (shade.width !== v.w || shade.height !== v.h) (shade.width = v.w), (shade.height = v.h);
+  const g = shade.getContext("2d")!;
+  g.globalCompositeOperation = "source-over";
+  g.globalAlpha = 1;
+  g.clearRect(0, 0, v.w, v.h);
+  g.globalAlpha = deep;
+  g.fillStyle = color("space");
+  g.fillRect(0, 0, v.w, v.h);
+  g.globalCompositeOperation = "destination-out";
+  // A soft edge in one step, the way everything here is shaded.
+  const on = { ...v, g };
+  for (const [more, much] of [[6, 0.5], [0, 1]]) {
+    g.globalAlpha = much;
+    lamps.forEach((l) => oval(on, l.x, l.y, l.rx + more, (l.ry ?? l.rx) + more, "ink"));
+  }
+  v.g.drawImage(shade, 0, 0);
 }
 /** Little stars around something good. */
 export const sparkle = (v: View, x: number, y: number, t: number, key = "white") => {

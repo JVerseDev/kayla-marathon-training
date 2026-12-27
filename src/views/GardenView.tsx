@@ -1,5 +1,8 @@
+import "../garden.css";
 import { useEffect, useRef, useState } from "react";
-import { BouquetWrapArt, CATEGORY, Flower, WRAP_GATHER, Hand, NotebookPage, ProgressBar, cx, type BloomState } from "../design-system";
+import { CATEGORY, cx } from "../design-system";
+import { BouquetWrapArt, Flower, Hand, NotebookPage, WRAP_GATHER, type BloomState, type Species } from "../design-system/notebook";
+import { Callout, Label, Panel, ProgressTrack, Segmented } from "../design-system/pocket";
 import { useApp } from "../components/AppContext";
 import { profileStore, setProfile, useLog } from "../state/log";
 import { BouquetCelebration } from "../components/BouquetCelebration";
@@ -15,6 +18,13 @@ const LEGEND: Array<{ state: BloomState; label: string }> = [
   { state: "bloom", label: "full bloom" },
   { state: "rainbow", label: "rainbow (above & beyond)" },
   { state: "clover", label: "rest day" },
+];
+/** What stands in the plots so far, best first. */
+const TALLY: Array<{ state: "bloom" | "rainbow" | "sprout" | "seed"; species: Species; one: string }> = [
+  { state: "bloom", species: "buttercup", one: "bloom" },
+  { state: "rainbow", species: "rose", one: "rainbow" },
+  { state: "sprout", species: "buttercup", one: "sprout" },
+  { state: "seed", species: "buttercup", one: "seed" },
 ];
 const SPECIES_LEGEND: Category[] = ["easy", "long", "quality", "speed", "recovery", "pilates", "strength"];
 
@@ -98,38 +108,57 @@ export function GardenView() {
   const todayState = states[todayDay.i];
 
   return (
-    <section className="view">
-      <NotebookPage className={cx("garden", `garden--${page}`)}>
-        <header className="garden__head">
-          <Hand as="h2" className="garden__title">
-            {PLAN.athlete}&rsquo;s Garden
-          </Hand>
-          <div className="garden__tabs" role="tablist" aria-label="Garden pages">
-            {(["garden", "notes"] as Page[]).map((p) => (
-              <button
-                key={p}
-                type="button"
-                role="tab"
-                aria-selected={page === p}
-                className={cx("garden__tab", page === p && "is-on")}
-                onClick={() => setPage(p)}
-              >
-                <Hand>{p === "garden" ? "garden" : "notes & key"}</Hand>
-              </button>
-            ))}
-          </div>
-        </header>
-
-        {page === "garden" ? (
-          <div role="tabpanel" aria-label="Garden">
-            {newCount > 0 && (
-              <div className="garden__news" role="status">
+    <section className="garden-page">
+      <header className="garden-page__head">
+        <h2>{PLAN.athlete}&rsquo;s Garden</h2>
+        <Segmented
+          label="Garden pages"
+          value={page}
+          onChange={setPage}
+          options={[
+            { id: "garden", label: "Garden" },
+            { id: "notes", label: "Notes" },
+          ]}
+        />
+      </header>
+      {page === "garden" && newCount > 0 && (
+        <div className="garden-page__news" role="status">
+          <Callout
+            icon={
+              <span className="grown">
                 <Flower species="star" state="rainbow" size={30} />
-                <Hand>
-                  {newCount} new flower{newCount === 1 ? "" : "s"} since your last visit!
-                </Hand>
-              </div>
-            )}
+              </span>
+            }
+          >
+            <b>
+              {newCount} new flower{newCount === 1 ? "" : "s"} since last time
+            </b>
+          </Callout>
+        </div>
+      )}
+      {page === "notes" && (
+        <Panel className="garden-sofar">
+          <Label>So far</Label>
+          <ul className="garden-tally">
+            {TALLY.map((t) => (
+              <li key={t.state}>
+                <span className="grown">
+                  <Flower species={t.species} state={t.state} size={34} />
+                </span>
+                <b>{stats[t.state]}</b>
+                <small>{stats[t.state] === 1 ? t.one : `${t.one}s`}</small>
+              </li>
+            ))}
+          </ul>
+          <ProgressTrack value={stats.pct} label="Garden grown" />
+          <p>
+            {Math.round(stats.pct * 100)}% grown, {stats.grown} of {stats.planned} plots
+          </p>
+        </Panel>
+      )}
+      <NotebookPage className="garden">
+        {page === "garden" ? (
+          <div aria-label="Garden">
             <div className="bed" role="grid" aria-label="Training garden, one square per day">
               <div className="bed__row bed__row--dow" role="row">
                 <Hand className="bed__margin bed__dow">wk</Hand>
@@ -188,37 +217,7 @@ export function GardenView() {
             </div>
           </div>
         ) : (
-          <div className="garden__notes" role="tabpanel" aria-label="Notes and key">
-            <div className="note-block">
-              <Hand as="h3">my garden so far</Hand>
-              <div className="tally">
-                <span>
-                  <Flower species="buttercup" state="bloom" size={34} />
-                  <Hand>{stats.bloom}</Hand>
-                  <small>blooms</small>
-                </span>
-                <span>
-                  <Flower species="rose" state="rainbow" size={34} />
-                  <Hand>{stats.rainbow}</Hand>
-                  <small>rainbows</small>
-                </span>
-                <span>
-                  <Flower species="buttercup" state="sprout" size={34} />
-                  <Hand>{stats.sprout}</Hand>
-                  <small>sprouts</small>
-                </span>
-                <span>
-                  <Flower species="buttercup" state="seed" size={34} />
-                  <Hand>{stats.seed}</Hand>
-                  <small>seeds</small>
-                </span>
-              </div>
-              <ProgressBar value={stats.pct} color="var(--leaf)" label="Garden grown" />
-              <Hand className="note-line">
-                {Math.round(stats.pct * 100)}% grown · {stats.grown} of {stats.planned} plots
-              </Hand>
-            </div>
-
+          <div className="garden__notes" aria-label="Notes and key">
             <button type="button" className="note-block note-today" onClick={() => openDay(todayDay.i)}>
               <Hand as="h3">{todayIdx < 0 ? "first seed" : todayIdx >= DAYS.length ? "the last bloom" : "today's plot"}</Hand>
               <span className="note-today__row">

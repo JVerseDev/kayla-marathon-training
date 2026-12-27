@@ -1,22 +1,12 @@
-import type { BloomState, Species } from "../design-system";
-import type { Category, PlanDay } from "../data/types";
+import type { BloomState } from "../design-system/notebook/Flower";
+import { SPECIES } from "../data/flowers";
+import type { PlanDay } from "../data/types";
 import { entry, type LogEntry } from "../state/log";
 import { DAYS, actual, isDone } from "./plan";
 
 type Log = Record<string, LogEntry>;
 
-/** Each workout category grows its own doodle flower. */
-export const SPECIES: Record<Category, Species> = {
-  easy: "buttercup",
-  long: "rose",
-  quality: "tulip",
-  recovery: "sprig",
-  pilates: "daisy",
-  speed: "tulip",
-  strength: "daisy",
-  rest: "buttercup",
-  race: "star",
-};
+export { SPECIES };
 
 /** Miles over plan that count as "above & beyond" (or 10% over, whichever is smaller). */
 const BONUS_MI = 0.5;

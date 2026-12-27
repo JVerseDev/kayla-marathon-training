@@ -1,8 +1,8 @@
 import { ACCESSORY_ART, type Slot, type Wear } from "./accessories";
-import { Painter } from "./painter";
+import { Painter, type Mask } from "./painter";
 import { moveOf, type AnimId } from "./motion";
 import { PROPS } from "./props";
-import { SPECIES_ART, SPRITE_H, SPRITE_PAD, SPRITE_TOP, SPRITE_W, anchorsOf, arm, frameOf, posed, type BodyId, type Pose, type Prop, type SpeciesId } from "./species";
+import { SPECIES_ART, SPRITE_H, SPRITE_PAD, SPRITE_TOP, SPRITE_W, anchorsOf, arm, frameOf, posed, type Anchors, type BodyId, type Pose, type Prop, type SpeciesId } from "./species";
 
 /** Puts a pet together: pose + body + accessories → pixels. Also the egg. The movements themselves are in motion.ts. */
 
@@ -27,6 +27,8 @@ export function sprite(): Painter {
   p.oy = SPRITE_TOP;
   return p;
 }
+/** The party hat on anyone: on an egg, or on a friend from the road (friends.ts). */
+export const partyHat = (p: Painter, cx: number, headTop: number) => ACCESSORY_ART.party.draw(p, { cx, headTop } as Anchors, 0);
 const MIDDLE = SPRITE_PAD + 20;
 const FLOOR = SPRITE_TOP + 42;
 
@@ -99,6 +101,8 @@ export function drawPet(look: PetLook, pose: Partial<Pose> = {}): Painter {
   if (look.stage === "egg") {
     p.oy += q.y;
     drawEgg(p, look.species, q.turn, q.crack, q);
+    // An egg wears nothing, except on a birthday.
+    if (look.wear?.head === "party") partyHat(p, 20 + q.turn, 19 + Math.round((q.squash ?? 0) * 0.5));
     p.oy = SPRITE_TOP;
     drawProps(p, q);
     return p;
@@ -108,22 +112,28 @@ export function drawPet(look: PetLook, pose: Partial<Pose> = {}): Painter {
   if (body === "baby") q.head = q.eyes === "sleep" || q.mouth === "sad" ? q.head >> 1 : Math.min(q.head, 1);
   const f = posed(frameOf(look.species, body), q);
   const art = SPECIES_ART[look.species];
-  const a = anchorsOf(look.species, body, f);
+  const a = anchorsOf(look.species, body, f, q);
   // A champion always has the laurel, unless another hat is chosen.
   const wear: Wear = { ...look.wear };
   if (look.stage === "champion" && !wear.head) wear.head = "laurel";
   const put = (on: Painter, slot: Slot) => {
     const id = wear[slot];
     const acc = id ? ACCESSORY_ART[id] : undefined;
-    if (acc && acc.slot === slot) acc.draw(on, a, q.wag ? 1 : 0);
+    if (acc && acc.slot === slot) acc.draw(on, a, q.wag ? 1 : 0, shape);
   };
+  let shape: Mask | undefined;
   p.oy = SPRITE_TOP + q.y;
   p.ox = SPRITE_PAD + q.hip;
   put(p, "back");
   p.outline = art.outline ?? "ink";
   art.tail(p, f, q);
-  art.body(p, f, q);
+  shape = art.body(p, f, q);
   p.outline = "ink";
+  put(p, "body");
+  // Shoes on the floor belong to the body, one on a raised paw goes over the head with it.
+  const paws = a.paws;
+  a.paws = paws.filter((x) => !x.up);
+  put(p, "feet");
   put(p, "neck");
   p.erase(p.rect(-SPRITE_PAD * 2, 42, SPRITE_W * 2, SPRITE_H));
   // The head is its own layer, so it can tilt with everything it wears.
@@ -145,6 +155,8 @@ export function drawPet(look: PetLook, pose: Partial<Pose> = {}): Painter {
   arm(p, f, -1, q.left, art.limb);
   arm(p, f, 1, q.right, art.limb);
   p.outline = "ink";
+  a.paws = paws.filter((x) => x.up);
+  if (a.paws.length) put(p, "feet");
   p.ox = SPRITE_PAD;
   if (look.radiant) brighten(p, look.species);
   p.oy = SPRITE_TOP + q.y;

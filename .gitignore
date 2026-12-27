@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-playground
+dist-design
 .DS_Store
 .env.local
 .env.*.local

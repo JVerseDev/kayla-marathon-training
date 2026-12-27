@@ -1,6 +1,6 @@
 import type { Category } from "../data/types";
 import { addDays, fmtMi, iso, parseISO } from "./dates";
-import { STAGES, STEP_GOAL, type Activity, type PetEvent, type PetRow, type PetState, type World } from "./pet";
+import { STAGES, STEP_GOAL, type Activity, type PetEvent, type PetRow, type PetState, type Trip, type World } from "./pet";
 import { mondayOf } from "./petRoad";
 
 /**
@@ -24,7 +24,7 @@ export interface Comment {
 }
 export interface FeedEntry {
   id: string;
-  kind: "workout" | "race" | "steps" | "week" | "egg" | "grown" | "left";
+  kind: "workout" | "race" | "steps" | "week" | "egg" | "grown" | "home" | "left" | "birthday";
   /** Whose achievement it is. Pet news belongs to both. */
   who?: string;
   /** I did this, so it isn't news to me. */
@@ -91,7 +91,7 @@ function weeksOf(days: Activity[], name: string, me: string, today: string): Dra
   });
 }
 
-function ofPet(pet: PetRow, events: PetEvent[], me: string): Draft[] {
+function ofPet(pet: PetRow, events: PetEvent[], me: string, trips: Trip[] = []): Draft[] {
   const id = (what: string) => `pet:${short(pet.id)}:${what}`;
   const out: Draft[] = [{ id: id("egg"), kind: "egg", mine: true, text: "A new egg came home", day: pet.adoptedOn, at: ms(pet.adoptedAt) }];
   // Both phones may have saved the same step: the first one counts.
@@ -106,12 +106,15 @@ function ofPet(pet: PetRow, events: PetEvent[], me: string): Draft[] {
       const text = stage.id === "baby" ? `${pet.name} hatched!` : `${pet.name} grew into ${/^[aeiou]/i.test(stage.label) ? "an" : "a"} ${stage.label.toLowerCase()}!`;
       out.push({ id: id(stage.id), kind: "grown", mine: e.userId === me, text, day: e.day, at: ms(e.at) });
     });
+  // Leaving isn't news (the note on top says it while it lasts); coming home is.
+  trips.forEach((t, n) => t.back && out.push({ id: id("home" + (n + 1)), kind: "home", mine: false, text: `${pet.name} came home`, detail: "Fed, hugged and back in its room", day: iso(new Date(t.back)), at: t.back }));
   if (pet.departedAt) out.push({ id: id("left"), kind: "left", mine: false, text: `${pet.name} packed its bag and moved on`, day: iso(new Date(pet.departedAt)), at: ms(pet.departedAt) });
   return out;
 }
 
 function careOf(pet: PetRow, s: PetState, today: string): CareNote | undefined {
   if (pet.departedAt || s.stage === "egg" || s.departedAt) return undefined;
+  if (s.mood === "away") return { id: `care:${short(pet.id)}:away:${today}`, text: `${pet.name} is staying with a friend. Food and hugs bring it home.`, day: today };
   const level = s.mood === "leaving" ? "bag" : s.mood === "weak" ? "weak" : s.tummy < 20 ? "hungry" : undefined;
   if (!level) return undefined;
   const text = { bag: `${pet.name} packed a little bag. A meal will make it stay.`, weak: `${pet.name} feels weak and needs a meal.`, hungry: `${pet.name} is hungry.` }[level];
@@ -129,7 +132,10 @@ export function feedOf(world: World, state: PetState, pets: PetRow[], me: string
     const days = world.activity.filter((a) => a.userId === m.id);
     return [...days.map((a) => ofDay(a, name, me)).filter((x) => x !== null), ...weeksOf(days, name, me, today)];
   });
-  pets.forEach((p) => drafts.push(...ofPet(p.id === world.pet.id ? world.pet : p, world.events, me)));
+  pets.forEach((p) => drafts.push(...(p.id === world.pet.id ? ofPet(world.pet, world.events, me, state.trips) : ofPet(p, world.events, me))));
+
+  // On top for the whole day.
+  state.birthdays.all.forEach((b) => b.in <= 0 && drafts.push({ id: `bday:${b.date}:${short(b.who)}`, kind: "birthday", who: b.who, mine: b.who === me, text: b.who === me ? "Happy birthday to you!" : `It's ${b.name}'s birthday!`, day: b.date, at: Infinity }));
 
   const fives = new Map<string, Set<string>>();
   const said = new Map<string, Comment[]>();

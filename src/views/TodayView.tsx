@@ -1,128 +1,174 @@
 import { useState } from "react";
-import { Button, Callout, Card, IconButton, Icon, ProgressBar, Stat } from "../design-system";
-import { GreetingCard } from "../components/GreetingCard";
-import { WorkoutDetail } from "../components/WorkoutDetail";
-import { LogCard } from "../components/LogCard";
-import { FuelCard } from "../components/FuelCard";
-import { CheckInCard } from "../components/CheckInCard";
-import { DayList } from "../components/DayList";
+import { Flower } from "../design-system/notebook";
+import { Button, Callout, IconButton, Panel, Pix, ProgressTrack, Stat, WeekStrip, catColor } from "../design-system/pocket";
 import { useApp } from "../components/AppContext";
+import { BirthdayLine } from "../components/Birthdays";
+import { CheckInCard } from "../components/CheckInCard";
+import { DayRows } from "../components/DayRows";
+import { FreeWeek } from "../components/FreeWeek";
+import { FuelCard } from "../components/FuelCard";
+import { LogCard } from "../components/LogCard";
+import { TodayScene } from "../components/TodayScene";
+import { WorkoutDetail } from "../components/WorkoutDetail";
+import type { PlanDay } from "../data/types";
+import { DOW, fmtDate, fmtMi } from "../lib/dates";
+import { SPECIES, bloomState } from "../lib/garden";
+import { DAYS, N_WEEKS, PLAN, TOTAL_PLANNED, WEEKS, clampIdx, currentWeek, dateOf, isDone, totals, weekStats } from "../lib/plan";
 import { useLog } from "../state/log";
-import { fmtDate, fmtMi } from "../lib/dates";
-import { DAYS, N_WEEKS, PLAN, TOTAL_PLANNED, WEEKS, clampIdx, currentWeek, dateOf, totals, weekStats } from "../lib/plan";
 
+/** What do I do today? The workout and its one button come first; everything else is shorter, and below. */
 export function TodayView() {
   const { todayIdx } = useApp();
-  const log = useLog();
   const [sel, setSel] = useState(() => clampIdx(todayIdx));
+  const [cheer, setCheer] = useState(0);
   const d = DAYS[sel];
   const isToday = sel === todayIdx;
-  const tt = totals(log, todayIdx);
-  const wk = currentWeek(todayIdx);
-  const ws = weekStats(log, wk, todayIdx);
-
-  // Up next: the 7 days after the selected one.
-  const upNext = DAYS.slice(sel + 1, sel + 8);
-  const nextWeek = WEEKS[Math.min(N_WEEKS, d.week + 1) - 1];
-
-  let banner = null;
-  if (todayIdx < 0)
-    banner = (
-      <Callout icon={<Icon.Info />}>
-        <b>
-          Training starts in {-todayIdx} day{-todayIdx === 1 ? "" : "s"}
-        </b>{" "}
-        — {PLAN.startText}. Here is your first workout so you can get ready.
-      </Callout>
-    );
-  else if (todayIdx >= DAYS.length)
-    banner = (
-      <Callout icon={<Icon.Flag />}>
-        <b>You are a marathoner!</b> {tt.sessionsDone} sessions and {fmtMi(tt.miles)} miles logged.
-      </Callout>
-    );
+  const during = todayIdx >= 0 && todayIdx < DAYS.length;
 
   return (
-    <section className="view">
-      <GreetingCard selected={sel} onSelect={setSel} />
-      {banner}
+    <section className="today">
+      <TodayScene cheer={cheer} />
+      <BirthdayLine />
+      <Week selected={sel} onSelect={setSel} />
+      {todayIdx < 0 && (
+        <Callout icon={<Pix name="info" />}>
+          <b>
+            Training starts in {-todayIdx} day{todayIdx === -1 ? "" : "s"}
+          </b>
+          , {PLAN.startText}. Here is your first workout so you can get ready.
+        </Callout>
+      )}
+      {todayIdx >= DAYS.length && (
+        <>
+          <Finished />
+          <FreeWeek />
+        </>
+      )}
 
-      <div className="today-grid">
-        <Card size="lg" className="today-hero" as="article">
-          <div className="daynav">
-            <span className="t-eyebrow">
-              {isToday ? "Today · " : ""}
-              {fmtDate(dateOf(d), true)} · Week {d.week} of {N_WEEKS}
-            </span>
-            {!isToday && todayIdx >= 0 && todayIdx < DAYS.length && (
-              <Button size="sm" variant="soft" onClick={() => setSel(todayIdx)}>
-                Back to today
-              </Button>
-            )}
-            <IconButton label="Previous day" disabled={sel === 0} onClick={() => setSel(clampIdx(sel - 1))}>
-              <Icon.Prev />
-            </IconButton>
-            <IconButton label="Next day" disabled={sel === DAYS.length - 1} onClick={() => setSel(clampIdx(sel + 1))}>
-              <Icon.Next />
-            </IconButton>
-          </div>
-          <WorkoutDetail day={d} />
-        </Card>
-
-        <div className="today-side">
-          <LogCard day={d} />
-          {/* Mood & energy belong to the day shown (none for days that haven't happened yet), same as the day sheet. */}
-          {d.i <= todayIdx && <CheckInCard date={d.date} isToday={isToday} />}
+      <Panel as="article" className="today__workout">
+        <div className="today__nav">
+          <span className="pk-label">
+            {isToday ? "Today · " : ""}
+            {fmtDate(dateOf(d))}
+          </span>
+          {!isToday && during && (
+            <Button size="sm" variant="quiet" onClick={() => setSel(todayIdx)}>
+              Back to today
+            </Button>
+          )}
+          <IconButton label="Previous day" variant="plain" disabled={sel === 0} onClick={() => setSel(clampIdx(sel - 1))}>
+            <Pix name="prev" />
+          </IconButton>
+          <IconButton label="Next day" variant="plain" disabled={sel === DAYS.length - 1} onClick={() => setSel(clampIdx(sel + 1))}>
+            <Pix name="next" />
+          </IconButton>
         </div>
+        <WorkoutDetail day={d}>
+          <LogCard day={d} key={d.i} onCheer={() => setCheer((n) => n + 1)} />
+        </WorkoutDetail>
+      </Panel>
 
-        <div className="today-fuel">
-          <FuelCard day={d} />
-        </div>
+      <div className="today__side">
+        {/* Mood and energy belong to the day shown: none for days that haven't happened yet. */}
+        {d.i <= todayIdx && <CheckInCard date={d.date} isToday={isToday} key={d.date} />}
+        <FuelCard day={d} />
       </div>
 
-      <Card size="lg">
-        <div className="upnext-head">
-          <div>
-            <span className="t-eyebrow">Coming up</span>
-            <h2 className="h-card">Next 7 days</h2>
-          </div>
-          <a className="link" href="#week">
-            Full week view <Icon.Next />
-          </a>
-        </div>
-        {upNext.length ? <DayList days={upNext} /> : <p className="t-muted">That's the whole plan. Enjoy the medal!</p>}
-        {d.week < N_WEEKS && (
-          <div className="next-week">
-            <span className="t-eyebrow">Next week · Week {nextWeek.n}</span>
-            <b>{nextWeek.focus}</b>
-            <span className="t-muted">
-              {fmtMi(nextWeek.miles)} mi planned · long run {fmtMi(nextWeek.longRun)} mi · {nextWeek.milestone}
-            </span>
-          </div>
-        )}
-      </Card>
-
-      <Card size="lg">
-        <div className="upnext-head">
-          <div>
-            <span className="t-eyebrow">This week · Week {wk}</span>
-            <h2 className="h-card">
-              {fmtMi(ws.logged)} / {fmtMi(ws.w.miles)} mi
-            </h2>
-          </div>
-          <span className="t-muted" style={{ fontWeight: 700 }}>
-            {ws.done} of {ws.sessions} sessions
-          </span>
-        </div>
-        <ProgressBar value={ws.logged / ws.w.miles} label="Week mileage" />
-        <div className="stats">
-          <Stat value={Math.max(0, DAYS.length - 1 - todayIdx)} unit="days" label="To race day" />
-          <Stat value={wk} unit={`/ ${N_WEEKS}`} label="Week" />
-          <Stat value={fmtMi(tt.miles)} unit={`/ ${fmtMi(TOTAL_PLANNED)}`} label="Miles run" />
-          <Stat value={Math.round(tt.adherence * 100)} unit="%" label="Of plan to date" />
-          <Stat value={tt.streak} unit={tt.streak === 1 ? "session" : "sessions"} label="Streak" />
-        </div>
-      </Card>
+      <UpNext after={d} />
+      <ThisWeek />
     </section>
+  );
+}
+
+/** The seven days of the week that holds the selected day. A finished day shows the flower it grew. */
+function Week({ selected, onSelect }: { selected: number; onSelect: (i: number) => void }) {
+  const { todayIdx } = useApp();
+  const log = useLog();
+  const week = DAYS[selected].week;
+  return (
+    <WeekStrip
+      label={`Week ${week} of ${N_WEEKS}`}
+      current={selected}
+      onPick={(id) => onSelect(Number(id))}
+      days={DAYS.filter((d) => d.week === week).map((d) => {
+        const at = dateOf(d);
+        const done = isDone(log, d);
+        return {
+          id: d.i,
+          weekday: DOW[at.getDay()],
+          date: at.getDate(),
+          isToday: d.i === todayIdx,
+          label: `${fmtDate(at, true)}: ${d.type}${done ? ", done" : ""}`,
+          mark: done ? <span className="grown"><Flower species={SPECIES[d.cat]} state={bloomState(log, d, todayIdx)} size={22} /></span> : <i style={{ background: catColor(d.cat).dot }} />,
+        };
+      })}
+    />
+  );
+}
+
+function Finished() {
+  const { todayIdx } = useApp();
+  const t = totals(useLog(), todayIdx);
+  return (
+    <Callout tone="win" icon={<Pix name="flag" />}>
+      <b>You are a marathoner!</b> {t.sessionsDone} sessions and {fmtMi(t.miles)} miles logged.
+    </Callout>
+  );
+}
+
+function UpNext({ after }: { after: PlanDay }) {
+  const days = DAYS.slice(after.i + 1, after.i + 8);
+  const next = WEEKS[Math.min(N_WEEKS, after.week + 1) - 1];
+  return (
+    <Panel className="today__next">
+      <div className="today__head">
+        <h2 className="pk-panel__title">Next 7 days</h2>
+        <a href="#week">
+          Whole week <Pix name="next" />
+        </a>
+      </div>
+      {days.length ? (
+        <DayRows days={days} />
+      ) : (
+        <p className="pk-muted">That's the whole plan. Enjoy the medal!</p>
+      )}
+      {after.week < N_WEEKS && (
+        <p className="today__ahead">
+          <span className="pk-label">Then week {next.n}</span>
+          <b>{next.focus}</b>
+          <span>
+            {fmtMi(next.miles)} mi planned · long run {fmtMi(next.longRun)} mi · {next.milestone}
+          </span>
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+function ThisWeek() {
+  const log = useLog();
+  const { todayIdx } = useApp();
+  const n = currentWeek(todayIdx);
+  const w = weekStats(log, n, todayIdx);
+  const t = totals(log, todayIdx);
+  return (
+    <Panel className="today__stats">
+      <div className="today__head">
+        <h2 className="pk-panel__title">
+          This week: {fmtMi(w.logged)} / {fmtMi(w.w.miles)} mi
+        </h2>
+        <span className="pk-second">
+          {w.done} of {w.sessions} sessions
+        </span>
+      </div>
+      <ProgressTrack value={w.logged / w.w.miles} label="Miles this week" />
+      <div className="today__numbers">
+        <Stat value={Math.max(0, DAYS.length - 1 - todayIdx)} unit="days" label="To race day" />
+        <Stat value={n} unit={`/ ${N_WEEKS}`} label="Week" />
+        <Stat value={fmtMi(t.miles)} unit={`/ ${fmtMi(TOTAL_PLANNED)}`} label="Miles run" />
+        <Stat value={Math.round(t.adherence * 100)} unit="%" label="Of plan to date" />
+        <Stat value={t.streak} unit={t.streak === 1 ? "session" : "sessions"} label="Streak" />
+      </div>
+    </Panel>
   );
 }

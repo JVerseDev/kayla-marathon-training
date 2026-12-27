@@ -1,18 +1,29 @@
 import type { AnimId } from "../design-system";
 import { ACCESSORY_ART } from "../design-system/pixel/accessories";
-import { SPECIES } from "../data/petCatalog";
+import { isDrawn } from "../design-system/pixel/decor";
+import { DECOR, KIBBLE, PLACES, SPECIES, THEMES, YARD, decorById, sceneOf, spotOf, type SceneId } from "../data/petCatalog";
+import type { RaceWeek } from "../lib/yard";
+import { STICKERS, type TraitId } from "../data/petGoals";
 import type { GameId } from "../data/petGames";
-import { iso } from "../lib/dates";
+import { FRIENDS, friendById, pairOf } from "../data/petFriends";
+import { EVERYDAY_FINDS, STOPS } from "../data/petRoad";
+import { duetOn } from "../lib/arcade";
+import { addDays, iso, parseISO } from "../lib/dates";
 import { commentItem, feedOf } from "../lib/feed";
+import type { Twist } from "../lib/games/core";
 import { PLAYGROUND } from "../lib/mode";
-import { LITTLE_ONE, isNamed, type Activity, type PetEvent, type World } from "../lib/pet";
+import { LITTLE_ONE, isNamed, type Activity, type Boost, type PetEvent, type World } from "../lib/pet";
 import { arrange, boostFor, type TestMood, type Wanted } from "../lib/petTest";
+import type { MomentId } from "../lib/petLife";
+import { gameOn, roundItem } from "../lib/petPlays";
 import { PLAN } from "../lib/plan";
+import { birthdayItem, wishItem } from "../lib/birthday";
+import { MAX_GUESTS, type Visit } from "../lib/visits";
 import type { WeatherKind } from "../lib/weather";
 import { logStore, persist } from "./log";
-import { clock, mirrorActivity, myId, setClock, setSteps, worldOf, worldState } from "./pet";
+import { clock, mirrorActivity, myId, petDo, setClock, setSteps, worldOf, worldState } from "./pet";
 import { petStore, type PetData } from "./petStore";
-import { markPetSeen } from "./seenPet";
+import { forgetFlowers, forgetFriends, forgetGathering, forgetParties, forgetRibbons, forgetRoad, forgetStickers, forgetTricks, markPetSeen, markStickers } from "./seenPet";
 import { createStore } from "./store";
 import { pretendWeather } from "./useWeather";
 
@@ -23,8 +34,16 @@ interface Playground {
   weather: WeatherKind;
   /** A movement to play right away. */
   play?: AnimId;
-  /** A mini-game to try, ticket or not. */
-  game?: GameId;
+  /** Something to do in the room right away: a trick, or a toy to play with. */
+  ask?: { moment: MomentId; n: number };
+  /** The Arcade as if: another day's machine (no ticket needed), this many lights, this twist. `n` counts up to take you there. */
+  /** The pet is on this screen, whatever it would like. */
+  where?: SceneId;
+  /** Counts up to show the race week's gathering again. */
+  gather?: number;
+  /** Counts up to start a birthday party right away. */
+  party?: number;
+  arcade?: { today?: GameId; light?: number; twist?: Twist; n: number };
 }
 const store = createStore<Playground>({ weather: "clear" });
 /** Null everywhere but in the playground. */
@@ -51,7 +70,7 @@ export function setPet(change: Partial<Wanted>, s = worldState(petStore.get())) 
     species,
     name: keeps ? old.name : stage === "egg" ? LITTLE_ONE : SPECIES.find((x) => x.id === species)!.names[0],
     stage,
-    mood: s && ["ok", "hungry", "sad", "weak", "leaving"].includes(s.mood) ? (s.mood as TestMood) : "happy",
+    mood: s && ["ok", "hungry", "sad", "weak", "leaving", "away"].includes(s.mood) ? (s.mood as TestMood) : "happy",
     ready: false,
     radiant: s?.radiant ?? false,
     muddy: s?.muddy ?? false,
@@ -102,15 +121,47 @@ export function addCoins(n: number) {
   save();
 }
 
+export function addRibbons(n: number) {
+  const { boost } = petStore.get();
+  put({ boost: { ...boost, ribbons: (boost?.ribbons ?? 0) + n } });
+  save();
+}
+
+/** The next look at the room drops every ribbon again, as if this phone had never shown them. The second person's long run earns one. */
+export function dropRibbons() {
+  if (!petStore.get().activity.some((a) => a.cat === "long" && a.result)) setTogether(true);
+  const home = petStore.get().home;
+  if (home) forgetRibbons(home.id);
+}
+/** Everything that was collected waits again, in the wallet and the Sticker Book. */
+export function fillBasket() {
+  put({ events: petStore.get().events.filter((e) => e.kind !== "claim") });
+  save();
+}
+
 /** Every outfit, also the ones you normally have to earn. */
 export function ownEverything() {
   const { boost } = petStore.get();
   put({ boost: { ...boost, owned: Object.keys(ACCESSORY_ART) } });
   save();
 }
+/** Every room piece that has a drawing, and every theme. Trophies have their own buttons: only one metal at a time. */
+export function ownRoom() {
+  const { boost } = petStore.get();
+  const all = [...DECOR.filter((d) => isDrawn(d.id) && !d.id.startsWith("tr-")).map((d) => d.id), ...THEMES.map((t) => t.id), YARD.id];
+  put({ boost: { ...boost, owned: [...new Set([...(boost?.owned ?? []), ...all])] } });
+  save();
+}
+/** A pet from before pets came home again: it left for good, and a new egg can be chosen. */
+export function leftForGood() {
+  const d = petStore.get();
+  if (!d.pets[0]) return;
+  put({ pets: [{ ...d.pets[0], departedAt: clock().toISOString() }, ...d.pets.slice(1)] });
+  save();
+}
 export function emptyCloset() {
   const { boost, events } = petStore.get();
-  put({ boost: { ...boost, owned: [] }, events: events.filter((e) => e.kind !== "buy" && e.kind !== "equip") });
+  put({ boost: { ...boost, owned: [] }, events: events.filter((e) => !["buy", "trade", "equip"].includes(e.kind)) });
   save();
 }
 
@@ -121,10 +172,13 @@ export const partNow = (): Part => {
   return h >= 22 || h < 7 ? "night" : h < 12 ? "morning" : h < 19 ? "afternoon" : "evening";
 };
 export function setPart(part: Part) {
-  // Read before the clock moves: going back in time, its past is suddenly still to come.
-  const s = worldState(petStore.get());
   const t = clock();
   t.setHours(Math.floor(HOUR[part]), (HOUR[part] % 1) * 60, 0, 0);
+  moveClock(t);
+}
+function moveClock(t: Date) {
+  // Read before the clock moves: going back in time, its past is suddenly still to come.
+  const s = worldState(petStore.get());
   setClock(t);
   pretend();
   if (s && !s.departedAt) setPet({ ready: s.evolveReady }, s);
@@ -143,14 +197,235 @@ export function setWeather(weather: WeatherKind) {
 }
 export const playMove = (play: AnimId) => store.set({ ...store.get(), play });
 export const movePlayed = () => store.set({ ...store.get(), play: undefined });
-export const tryGame = (game: GameId) => store.set({ ...store.get(), game });
-export const gameClosed = () => store.set({ ...store.get(), game: undefined });
+/** The pet goes and plays with this one. It's put in the room first if it isn't there. */
+export function playToy(toy: string) {
+  const s = worldState(petStore.get());
+  const kind = decorById(toy)!.spot;
+  const out = decorById(toy)!.outdoor;
+  if (out && !s?.yard.mine) ownYard(true);
+  const spots = PLACES.filter((p) => spotOf(p) === kind && (out ? sceneOf(p) === "yard" : sceneOf(p) === "room"));
+  if (s && !Object.values(s.room).includes(toy)) {
+    const { boost } = petStore.get();
+    put({ boost: { ...boost, owned: [...new Set([...(boost?.owned ?? []), toy])] } });
+    petDo("place", `${spots.find((p) => !s.room[p]) ?? spots[0]}:${toy}`);
+  }
+  askFor(`toy:${toy}`);
+}
+export const askFor = (moment: MomentId) => store.set({ ...store.get(), ask: { moment, n: (store.get().ask?.n ?? 0) + 1 } });
+export const setArcade = (change: { today?: GameId; light?: number; twist?: Twist }) => store.set({ ...store.get(), arcade: { ...store.get().arcade, ...change, n: (store.get().arcade?.n ?? 0) + 1 } });
+/** Rounds from past weeks: one on each of the last `weeks` days this game was up, all of them with three stars. */
+export function wonBefore(weeks: number) {
+  const d = petStore.get();
+  if (!d.pets[0]) return;
+  const today = iso(clock());
+  const rounds = Array.from({ length: 7 }, (_, i) => iso(addDays(parseISO(today), -1 - i))).flatMap((first) => Array.from({ length: weeks }, (_, w) => iso(addDays(parseISO(first), -7 * w))));
+  const had = worldState(d)?.coins ?? 0;
+  put({ events: [...d.events.filter((e) => !e.id.startsWith("test-won")), ...rounds.map((day): PetEvent => ({ id: `test-won-${day}`, petId: d.pets[0].id, userId: myId()!, kind: "play", item: roundItem(gameOn(day).id, 200, 1, true), at: `${day}T18:00:00.000Z`, day }))] });
+  addCoins(had - (worldState(petStore.get())?.coins ?? 0));
+}
+export const noTrophies = () => (put({ events: petStore.get().events.filter((e) => e.kind !== "play" && e.kind !== "arcade") }), save());
+/** Goes to the coming Sunday, with the bar one good round from full. */
+export function sundayDuet() {
+  const now = clock();
+  const sunday = addDays(now, (7 - now.getDay()) % 7);
+  sunday.setHours(14, 0, 0, 0);
+  if (now.getDay()) moveClock(sunday);
+  const d = petStore.get();
+  const world = worldOf(d);
+  const bar = world && duetOn(world, iso(clock()));
+  const need = bar ? bar.goal - bar.total - 12 : 0;
+  if (need > 0) put({ events: [...d.events, { id: `test-duet-${now.getTime()}`, petId: d.pets[0].id, userId: d.home!.members.length > 1 ? OTHER : myId()!, kind: "play", item: roundItem("trail", need, 1, false), at: clock().toISOString(), day: iso(clock()) }] });
+  save();
+}
+
+/* ---------- the Sticker Book, tricks and personality ---------- */
+
+/** This level, whatever it grew. `undefined`: back to its own. It shows off its newest trick again. */
+export function setLevel(level?: number) {
+  const pet = petStore.get().pets[0];
+  if (pet) forgetTricks(pet.id);
+  setBoost({ level });
+}
+export const setTrait = (trait?: TraitId) => setBoost({ trait });
+export const setQuests = (quests?: "half" | "done") => {
+  put({ events: petStore.get().events.filter((e) => !e.item?.startsWith("quest:")) });
+  setBoost({ quests });
+};
+const isSticker = (e: PetEvent) => e.kind === "claim" && !!e.item?.startsWith("sticker:");
+/**
+ * Every sticker at this step. `empty`: none yet. `loose`: earned, nobody stuck them on. `new`: the other phone did.
+ * `full`: all three steps, one from each time it grew.
+ */
+export function setStickers(how: "empty" | "loose" | "new" | "full" | "own") {
+  const d = petStore.get();
+  const pet = d.pets[0];
+  if (!pet) return;
+  const grown = d.events.filter((e) => e.petId === pet.id && e.kind === "evolve").sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const steps = how === "full" ? 3 : how === "new" ? 1 : 0;
+  const stuck = grown.length ? STICKERS.flatMap((s) => s.at.slice(0, steps).map((_, i): PetEvent => ({ ...grown[Math.min(i, grown.length - 1)], id: `test-sticker-${s.id}-${i}`, userId: OTHER, kind: "claim", item: `sticker:${s.id}:${i}` }))) : [];
+  const had = worldState(d)?.coins ?? 0;
+  forgetStickers();
+  if (how === "new") markStickers(["none"]);
+  put({ events: [...d.events.filter((e) => !isSticker(e)), ...stuck] });
+  setBoost({ stickers: { empty: 0, loose: 1, new: 1, full: 3, own: undefined }[how] });
+  addCoins(had - (worldState(petStore.get())?.coins ?? 0));
+}
+
+/* ---------- friends and the road ---------- */
+
+const guestsNow = () => worldState(petStore.get())?.guests;
+const setBoost = (patch: Partial<Boost>) => {
+  put({ boost: { ...petStore.get().boost, ...patch } });
+  save();
+};
+/** A visit on a day long ago in the books, so it never gets in the way of the real ones. */
+function visit(friend: string, n: number, at: number, until: number, coins: number): Visit {
+  const f = friendById(friend)!;
+  const room = Object.values(worldState(petStore.get())?.room ?? {});
+  const day = iso(addDays(parseISO("2001-01-01"), n));
+  return { key: `${day}m:${friend}`, friend, day, time: "m", at, until, thing: f.likes.find((id) => room.includes(id)), food: f.food, coins, scene: f.group === "rare" ? "yard" : undefined };
+}
+/** It walks in, or out again if it's here. A fourth one sends the first home. */
+export function inviteFriend(friend: string) {
+  const old = petStore.get().boost?.visits ?? [];
+  const now = clock().getTime();
+  const rare = friendById(friend)!.group === "rare";
+  // They only come to the yard.
+  if (rare && !worldState(petStore.get())?.yard.open) ownYard(true);
+  const here = (guestsNow()?.here ?? []).filter((v) => (friendById(v.friend)!.group === "rare") === rare);
+  const stays = here.some((v) => v.friend === friend);
+  // One rare guest at a time, and a couple is one.
+  const go = stays ? pairOf(friend).map((f) => f.id) : rare ? here.map((v) => v.friend) : here.length >= MAX_GUESTS ? [here[0].friend] : [];
+  const next = old.map((v) => (go.includes(v.friend) && v.until > now ? { ...v, until: now } : v));
+  if (!stays) pairOf(friend).forEach((f, i) => next.push(visit(f.id, old.length + i, now, now + 2 * 36e5, 3)));
+  setBoost({ visits: next });
+}
+/** Everyone has been here five times. */
+export function fillBook() {
+  const old = petStore.get().boost?.visits ?? [];
+  const now = clock().getTime();
+  setBoost({ visits: [...old, ...FRIENDS.flatMap((f) => [f.likes[0] ?? "", "", "", "", ""].map((thing, i) => ({ ...visit(f.id, old.length + FRIENDS.indexOf(f) * 5 + i, now - 864e5, now - 8e7, 0), thing: thing || undefined })))] });
+}
+export function leaveGifts() {
+  const old = petStore.get().boost?.visits ?? [];
+  const now = clock().getTime();
+  const met = FRIENDS.slice(0, 3);
+  setBoost({ visits: [...old, ...met.map((f, i) => visit(f.id, old.length + i, now - 72e5, now - 1000, 3 + (i % 2)))] });
+}
+/** Nobody has ever been here, on this phone either. */
+export function emptyBook() {
+  put({ events: petStore.get().events.filter((e) => e.kind !== "plate" && !e.item?.startsWith("visit:")) });
+  forgetFriends();
+  setBoost({ visits: [] });
+}
+/** Fills the plate if it's empty and goes to the moment somebody walks in. */
+export function nextVisit() {
+  let t = clock().getTime();
+  for (let i = 0; i < 40; i++) {
+    const g = guestsNow();
+    if (!g) return;
+    if (!g.plate) petDo("plate", KIBBLE.id);
+    const next = guestsNow()?.nextAt;
+    // A second before it, so you see it happen.
+    if (next && next - 1500 > t) {
+      t = next - 1500;
+      const comes = !g.here.some((v) => v.until === next);
+      moveClock(new Date(t));
+      if (comes) return;
+      t = next + 1000;
+    } else t += 36e5;
+    moveClock(new Date(t));
+  }
+}
+/** Goes to the moment a rare guest comes, by the real rules: the right day, the dish on the plate or something on its face. */
+export function rareMoment(what: "newyear" | "friday" | "disguise" | "honey") {
+  if (what !== "newyear") ownYard(true);
+  const t = clock();
+  if (what === "newyear") {
+    t.setMonth(0, 4);
+    if (t < clock()) t.setFullYear(t.getFullYear() + 1);
+  }
+  if (what === "friday") t.setDate(t.getDate() + ((5 - t.getDay() + 7) % 7));
+  t.setHours(what === "friday" || what === "disguise" ? 18 : 14, 0, 0, 0);
+  moveClock(t);
+  const [friend, food] = { newyear: ["horang", "tteokguk"], friday: ["nacho", "elote"], disguise: ["hana", KIBBLE.id], honey: ["pooh", "honeypot"] }[what];
+  // As if it hadn't been here for a while.
+  const drop = (e: PetEvent) => (e.kind === "plate" && (e.day === iso(t) || e.item === food)) || (e.kind === "equip" && !!e.item?.startsWith("face:")) || (e.kind === "claim" && pairOf(friend).some((f) => e.item?.startsWith("visit:") && e.item.includes(`:${f.id}:`)));
+  put({ events: petStore.get().events.filter((e) => !drop(e)) });
+  if (what === "disguise") {
+    setBoost({ owned: [...new Set([...(petStore.get().boost?.owned ?? []), "glasses"])] });
+    petDo("equip", "face:glasses");
+  }
+  petDo("plate", food);
+  for (let i = 0; i < 12; i++) {
+    const next = guestsNow()?.nextAt;
+    if (!next) return;
+    moveClock(new Date(next + 500));
+    // Back to just before it walks in.
+    if (guestsNow()?.here.some((v) => v.friend === friend)) return moveClock(new Date(next - 1500));
+  }
+}
+/** The yard is yours, or for sale again. */
+export function ownYard(on: boolean) {
+  const { boost, events } = petStore.get();
+  if (!on) put({ events: events.filter((e) => !(e.kind === "buy" && e.item?.startsWith(YARD.id))) });
+  setBoost({ owned: [...(boost?.owned ?? []).filter((id) => id !== YARD.id), ...(on ? [YARD.id] : [])] });
+}
+/** Race week: the gate is open, bought or not. Another race shows the gathering again. */
+export function openGate(gate?: RaceWeek["id"]) {
+  forgetGathering();
+  setBoost({ gate });
+  if (gate) store.set({ ...store.get(), gather: (store.get().gather ?? 0) + 1 });
+}
+/** Whose birthday it is, how many days from now, and whether the other one wrote a card. Without `who` there's none. */
+export function setBirthday(who?: "me" | "other", days = 0, card = false) {
+  if (who && petStore.get().home!.members.length < 2) setTogether(true);
+  const d = petStore.get();
+  const now = clock();
+  const date = iso(addDays(now, days));
+  // The home is at least as old as the birthday, and has known the date from the start.
+  const past = d.home!.startedOn < date ? d.home!.startedOn : date;
+  forgetParties();
+  const events = d.events.filter((e) => !["birthday", "wish"].includes(e.kind) && !(e.kind === "claim" && e.item?.startsWith("bday:")) && e.item !== "bdaycake");
+  if (who) {
+    const [id, by] = who === "me" ? [myId()!, OTHER] : [OTHER, myId()!];
+    const at = new Date(Math.min(now.getTime() - 1000, parseISO(date).getTime() + 9 * 36e5)).toISOString();
+    const say = (kind: "birthday" | "wish", userId: string, item: string): PetEvent => ({ id: `test-${kind}-${now.getTime()}`, petId: d.pets[0].id, userId, kind, item, at, day: kind === "wish" && days < 0 ? date : past });
+    events.push(say("birthday", id, birthdayItem(id, date.slice(5))));
+    if (card) events.push(say("wish", by, wishItem({ key: `${date.slice(0, 4)}:${id.slice(0, 8)}` }, "Happy birthday! Every mile is better with you. Cake first, long run later.")));
+  }
+  put({ home: { ...d.home!, startedOn: past }, events });
+  save();
+  store.set({ ...store.get(), party: (store.get().party ?? 0) + 1 });
+}
+export const petIs = (where?: SceneId) => store.set({ ...store.get(), where });
+/** This many weeks were finished. All of their flowers grow in when you next step out. */
+export function setFlowers(flowers: number) {
+  const home = petStore.get().home;
+  if (home) forgetFlowers(home.id);
+  setBoost({ flowers: flowers || undefined });
+}
+export const addMiles = (n: number) => setBoost({ miles: Math.max(0, (petStore.get().boost?.miles ?? 0) + n) });
+export function toNextStop() {
+  const road = worldState(petStore.get())?.road;
+  if (road?.next) addMiles(Math.ceil(road.toNext * 10) / 10);
+}
+export function restartRoad() {
+  forgetRoad();
+  setBoost({ miles: 0 });
+}
+/** The next find you don't have, as if you walked far yesterday. */
+export function bringFind() {
+  const s = worldState(petStore.get());
+  const next = [...EVERYDAY_FINDS, ...STOPS.map((x) => x.find)].filter((id) => !s?.owned.has(id));
+  if (next.length) setBoost({ owned: [...(petStore.get().boost?.owned ?? []), next[Math.floor(Math.random() * next.length)]] });
+}
 
 /** Brings back the daily things: gift, chest, free kibble, cuddles and six game tickets. */
 export function freshDay() {
   const today = iso(clock());
   const had = worldState(petStore.get())?.coins ?? 0;
-  const drop = ["gift", "chest", "play"];
+  const drop = ["gift", "chest", "play", "arcade"];
   put({ events: petStore.get().events.filter((e) => !(e.day === today && drop.includes(e.kind))) });
   setPet({});
   // What those paid stays in your pocket.

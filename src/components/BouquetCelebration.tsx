@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BouquetWrapArt, Button, Flower, Hand, Icon, IconButton, WRAP_GATHER, WRAP_H, WRAP_W } from "../design-system";
+import { BouquetWrapArt, Flower, Hand, WRAP_GATHER, WRAP_H, WRAP_W } from "../design-system/notebook";
+import { Button, IconButton, Pix } from "../design-system/pocket";
 import { SPECIES, weekBouquetSummary } from "../lib/garden";
-import { N_WEEKS, PHASE_SHORT, WEEKS } from "../lib/plan";
+import { DAYS, N_WEEKS, PHASE_SHORT, WEEKS } from "../lib/plan";
 import { fmtMi } from "../lib/dates";
+import { mondayOf } from "../lib/petRoad";
 import { useLog } from "../state/log";
+import { myId, usePet } from "../state/pet";
 import { useApp } from "./AppContext";
 
 /*
@@ -38,6 +41,13 @@ export function BouquetCelebration({ week, extra, onDone }: { week: number; extr
   const [sum] = useState(() => weekBouquetSummary(log, week, todayIdx));
   const kind = sum.kind === "gold" ? "gold" : "bouquet";
   const n = sum.sessions.length;
+  // Where this week went at home. Only once the pet's side counts it as finished too, so it never promises a flower that isn't there.
+  const { state: home } = usePet();
+  const planted = `week:${mondayOf(DAYS.find((d) => d.week === week)!.date)}:${myId()}`;
+  const atHome =
+    home && home.flowers.bed.some((f) => f.key === planted)
+      ? `At home, a flower for it ${home.yard.open ? "grows" : "is waiting"} in the yard, and the bouquet fits the vase.`
+      : undefined;
 
   const [phase, setPhase] = useState<Phase>("flight");
   const stageRef = useRef<HTMLDivElement>(null);
@@ -87,7 +97,7 @@ export function BouquetCelebration({ week, extra, onDone }: { week: number; extr
       const order = fan.map((f, i) => [Math.abs(f.t), i]).sort((a, b) => b[0] - a[0]).map(([, i]) => i);
       order.forEach((i, k) => {
         const el = flowerRefs.current[i];
-        const src = document.querySelector(`[data-day="${sum.sessions[i].day.i}"] .ds-flower`)?.getBoundingClientRect();
+        const src = document.querySelector(`[data-day="${sum.sessions[i].day.i}"] .nb-flower`)?.getBoundingClientRect();
         if (!el || !src) return;
         const { a, lift } = fan[i];
         const ks = src.width / FS;
@@ -121,10 +131,10 @@ export function BouquetCelebration({ week, extra, onDone }: { week: number; extr
       play(root.querySelector(".bq__wrap--back"), wrapIn, { duration: 500, delay: 1280, easing: "cubic-bezier(.2,.8,.3,1)" });
       play(root.querySelector(".bq__wrap--front"), wrapIn, { duration: 500, delay: 1330, easing: "cubic-bezier(.2,.8,.3,1)" });
       // Ribbon draws itself, then fills in.
-      root.querySelectorAll(".ds-wrap__bow-ink").forEach((p) =>
+      root.querySelectorAll(".nb-wrap__bow-ink").forEach((p) =>
         play(p, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 420, delay: 1720, easing: "ease-in-out" }),
       );
-      root.querySelectorAll(".ds-wrap__bow-fill, .ds-wrap__bow circle").forEach((p) =>
+      root.querySelectorAll(".nb-wrap__bow-fill, .nb-wrap__bow circle").forEach((p) =>
         play(p, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 2040 }),
       );
       // Landing: squash & stretch on the whole bouquet.
@@ -298,7 +308,7 @@ export function BouquetCelebration({ week, extra, onDone }: { week: number; extr
               ].map(([x, y, d], i) => (
                 <path
                   key={i}
-                  className="ds-flower__twinkle"
+                  className="nb-flower__twinkle"
                   style={{ animationDelay: `${d}s` }}
                   d={`M${x} ${y - 7} L${x} ${y + 7} M${x - 7} ${y} L${x + 7} ${y}`}
                   stroke="var(--petal-yellow)"
@@ -323,8 +333,8 @@ export function BouquetCelebration({ week, extra, onDone }: { week: number; extr
         {phase !== "flight" && (
           <div ref={popRef} className="bq__pop">
             <span className="bq__tape" aria-hidden="true" />
-            <IconButton ref={closeRef} label="Close" plain className="bq__x" onClick={close}>
-              <Icon.Close />
+            <IconButton ref={closeRef} label="Close" variant="plain" className="bq__x" onClick={close}>
+              <Pix name="close" />
             </IconButton>
             <Hand as="h2" className="bq__title">
               <span id="bq-title">{title}</span>
@@ -340,8 +350,9 @@ export function BouquetCelebration({ week, extra, onDone }: { week: number; extr
               {week < N_WEEKS ? `next up: wk ${week + 1} · ${PHASE_SHORT[nextW.phase]}` : "race week, done. what a garden!"}
               {extra > 0 ? ` · +${extra} more bouquet${extra === 1 ? "" : "s"} since your last visit` : ""}
             </Hand>
+            {atHome && <p className="bq__home">{atHome}</p>}
             <Button variant="primary" block onClick={close}>
-              Keep growing 🌱
+              Keep growing
             </Button>
           </div>
         )}

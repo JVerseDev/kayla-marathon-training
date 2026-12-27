@@ -9,7 +9,10 @@ import { Painter, type Mask } from "./painter";
  */
 export type SpeciesId = "golden" | "pig" | "panda" | "highland" | "capybara" | "alpaca" | "redpanda" | "bunny";
 export type BodyId = "baby" | "junior" | "adult";
-export type Eyes = "open" | "blink" | "happy" | "sad" | "sleep" | "wow";
+/** `wink`: fast asleep, except for the one eye that has a quick look. */
+export type Eyes = "open" | "blink" | "happy" | "sad" | "sleep" | "wow" | "wink";
+/** What the eye on side `s` does. */
+const eyeOf = (eyes: Eyes, s: -1 | 1): Exclude<Eyes, "wink"> => (eyes === "wink" ? (s < 0 ? "sleep" : "wow") : eyes);
 export type Mouth = "smile" | "open" | "sad" | "none" | "chew";
 
 /** Space around the 40×44 drawing grid: raised arms, tilted heads and wagging tails to the sides, tall hats and jumps above. */
@@ -49,7 +52,7 @@ export interface Pose {
   /** Head and body moved sideways, in px. */
   lean: number;
   hip: number;
-  /** What each front paw does: 0 stands on it, 1 reaches out, 2 touches the cheek, 3 goes up in the air. */
+  /** What each front paw does: 0 stands on it, 1 reaches out, 2 touches the cheek, 3 goes up in the air, 4 waves from up there. */
   left: Reach;
   right: Reach;
   /** Little extras some animals use: nose twitch, sideways chewing, a lifted fringe. */
@@ -66,7 +69,7 @@ export interface Pose {
   crack: number;
   lit: 0 | 1;
 }
-export type Reach = 0 | 1 | 2 | 3;
+export type Reach = 0 | 1 | 2 | 3 | 4;
 export interface Prop {
   id: PropId;
   x: number;
@@ -75,7 +78,7 @@ export interface Prop {
   on?: "head" | "mouth";
   flip?: boolean;
 }
-export type PropId = "ball" | "bamboo" | "bamboo2" | "bamboo3" | "bird" | "bird2" | "puff" | "puff2" | "drops" | "drops2" | "glint" | "glint2" | "hic" | "rumble" | "fly" | "fly2" | "tap";
+export type PropId = "ball" | "toyball" | "toyball2" | "yarn" | "yarn2" | "pit" | "pit2" | "bamboo" | "bamboo2" | "bamboo3" | "bird" | "bird2" | "puff" | "puff2" | "drops" | "drops2" | "glint" | "glint2" | "hic" | "rumble" | "fly" | "fly2" | "tap";
 
 export interface Frame {
   cx: number;
@@ -112,6 +115,30 @@ export interface Anchors {
   neckW: number;
   back: number;
   bodyW: number;
+  /** Where a nose ends and a mustache starts. */
+  lip: number;
+  /** The body itself, for tops: its middle, its radii and the row where the front legs come out from under a hem. */
+  by: number;
+  brx: number;
+  bry: number;
+  hem: number;
+  /** Half the width that the two front legs take, line included. 0: none in front (a panda sits on its seat). */
+  legs: number;
+  big: boolean;
+  paws: Paw[];
+}
+/** A foot to put a shoe on. */
+export interface Paw {
+  s: -1 | 1;
+  /** Its middle, and its lowest row of fur. */
+  x: number;
+  y: number;
+  /** How wide the leg is, or the sole. */
+  w: number;
+  /** Seen from below, the way a panda sits. */
+  sole?: boolean;
+  /** Up in the air: drawn over the head, with the raised paw. */
+  up?: boolean;
 }
 
 const FRAMES: Record<BodyId, Frame> = {
@@ -155,7 +182,7 @@ function eyes(p: Painter, f: Frame, pose: Pose, coat: string, o: { ink?: string;
     const x = f.cx + (s < 0 ? -f.gap - 1 : f.gap - 1) + pose.turn;
     /** Column counted from the inner edge of the eye outward. */
     const col = (n: number) => (s < 0 ? x + 1 - n : x + n);
-    switch (pose.eyes) {
+    switch (eyeOf(pose.eyes, s)) {
       case "open":
         p.hline(x, y - 1, 2, coat + "-1");
         p.box(x, y, 2, 3, ink);
@@ -224,13 +251,20 @@ function openNeck(p: Painter, f: Frame, head: Mask, key: string, half = f.neck) 
 /** Narrow shoulders, wide seat. */
 const pear = (p: Painter, f: Frame) => p.or(p.ell(f.cx, f.by - f.bry * 0.3, f.brx * 0.8, f.bry * 0.8, 2.2), p.ell(f.cx, f.by + f.bry * 0.38, f.brx, f.bry * 0.64, 2.7));
 
+/** Where a raised paw ends up. In the air is up beside the cheeks: the head is too big to reach over, and the face stays clear. */
+function armEnd(f: Frame, s: -1 | 1, reach: Reach): [number, number] {
+  const k = f.big ? 1 : 0.75;
+  if (reach === 1) return [f.cx + s * (f.brx + 4 * k), f.by + f.bry * 0.2];
+  if (reach === 2) return [f.cx + s * (f.hrx - 0.6), f.eye + 6.5];
+  if (reach === 4) return [f.cx + s * (f.brx + 8.6 * k), f.by - f.bry * 0.35 - 3.2 * k];
+  return [f.cx + s * (f.brx + 5.6 * k), f.by - f.bry * 0.35 - 6.4 * k];
+}
 /** A raised front leg, drawn over the head. `reach` as in `Pose.left`. */
 export function arm(p: Painter, f: Frame, s: -1 | 1, reach: Reach, limb: SpeciesDef["limb"]) {
   if (!reach) return;
   const k = f.big ? 1 : 0.75;
   const from: [number, number] = [f.cx + s * f.brx * 0.82, f.by - f.bry * 0.1];
-  // Up in the air is up beside the cheeks: the head is too big to reach over, and the face stays clear.
-  const to: [number, number] = reach === 1 ? [f.cx + s * (f.brx + 4 * k), f.by + f.bry * 0.2] : reach === 2 ? [f.cx + s * (f.hrx - 0.6), f.eye + 6.5] : [f.cx + s * (f.brx + 5.6 * k), f.by - f.bry * 0.35 - 6.4 * k];
+  const to = armEnd(f, s, reach);
   const r = 1.7 * k + 0.2;
   p.fur(p.limb(...from, ...to, r), limb.coat, { out: s });
   p.patch(p.ell(to[0], to[1], r - 0.3, r - 0.3), limb.paw);
@@ -270,6 +304,8 @@ export interface SpeciesDef {
   frames?: Partial<Record<BodyId, Partial<Frame>>>;
   /** Tweaks to where hats sit. */
   hat?: Partial<Record<BodyId, number>>;
+  /** Rows from the eyes to under the nose. */
+  lip?: number;
   /** Extra width of the arms and legs around the body, so what's worn on the back shows past them. */
   girth?: number;
   outline?: string;
@@ -320,6 +356,7 @@ const golden: SpeciesDef = {
 
 const pig: SpeciesDef = {
   limb: { coat: "pig", paw: "snout-2" },
+  lip: 6,
   frames: {
     baby: { hrx: 10.8, hn: 2.8, gap: 6 },
     junior: { hrx: 12.4, hry: 9.4, hn: 2.8, gap: 7 },
@@ -371,6 +408,7 @@ const panda: SpeciesDef = {
   limb: { coat: "coal", paw: "coal" },
   outline: "line",
   girth: 8,
+  lip: 4,
   frames: { baby: { gap: 5 }, junior: { gap: 5, hrx: 12.2 }, adult: { gap: 6, hrx: 13.2, brx: 8.6 } },
   tail() {},
   body(p, f, pose) {
@@ -412,17 +450,18 @@ const panda: SpeciesDef = {
       const x = cx + s * f.gap - 1;
       const y = f.eye;
       const inner = s < 0 ? x + 1 : x;
-      if (pose.eyes === "open" || pose.eyes === "wow" || pose.eyes === "sad") {
-        const tall = pose.eyes === "sad" ? 2 : 3;
+      const eye = eyeOf(pose.eyes, s);
+      if (eye === "open" || eye === "wow" || eye === "sad") {
+        const tall = eye === "sad" ? 2 : 3;
         p.box(x - (s < 0 ? 1 : 0), y + 3 - tall, 3, tall, "snow-1");
         p.box(x, y + 3 - Math.min(2, tall), 2, Math.min(2, tall), ink);
-        if (pose.eyes === "open") p.dot(inner, y, ink);
-        if (pose.eyes === "sad") p.hline(x - (s < 0 ? 1 : 0), y, 3, "coal-2");
-      } else if (pose.eyes === "happy") {
+        if (eye === "open") p.dot(inner, y, ink);
+        if (eye === "sad") p.hline(x - (s < 0 ? 1 : 0), y, 3, "coal-2");
+      } else if (eye === "happy") {
         p.hline(x, y, 2, "snow-1");
         p.dots([[x - 1, y + 1], [x + 2, y + 1]], "snow-1");
       } else {
-        if (pose.eyes === "sleep") p.dots([[x - 1, y + 1], [x + 2, y + 1]], "snow-2");
+        if (eye === "sleep") p.dots([[x - 1, y + 1], [x + 2, y + 1]], "snow-2");
         p.hline(x, y + 2, 2, "snow-2");
       }
     });
@@ -436,6 +475,7 @@ const panda: SpeciesDef = {
 
 const highland: SpeciesDef = {
   limb: { coat: "ginger", paw: "bark" },
+  lip: 7,
   frames: {
     baby: { hrx: 9.8, hry: 8, gap: 5, eye: 28 },
     junior: { hrx: 10.8, hry: 9.4, gap: 6, eye: 24 },
@@ -500,6 +540,7 @@ const highland: SpeciesDef = {
 
 const capybara: SpeciesDef = {
   limb: { coat: "capy", paw: "bark" },
+  lip: 7,
   frames: {
     baby: { hrx: 10.4, hry: 8, hn: 3.2, eye: 26, gap: 7 },
     junior: { hrx: 11.8, hry: 9.8, hn: 3.2, eye: 21, gap: 8, brx: 8.6 },
@@ -669,7 +710,7 @@ const bunny: SpeciesDef = {
   },
   head(p, f, pose, bare) {
     // Ears tell how it feels: up, halfway (drowsy), or hanging down (sad, or fast asleep). A blink changes nothing.
-    const droop = pose.eyes === "sad" || pose.mouth === "sad" || (pose.eyes === "sleep" && pose.low > 3) ? 2 : pose.eyes === "sleep" || (pose.low === 3 && pose.eyes === "blink") ? 1 : 0;
+    const droop = pose.eyes === "sad" || pose.mouth === "sad" || (pose.eyes === "sleep" && pose.low > 3) ? 2 : pose.eyes === "sleep" || pose.eyes === "wink" || (pose.low === 3 && pose.eyes === "blink") ? 1 : 0;
     const len = [5, 6.8, 8.2][f.size];
     ([-1, 1] as const).forEach((s) => {
       const tilt = [s > 0 && pose.ear ? 30 : 9, s > 0 && pose.ear ? 66 : 80, 152][droop];
@@ -701,9 +742,36 @@ export function frameOf(species: SpeciesId, body: BodyId): Frame {
   return { ...FRAMES[body], ...SPECIES_ART[species].frames?.[body] };
 }
 
-/** Pass a `posed` frame and outfits follow the pose. */
-export function anchorsOf(species: SpeciesId, body: BodyId, f = frameOf(species, body)): Anchors {
+/** Where the feet are, in this pose. */
+function pawsOf(species: SpeciesId, f: Frame, q?: Pose): Paw[] {
+  return ([-1, 1] as const).map((s): Paw => {
+    const reach = q?.[s < 0 ? "left" : "right"] ?? 0;
+    const step = q?.step === (s < 0 ? 1 : 2) ? 2 : 0;
+    // The panda's soles stay where they are, whatever its paws do.
+    if (species === "panda") {
+      const r = f.big ? 3.4 : 2.6;
+      return { s, x: f.cx + s * (f.brx + (f.big ? 1.4 : 0.6)), y: 41 - r - step, w: r * 2, sole: true };
+    }
+    if (reach) {
+      const [x, y] = armEnd(f, s, reach);
+      return { s, x, y, w: f.leg, up: true };
+    }
+    return { s, x: f.cx + s * (legGap(species) + 1 + f.leg / 2), y: 40 - step, w: f.leg };
+  });
+}
+const legGap = (species: SpeciesId) => (species === "alpaca" ? 2 : 1);
+
+/** Pass a `posed` frame (and the pose, for the feet) and outfits follow it. */
+export function anchorsOf(species: SpeciesId, body: BodyId, f = frameOf(species, body), pose?: Pose): Anchors {
   return {
+    lip: f.eye + (SPECIES_ART[species].lip ?? 3),
+    by: f.by,
+    brx: f.brx,
+    bry: f.bry,
+    hem: f.legTop,
+    legs: species === "panda" ? 0 : legGap(species) + 1 + f.leg + 1,
+    big: f.big,
+    paws: pawsOf(species, f, pose),
     cx: f.cx,
     headTop: Math.round(f.hy - f.hry + (SPECIES_ART[species].hat?.[body] ?? 0)),
     headW: Math.round(f.hrx * 2),

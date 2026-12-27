@@ -1,9 +1,9 @@
 import { EGG_CROP, PET_CROP, PixelSprite, type SpeciesId, type StageId } from "../../design-system";
+import { Tour, type TourPage } from "../../design-system/pocket";
 import { POINTS, STAGES, STEP_GOAL, type World } from "../../lib/pet";
 import { PLAN } from "../../lib/plan";
 import { DEMO } from "../../lib/mode";
 import { canPick, myId } from "../../state/pet";
-import { Guide, type GuidePage } from "../Guide";
 import { PointsExample } from "./PetPoints";
 
 /** When two people who mostly follow their plans get there (scripts/test-pet-year.mjs prints the weeks). */
@@ -14,7 +14,7 @@ const WHEN: Partial<Record<StageId, string>> = {
   champion: "After about half a year",
 };
 
-function pagesFor({ home, pet }: World): GuidePage[] {
+function pagesFor({ home, pet }: World): TourPage[] {
   const other = home.members.find((m) => m.id !== myId())?.name;
   // Whoever is about to join counts, too.
   const both = other ?? (DEMO ? undefined : PLAN.partner);
@@ -62,5 +62,5 @@ const Soon = ({ species, stage }: { species: SpeciesId; stage: StageId }) => (
 
 /** What the egg is, how it hatches and what comes after. Opens by itself once for every new egg, on each phone. */
 export function EggGuide({ world, onClose }: { world: World; onClose: () => void }) {
-  return <Guide label="The new egg" pages={pagesFor(world)} done="Got it" onDone={onClose} onClose={onClose} />;
+  return <Tour label="The new egg" pages={pagesFor(world)} done="Got it" onDone={onClose} onClose={onClose} />;
 }

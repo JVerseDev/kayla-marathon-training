@@ -1,0 +1,35 @@
+/* The parts of the Garden's notebook. How the page lays them out: src/garden.css. */
+/* ---- NotebookPage ---- */
+.nb-page {
+  --cell: 44px;
+  position: relative;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, var(--paper-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  background-position: -1px -1px;
+  border-radius: 10px 32px 32px 10px;
+  box-shadow: -10px 0 0 0 var(--paper-spine), -12px 4px 0 0 color-mix(in srgb, var(--paper-spine) 70%, var(--ink)), var(--nb-shadow);
+  margin-left: 12px;
+  color: var(--ink);
+  overflow: hidden;
+}
+/* soft folded corner */
+.nb-page::after { content: ""; position: absolute; right: 0; bottom: 0; width: 56px; height: 56px; background: linear-gradient(135deg, transparent 50%, rgba(0, 0, 0, 0.06) 50%, var(--paper) 62%); border-top-left-radius: 12px; pointer-events: none; }
+.nb-hand { font-family: var(--font-hand); font-weight: 700; line-height: 1; letter-spacing: 0; }
+
+/* ---- Flower ---- */
+.nb-flower { display: block; overflow: visible; }
+.nb-flower--rainbow .nb-flower__fill { animation: nb-rainbow 3s linear infinite; }
+.nb-flower--rainbow { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--petal-yellow) 70%, transparent)); }
+.nb-flower__twinkle { animation: nb-twinkle 2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.nb-flower__bob { animation: nb-bob 2.4s ease-in-out infinite; }
+.nb-flower--fresh { animation: nb-grow 900ms cubic-bezier(0.3, 1.6, 0.5, 1) both; transform-origin: 50% 95%; }
+@keyframes nb-rainbow { 0%, 100% { fill: var(--nb-rainbow-1); } 20% { fill: var(--nb-rainbow-2); } 40% { fill: var(--nb-rainbow-3); } 60% { fill: var(--nb-rainbow-4); } 80% { fill: var(--nb-rainbow-5); } 90% { fill: var(--nb-rainbow-6); } }
+@keyframes nb-twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.5) rotate(0deg); } 50% { opacity: 1; transform: scale(1.1) rotate(45deg); } }
+@keyframes nb-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes nb-grow { 0% { transform: scale(0.1); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+
+/* ---- BouquetWrap ---- */
+.nb-wrap__bow-ink { stroke-dasharray: 1; stroke-dashoffset: 0; }

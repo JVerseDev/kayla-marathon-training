@@ -1,0 +1,210 @@
+/* =========================================================================
+   Pocket — design tokens (the next design system; see DESIGN.md "Pocket" and /design/)
+   "You each carry a small, well-loved handheld. Inside lives one pet and its home."
+
+   Three tiers:
+     1. Palette   --pk-<ramp>-<step>   one set of warm ramps shared by UI and pixel art
+     2. Roles     --pk-screen, --pk-ink, --pk-shell…   what a color is for
+     3. Volume    --pk-frame, --pk-lip…   how loud a part of the screen is
+
+   Switches (attributes, on <html> or any container):
+     data-theme="dark"        night screen (same switch as the old system)
+     data-pk-shell="berry"    the handheld's shell color: teal (default), berry, butter, sky, grape, gold
+     data-pk-volume="loud"    the pet, shop, games and rewards; everything else is calm
+
+   Raw hex values for Pocket live in this file only.
+   ========================================================================= */
+:root {
+  /* ---- 1. Palette. Steps: 100 tint, 300 soft, 500 base, 700 deep, 900 ink. ---- */
+  --pk-cream-50: #fffaf1;   --pk-cream-100: #fbf1de;  --pk-cream-200: #f4e5c9;  --pk-cream-300: #e8d3ae;  --pk-cream-400: #d2b78f;
+  --pk-ink-300: #c4ad9c;    --pk-ink-500: #775a49;    --pk-ink-600: #6b4c3b;    --pk-ink-800: #4a2a18;    --pk-ink-900: #2e1c14;
+  --pk-plum-900: #1b161f;   --pk-plum-800: #241e2a;   --pk-plum-700: #2f2837;   --pk-plum-600: #3b3345;   --pk-plum-500: #4d4459;   --pk-plum-300: #7a6f8c;
+  --pk-teal-100: #dcf5f3;   --pk-teal-300: #a3e4e3;   --pk-teal-500: #4fc6cf;   --pk-teal-700: #2f9fab;   --pk-teal-900: #125f6a;
+  --pk-berry-100: #ffe6ee;  --pk-berry-300: #ffc0d4;  --pk-berry-500: #ff8fb4;  --pk-berry-700: #e06a94;  --pk-berry-900: #9a2d5b;
+  --pk-butter-100: #fff3cf; --pk-butter-300: #ffe492; --pk-butter-500: #ffd257; --pk-butter-700: #e5a930; --pk-butter-900: #7d5200;
+  --pk-sky-100: #e2f1ff;    --pk-sky-300: #b5d6fa;    --pk-sky-500: #7fb2ee;    --pk-sky-700: #4a7cc4;    --pk-sky-900: #214e8c;
+  --pk-grape-100: #efe8ff;  --pk-grape-300: #d4c5f8;  --pk-grape-500: #b9a2f2;  --pk-grape-700: #947ad4;  --pk-grape-900: #523d99;
+  --pk-peach-100: #ffeadb;  --pk-peach-300: #ffc79d;  --pk-peach-500: #f78f43;  --pk-peach-700: #d86f27;  --pk-peach-900: #8f3f0d;
+  --pk-leaf-100: #e4f5e2;   --pk-leaf-300: #b6e1b5;   --pk-leaf-500: #7cc47f;   --pk-leaf-700: #56a063;   --pk-leaf-900: #25663a;
+  --pk-coral-100: #ffe4e0;  --pk-coral-300: #f9b3a7;  --pk-coral-500: #e8635f;  --pk-coral-700: #c24648;  --pk-coral-900: #86222d;
+  --pk-gold-100: #fff1cc;   --pk-gold-300: #ffdf8f;   --pk-gold-500: #f2b93b;   --pk-gold-700: #c98a1a;   --pk-gold-900: #734800;
+  --pk-stone-100: #f1ebe4;  --pk-stone-300: #dbd1c6;  --pk-stone-500: #b3a79b;  --pk-stone-700: #85786c;  --pk-stone-900: #51463d;
+
+  /* ---- 2. Roles: the screen ---- */
+  --pk-screen: var(--pk-cream-100);     /* page background: the handheld's lit screen */
+  --pk-panel: var(--pk-cream-50);       /* cards, sheets, dialogs */
+  --pk-inset: var(--pk-cream-200);      /* wells: inputs, tracks, nested panels */
+  --pk-line: var(--pk-cream-300);       /* hairlines and dotted rules */
+  --pk-edge: var(--pk-cream-400);       /* the calm frame around a panel */
+  --pk-ink: var(--pk-ink-900);          /* text, and every outline that says "press me" */
+  --pk-ink-2: var(--pk-ink-600);        /* secondary text */
+  --pk-ink-3: var(--pk-ink-500);        /* captions, labels */
+  --pk-outline: var(--pk-ink-800);      /* frames of pressable and loud things (the pixel art's own outline) */
+  --pk-scrim: rgb(46 28 20 / 0.42);
+  --pk-white: var(--pk-cream-50);
+
+  /* ---- Roles: the shell (what you can press). Remapped by data-pk-shell. ---- */
+  --pk-shell-100: var(--pk-teal-100);   --pk-shell-300: var(--pk-teal-300);   --pk-shell-500: var(--pk-teal-500);
+  --pk-shell-700: var(--pk-teal-700);   --pk-shell-900: var(--pk-teal-900);
+  --pk-shell: var(--pk-shell-500);      /* primary button, selected tab, progress */
+  --pk-shell-lip: var(--pk-shell-700);  /* the bottom lip of anything in shell color */
+  --pk-shell-soft: var(--pk-shell-100); /* selected rows, soft buttons */
+  --pk-shell-text: var(--pk-shell-900); /* links and numbers in shell color on the screen */
+  --pk-on-shell: var(--pk-ink-900);     /* text on shell color: always ink, never white */
+
+  /* ---- Roles: meaning ---- */
+  --pk-good: var(--pk-leaf-700);        --pk-good-soft: var(--pk-leaf-100);   --pk-good-ink: var(--pk-leaf-900);
+  --pk-miss: var(--pk-coral-500);       --pk-miss-soft: var(--pk-coral-100);  --pk-miss-ink: var(--pk-coral-900);   --pk-miss-lip: var(--pk-coral-700);
+  --pk-coin: var(--pk-butter-500);      --pk-coin-lip: var(--pk-butter-700);  --pk-coin-ink: var(--pk-butter-900);
+  --pk-ribbon: var(--pk-coral-500);     --pk-ribbon-lip: var(--pk-coral-700); --pk-ribbon-ink: var(--pk-coral-900);
+  --pk-new: var(--pk-berry-500);        /* "something new" dots and tags */
+  --pk-locked: var(--pk-stone-500);
+
+  /* ---- Workout categories: dot / soft / ink (same meanings as the old --cat-*) ---- */
+  --pk-cat-easy: var(--pk-leaf-500);      --pk-cat-easy-soft: var(--pk-leaf-100);      --pk-cat-easy-ink: var(--pk-leaf-900);
+  --pk-cat-long: var(--pk-grape-500);     --pk-cat-long-soft: var(--pk-grape-100);     --pk-cat-long-ink: var(--pk-grape-900);
+  --pk-cat-quality: var(--pk-berry-500);  --pk-cat-quality-soft: var(--pk-berry-100);  --pk-cat-quality-ink: var(--pk-berry-900);
+  --pk-cat-recovery: var(--pk-sky-500);   --pk-cat-recovery-soft: var(--pk-sky-100);   --pk-cat-recovery-ink: var(--pk-sky-900);
+  --pk-cat-pilates: var(--pk-butter-500); --pk-cat-pilates-soft: var(--pk-butter-100); --pk-cat-pilates-ink: var(--pk-butter-900);
+  --pk-cat-rest: var(--pk-stone-500);     --pk-cat-rest-soft: var(--pk-stone-100);     --pk-cat-rest-ink: var(--pk-stone-900);
+  --pk-cat-race: var(--pk-peach-500);     --pk-cat-race-soft: var(--pk-peach-100);     --pk-cat-race-ink: var(--pk-peach-900);
+  /* Phases (Base → Hills → Build → Peak → Taper) and pace zones (1 → 5). The phases sit side by side in a chart: these steps stay apart for colorblind eyes too. */
+  --pk-ph1: var(--pk-teal-500);  --pk-ph2: var(--pk-sky-700);  --pk-ph3: var(--pk-grape-500);  --pk-ph4: var(--pk-berry-700);  --pk-ph5: var(--pk-peach-500);
+  --pk-z1: var(--pk-sky-500);    --pk-z2: var(--pk-leaf-500);  --pk-z3: var(--pk-butter-500);  --pk-z4: var(--pk-peach-500);   --pk-z5: var(--pk-coral-500);
+  --pk-mood: var(--pk-peach-500);  --pk-energy: var(--pk-butter-500);
+
+  /* ---- Type: three voices ---- */
+  --pk-font-manual: "Nunito", ui-rounded, -apple-system, system-ui, sans-serif;      /* the manual: body text */
+  --pk-font-readout: "Fredoka", "Nunito", ui-rounded, system-ui, sans-serif;        /* the readout: numbers, calm headings */
+  --pk-font-game: "Pixelify Sans", "Fredoka", ui-monospace, monospace;              /* the game talking: pet, shop, loud titles */
+  /* Page scale (font shorthand: weight size/line family) */
+  --pk-t-hero: 600 clamp(38px, 7vw, 64px)/1.02 var(--pk-font-readout);
+  --pk-t-num: 600 clamp(52px, 10vw, 96px)/0.95 var(--pk-font-readout);
+  --pk-t-title-l: 600 30px/1.1 var(--pk-font-readout);
+  --pk-t-title-m: 600 22px/1.15 var(--pk-font-readout);
+  --pk-t-title-s: 600 18px/1.2 var(--pk-font-readout);
+  --pk-t-body-l: 500 17px/1.5 var(--pk-font-manual);
+  --pk-t-body: 500 15px/1.5 var(--pk-font-manual);
+  --pk-t-small: 600 13px/1.4 var(--pk-font-manual);
+  --pk-t-label: 800 11px/1.2 var(--pk-font-manual);        /* uppercase, tracked */
+  /* HUD scale: on the shell, over the room, inside games */
+  --pk-hud-l: 700 22px/1.1 var(--pk-font-game);
+  --pk-hud-m: 600 16px/1.2 var(--pk-font-game);
+  --pk-hud-s: 600 13px/1.2 var(--pk-font-game);
+  --pk-track-label: 0.1em;
+
+  /* ---- Space (4px base) ---- */
+  --pk-1: 4px; --pk-2: 8px; --pk-3: 12px; --pk-4: 16px; --pk-5: 20px; --pk-6: 24px; --pk-8: 32px; --pk-10: 40px; --pk-12: 48px;
+  --pk-tap: 44px;                        /* smallest touch target */
+  --pk-page: 1120px;                     /* widest a page gets: a wider screen is the same design with more room */
+
+  /* ---- Shape ---- */
+  --pk-r-s: 8px; --pk-r-m: 14px; --pk-r-l: 20px; --pk-r-xl: 28px; --pk-r-pill: 999px;
+  --pk-step: 3px;                        /* one "pixel" of a stepped corner (loud game panels only) */
+
+  /* ---- Depth: hard lips, never blur. One soft shade, for things that float over the screen. ---- */
+  --pk-lip-s: 2px; --pk-lip-m: 3px; --pk-lip-l: 5px;
+  --pk-shade: 0 18px 48px rgb(46 28 20 / 0.24);
+
+  /* ---- 3. Volume: calm (default) ---- */
+  --pk-frame: var(--pk-edge);            /* a panel's frame color */
+  --pk-frame-w: 2px;
+  --pk-lip: var(--pk-lip-m);             /* how far a button sticks out */
+  --pk-panel-lip: 0px;                   /* calm panels lie flat */
+  --pk-pop: 1.04;                        /* how big a "pop" gets */
+  --pk-title: var(--pk-t-title-m);       /* a panel's own title */
+  --pk-btn-font: 800 15px/1 var(--pk-font-manual);
+
+  /* ---- Motion ---- */
+  --pk-speed: 1;                         /* the speed dial: 2 = twice as fast */
+  --pk-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --pk-ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --pk-t-press: calc(80ms / var(--pk-speed));
+  --pk-t-move: calc(220ms / var(--pk-speed));
+  --pk-t-pop: calc(420ms / var(--pk-speed));
+  --pk-t-slow: calc(700ms / var(--pk-speed));
+  --pk-t-pip: calc(26ms / var(--pk-speed));  /* from one pip to the next while they fill */
+  --pk-t-beat: calc(110ms / var(--pk-speed)); /* from one stamp to the next when a week is finished */
+  --pk-t-walk: calc(1100ms / var(--pk-speed)); /* the pet's walk to this week on the season chart */
+  --pk-t-reveal: calc(1300ms / var(--pk-speed)); /* a shape fills with color: meeting someone new */
+  --pk-t-type: calc(90ms / var(--pk-speed));  /* from one letter to the next while a name is typed */
+  --pk-t-count: calc(480ms / var(--pk-speed)); /* each word of ready, set, go */
+  --pk-t-land: calc(260ms / var(--pk-speed)); /* from one star to the next when a round is over */
+  --pk-t-step: calc(36ms / var(--pk-speed));  /* one art pixel of walking, for whoever walks in or out */
+
+  /* ---- Layers ---- */
+  --pk-z-nav: 20; --pk-z-sheet: 40; --pk-z-dialog: 60; --pk-z-toast: 80; --pk-z-scene: 100;
+
+  /* ---- The drawn phone around the public demo on a wide window: titanium and black glass. ---- */
+  --pk-device-rim: #b7b2a9; --pk-device-edge: #8e8a83; --pk-device-bezel: #0b0b0c; --pk-device-island: #000000;
+
+  color-scheme: light;
+}
+
+/* ---- Volume: loud. The pet, the shop, games, rewards. ---- */
+[data-pk-volume="loud"] {
+  --pk-frame: var(--pk-outline);
+  --pk-frame-w: 3px;
+  --pk-lip: var(--pk-lip-l);
+  --pk-panel-lip: var(--pk-lip-m);
+  --pk-pop: 1.14;
+  --pk-title: var(--pk-hud-l);
+  --pk-btn-font: 600 16px/1 var(--pk-font-game);
+}
+[data-pk-volume="calm"] {
+  --pk-frame: var(--pk-edge);
+  --pk-frame-w: 2px;
+  --pk-lip: var(--pk-lip-m);
+  --pk-panel-lip: 0px;
+  --pk-pop: 1.04;
+  --pk-title: var(--pk-t-title-m);
+  --pk-btn-font: 800 15px/1 var(--pk-font-manual);
+}
+
+/* ---- Shells ---- */
+[data-pk-shell="teal"]   { --pk-shell-100: var(--pk-teal-100);   --pk-shell-300: var(--pk-teal-300);   --pk-shell-500: var(--pk-teal-500);   --pk-shell-700: var(--pk-teal-700);   --pk-shell-900: var(--pk-teal-900); }
+[data-pk-shell="berry"]  { --pk-shell-100: var(--pk-berry-100);  --pk-shell-300: var(--pk-berry-300);  --pk-shell-500: var(--pk-berry-500);  --pk-shell-700: var(--pk-berry-700);  --pk-shell-900: var(--pk-berry-900); }
+[data-pk-shell="butter"] { --pk-shell-100: var(--pk-butter-100); --pk-shell-300: var(--pk-butter-300); --pk-shell-500: var(--pk-butter-500); --pk-shell-700: var(--pk-butter-700); --pk-shell-900: var(--pk-butter-900); }
+[data-pk-shell="sky"]    { --pk-shell-100: var(--pk-sky-100);    --pk-shell-300: var(--pk-sky-300);    --pk-shell-500: var(--pk-sky-500);    --pk-shell-700: var(--pk-sky-700);    --pk-shell-900: var(--pk-sky-900); }
+[data-pk-shell="grape"]  { --pk-shell-100: var(--pk-grape-100);  --pk-shell-300: var(--pk-grape-300);  --pk-shell-500: var(--pk-grape-500);  --pk-shell-700: var(--pk-grape-700);  --pk-shell-900: var(--pk-grape-900); }
+[data-pk-shell="gold"]   { --pk-shell-100: var(--pk-gold-100);   --pk-shell-300: var(--pk-gold-300);   --pk-shell-500: var(--pk-gold-500);   --pk-shell-700: var(--pk-gold-700);   --pk-shell-900: var(--pk-gold-900); }
+
+/* ---- Night screen. Shell colors, pixel art and ink-on-shell stay exactly the same. ---- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pk-screen: var(--pk-plum-900);
+  --pk-panel: var(--pk-plum-800);
+  --pk-inset: var(--pk-plum-700);
+  --pk-line: var(--pk-plum-600);
+  --pk-edge: var(--pk-plum-500);
+  --pk-ink: var(--pk-cream-100);
+  --pk-ink-2: var(--pk-cream-300);
+  --pk-ink-3: var(--pk-ink-300);
+  --pk-outline: var(--pk-plum-300);       /* a dark frame would vanish into the night screen, so frames turn light */
+  --pk-scrim: rgb(0 0 0 / 0.6);
+  --pk-shade: 0 18px 48px rgb(0 0 0 / 0.55);
+  --pk-good: var(--pk-leaf-500);        --pk-good-soft: color-mix(in srgb, var(--pk-leaf-500) 22%, var(--pk-plum-800));    --pk-good-ink: var(--pk-leaf-300);
+  --pk-miss-soft: color-mix(in srgb, var(--pk-coral-500) 24%, var(--pk-plum-800));  --pk-miss-ink: var(--pk-coral-300);
+  --pk-coin-ink: var(--pk-butter-300);  --pk-ribbon-ink: var(--pk-coral-300);
+  --pk-cat-easy-soft: color-mix(in srgb, var(--pk-leaf-500) 22%, var(--pk-plum-800));       --pk-cat-easy-ink: var(--pk-leaf-300);
+  --pk-cat-long-soft: color-mix(in srgb, var(--pk-grape-500) 24%, var(--pk-plum-800));      --pk-cat-long-ink: var(--pk-grape-300);
+  --pk-cat-quality-soft: color-mix(in srgb, var(--pk-berry-500) 22%, var(--pk-plum-800));   --pk-cat-quality-ink: var(--pk-berry-300);
+  --pk-cat-recovery-soft: color-mix(in srgb, var(--pk-sky-500) 24%, var(--pk-plum-800));    --pk-cat-recovery-ink: var(--pk-sky-300);
+  --pk-cat-pilates-soft: color-mix(in srgb, var(--pk-butter-500) 20%, var(--pk-plum-800));  --pk-cat-pilates-ink: var(--pk-butter-300);
+  --pk-cat-rest-soft: color-mix(in srgb, var(--pk-stone-500) 22%, var(--pk-plum-800));      --pk-cat-rest-ink: var(--pk-stone-300);
+  --pk-cat-race-soft: color-mix(in srgb, var(--pk-peach-500) 24%, var(--pk-plum-800));      --pk-cat-race-ink: var(--pk-peach-300);
+}
+/* In the dark, "soft" and "text" of the shell are made from the shell itself, whichever one it is. */
+:root[data-theme="dark"], :root[data-theme="dark"] [data-pk-shell] {
+  --pk-shell-soft: color-mix(in srgb, var(--pk-shell-500) 24%, var(--pk-plum-800));
+  --pk-shell-text: var(--pk-shell-300);
+}
+/* A shell picked on a container (not <html>) needs its roles worked out again there. */
+[data-pk-shell] {
+  --pk-shell: var(--pk-shell-500);
+  --pk-shell-lip: var(--pk-shell-700);
+}
+:root:not([data-theme="dark"]) [data-pk-shell] {
+  --pk-shell-soft: var(--pk-shell-100);
+  --pk-shell-text: var(--pk-shell-900);
+}

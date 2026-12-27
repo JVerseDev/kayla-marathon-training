@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DEVICE_EDGE, DEVICE_H, DEVICE_W, DeviceFrame } from "../design-system";
+import { DEVICE_EDGE, DEVICE_H, DEVICE_W, DeviceFrame } from "./DeviceFrame";
 import { loadDemo } from "../state/log";
 import { useTheme } from "../state/useTheme";
 
@@ -22,8 +22,8 @@ export function DemoFrame() {
     return () => removeEventListener("resize", on);
   }, []);
 
-  // Match the page around the phone to the app's light/dark choice (the iframe saves it to the same localStorage).
-  useTheme();
+  // Match the page around the phone to the app's look (the iframe saves it to the same localStorage).
+  useTheme("page");
   useEffect(() => {
     const on = (e: StorageEvent) => e.key === "sfm27.demo.v1" && loadDemo();
     addEventListener("storage", on);

@@ -1,41 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { Button, HATCH, PixelItem, PixelSprite, PixelStrip, brokenShell, customStrip, hatchAt, hatchFrames, lengthOf, type AnimId, type PetLook, type StageId } from "../../design-system";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { HATCH, PixelItem, PixelSprite, PixelStrip, brokenShell, customStrip, hatchAt, hatchFrames, lengthOf, type AnimId, type PetLook, type StageId } from "../../design-system";
+import { Button } from "../../design-system/pocket";
 import { fmtMi } from "../../lib/dates";
 import { speciesInfo } from "../../data/petCatalog";
 import { STAGES, isNamed, seeded, type PetRow } from "../../lib/pet";
 import { PLAN } from "../../lib/plan";
 import { play, prepare } from "../../state/sound";
 import { NamePet } from "./NamePet";
+import { Scene } from "./Scene";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Full-screen scene: locks scrolling, holds focus, Escape closes it once `canClose`. */
-function Scene({ label, canClose, onClose, children, tone }: { label: string; canClose: boolean; onClose: () => void; children: ReactNode; tone: "night" | "dawn" }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const last = document.activeElement as HTMLElement | null;
-    ref.current?.focus({ preventScroll: true });
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = "";
-      if (last && document.contains(last)) last.focus({ preventScroll: true });
-    };
-  }, []);
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => e.key === "Escape" && canClose && onClose();
-    document.addEventListener("keydown", on);
-    return () => document.removeEventListener("keydown", on);
-  }, [canClose, onClose]);
-  return createPortal(
-    <div className={`pet-scene pet-scene--${tone}`} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={ref}>
-      {children}
-    </div>,
-    document.body,
-  );
-}
-
-/** Screens lower than this get a smaller pet. pet.css knows it too. */
+/** Screens lower than this get a smaller pet. home.css knows it too. */
 const SHORT = 720;
 /** Smaller on short phones, so the name and its button fit under it. */
 const useSceneScale = () => useState(() => (window.innerHeight < SHORT ? 4 : 6))[0];
@@ -80,7 +56,7 @@ export function EvolveScene({ from, to, pet, onDone }: { from: PetLook; to: PetL
   }, [step]);
   useEffect(() => () => sounds.current.forEach((stop) => stop()), []);
   return (
-    <Scene label={`${name} is growing`} canClose={done} onClose={onDone} tone="night">
+    <Scene label={`${name} is growing`} canClose={done} onClose={onDone} className="pet-scene pet-scene--night">
       <div className="pet-scene__art" data-step={step}>
         {done ? (
           <>
@@ -166,7 +142,7 @@ export function HatchScene({ pet, radiant, names, onCrack, onLater, onDone }: { 
   }, [step]);
   const out = step === "out";
   return (
-    <Scene label="The egg is hatching" canClose={step !== "open"} onClose={() => (out ? onDone() : onLater())} tone="night">
+    <Scene label="The egg is hatching" canClose={step !== "open"} onClose={() => (out ? onDone() : onLater())} className="pet-scene pet-scene--night">
       <div className="pet-scene__art">
         {(out || line === HATCH_LINES.length - 1) && <Confetti />}
         {step === "wait" ? (
@@ -187,7 +163,7 @@ export function HatchScene({ pet, radiant, names, onCrack, onLater, onDone }: { 
           <>
             <h2>It's time!</h2>
             <p>Someone wants to come out. Tap the egg to help.</p>
-            <Button variant="ghost" onClick={onLater}>
+            <Button variant="secondary" onClick={onLater}>
               Not now
             </Button>
           </>
@@ -258,7 +234,7 @@ export function FarewellScene({ pet, look, facts, onDone }: { pet: PetRow; look:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <Scene label={`${pet.name} has left`} canClose={letter} onClose={onDone} tone="dawn">
+    <Scene label={`${pet.name} has left`} canClose={letter} onClose={onDone} className="pet-scene pet-scene--dawn">
       {!letter ? (
         <>
           <div className="pet-farewell">

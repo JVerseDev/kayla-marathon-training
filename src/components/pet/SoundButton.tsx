@@ -1,4 +1,4 @@
-import { Icon, IconButton } from "../../design-system";
+import { IconButton, Pix } from "../../design-system/pocket";
 import { play, setSound, useSoundOn } from "../../state/sound";
 import type { Who } from "../../data/petSounds";
 
@@ -7,7 +7,6 @@ export function SoundButton({ who, onDone }: { who: Who; onDone?: () => void }) 
   const on = useSoundOn();
   return (
     <IconButton
-      className="pet-sound"
       label={on ? "Turn the sound off" : "Turn the sound on"}
       onClick={() => {
         setSound(!on);
@@ -15,7 +14,7 @@ export function SoundButton({ who, onDone }: { who: Who; onDone?: () => void }) 
         onDone?.();
       }}
     >
-      {on ? <Icon.Sound /> : <Icon.SoundOff />}
+      <Pix name={on ? "sound" : "mute"} />
     </IconButton>
   );
 }

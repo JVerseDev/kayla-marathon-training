@@ -3,6 +3,14 @@ import type { PropId } from "./species";
 /** Small things that show up while a pet moves: a ball, a bird, a drop of water. Letters map to palette keys. */
 export const PROPS: Record<PropId, { rows: string[]; map: Record<string, string> }> = {
   ball: { rows: ["..kkk..", ".kttwk.", "kttwwtk", "ktwwttk", "kwwttsk", ".kttsk.", "..kkk.."], map: { k: "ink", t: "teal", s: "teal-2", w: "white" } },
+  // The two toys that move while the pet plays: the same pictures as in the room (decor.ts).
+  toyball: { rows: ["..kkkkk..", ".kyyyrrk.", "kywyyrrrk", "kyyyyrrrk", "kyyyywbbk", "krrrwwbbk", "krrrrbbdk", ".krrrbdk.", "..kkkkk.."], map: { k: "ink", y: "yellow", r: "red", b: "blue", d: "blue-2", w: "white" } },
+  toyball2: { rows: ["..kkkkk..", ".krrrbbk.", "krwrrbbbk", "krrrrbbdk", "krrrwwyyk", "kbbbwyyyk", "kbbbbyyyk", ".kbbbyyk.", "..kkkkk.."], map: { k: "ink", y: "yellow", r: "red", b: "blue", d: "blue-2", w: "white" } },
+  yarn: { rows: ["..kkkkk..", ".kpppdpk.", "kpwpdppdk", "kppdppdpk", "kpdppdppk", "kdppdpppk", "kppdppdpk", ".kdppdpk.", "..kkkkk.."], map: { k: "ink", p: "pink", d: "pink-2", w: "white" } },
+  yarn2: { rows: ["..kkkkk..", ".kpdpppk.", "kpwpdppdk", "kdpppdppk", "kpdpppdpk", "kppdpppdk", "kdppdpppk", ".kpppdpk.", "..kkkkk.."], map: { k: "ink", p: "pink", d: "pink-2", w: "white" } },
+  // Balls that fly up out of the ball pit.
+  pit: { rows: [".rr...", ".rr.tt", "yy..tt", "yy...."], map: { r: "red", t: "teal", y: "yellow" } },
+  pit2: { rows: ["..pp..", "gg..yy", "gg..yy"], map: { p: "pink", g: "green", y: "yellow" } },
   bamboo: { rows: ["......kk...", "kkkkkkggk..", "gggkgggkgkk", "sssksssksgk", "kkkkkkkkkk."], map: { k: "ink", g: "green", s: "green-2" } },
   bamboo2: { rows: [".....kk...", "kkkkkggk..", "gkgggkgkk.", "skssskssgk", "kkkkkkkkk."].map((r) => r.slice(0, 10)), map: { k: "ink", g: "green", s: "green-2" } },
   bamboo3: { rows: ["..kk...", "kkkggk.", "ggkgkk.", "sskssgk", "kkkkkk."], map: { k: "ink", g: "green", s: "green-2" } },

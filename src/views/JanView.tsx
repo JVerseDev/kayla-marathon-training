@@ -1,7 +1,6 @@
-import { Accordion, Callout, DataTable, Icon, KeyValueGrid, SectionHeader, ZONE_COLOR } from "../design-system";
+import { Callout, FactCards, KeyValue, Pix, Timeline } from "../design-system/pocket";
 import { NAPA_MACROS, NAPA_MEALS, NAPA_RACE_DAY, NAPA_STRENGTH, NAPA_ZONES } from "../data/napa";
-import { DEMO } from "../lib/mode";
-import { Account, Backup } from "./KaylaView";
+import { Locker, Sub, ZoneName, type Topic } from "../components/Locker";
 
 const PROFILE = [
   { k: "Goal", v: "3:59:59", p: "9:09 /mi · 5:41 /km" },
@@ -25,89 +24,81 @@ const FUEL = [
   { k: "Gut training", v: "2 → 3 → 4 → 5 gels", p: "Weeks 5, 7, 9, 10–11" },
 ];
 
-/** Jan's tab: the Napa playbook, laid out like Kayla's. */
-export function JanView() {
-  return (
-    <section className="view">
-      <SectionHeader eyebrow="Athlete, course, pacing & fuel" title="Jan's playbook" />
-      <div>
-        <Accordion title="Profile & course" subtitle="Napa Valley Marathon · goal 3:59:59" defaultOpen>
-          <KeyValueGrid items={PROFILE} />
-          <Callout icon={<Icon.Flag />}>
-            Run miles 1–6 at 9:15–9:20 to protect your quads on the early declines, then hold 9:05–9:09 along the Silverado Trail and finish strong in Napa.
-          </Callout>
-          <KeyValueGrid items={COURSE} />
-        </Accordion>
-
-        <Accordion title="Pace & heart-rate zones" subtitle="Goal pace 9:05–9:09 /mi">
-          <DataTable
-            minWidth={760}
-            header={["Zone", "Pace", "Per km", "% HRmax", "Purpose"]}
-            rows={NAPA_ZONES.map((z) => [
-              <span key="z" className="zone-cell">
-                <i style={{ background: ZONE_COLOR[z.n] }} />Z{z.n} {z.name}
-              </span>,
-              <span key="p" className="nowrap">{z.pace}</span>,
-              <span key="k" className="nowrap">{z.km}</span>,
-              z.pct,
-              z.purpose,
-            ])}
-          />
-        </Accordion>
-
-        <Accordion title="Friday strength" subtitle="The day before the long run · 6 key moves">
-          <p className="t-secondary">
-            Every Friday, before the Saturday long run. That leaves 72 hours before Tuesday speed work. 25–30g protein within 45 minutes after.
-          </p>
-          <DataTable
-            minWidth={960}
-            header={["Exercise", "Works", "Base (1–4)", "Build (5–8)", "Peak (9–11)", "Taper (12–14)", "Why for Napa"]}
-            rows={NAPA_STRENGTH.map((r) => [<b key="e">{r[0]}</b>, ...r.slice(1)])}
-          />
-        </Accordion>
-
-        <Accordion title="Nutrition & fueling" subtitle="2,200 → 3,200 kcal · 50–60 g carbs/hr on long runs">
-          <KeyValueGrid items={FUEL} />
-          <DataTable minWidth={760} header={["Day type", "kcal", "Carbs", "Protein", "Fat", "Hydration"]} rows={NAPA_MACROS.map((r) => [<b key="d">{r[0]}</b>, ...r.slice(1)])} />
-          <span className="t-eyebrow">Meals</span>
-          <DataTable minWidth={640} header={["Meal", "When", "What"]} rows={NAPA_MEALS.map((r) => [<b key="m">{r[0]}</b>, ...r.slice(1)])} />
-          <Callout icon={<Icon.Fuel />}>
-            If your stomach feels sloshy, hold off 15 minutes, sip plain water and ease off 10–15 sec/mi. Ginger chews, Tums or flat Coke late in the race.
-          </Callout>
-          <Callout icon={<Icon.Info />}>
+const PLAYBOOK: Topic[] = [
+  {
+    id: "course",
+    icon: "mountain",
+    title: "Course",
+    sub: "Calistoga → Napa · net −350 ft",
+    body: () => (
+      <>
+        <KeyValue long items={COURSE} />
+        <Callout icon={<Pix name="flag" />}>
+          Run miles 1–6 at 9:15–9:20 to protect your quads on the early declines, then hold 9:05–9:09 along the Silverado Trail and finish strong in Napa.
+        </Callout>
+      </>
+    ),
+  },
+  {
+    id: "zones",
+    icon: "pulse",
+    title: "Zones",
+    sub: "Goal pace 9:05–9:09 /mi",
+    wide: true,
+    body: () => (
+      <FactCards
+        label="Pace and heart-rate zones"
+        header={["Zone", "Pace", "Per km", "% HRmax", "Purpose"]}
+        rows={NAPA_ZONES.map((z) => [<ZoneName key="z" n={z.n} name={z.name} />, z.pace, z.km, z.pct, z.purpose])}
+      />
+    ),
+  },
+  {
+    id: "fuel",
+    icon: "fork",
+    title: "Fuel",
+    sub: "2,200 → 3,200 kcal · 50–60 g carbs/hr on long runs",
+    wide: true,
+    body: () => (
+      <>
+        <KeyValue items={FUEL} />
+        <Sub>By day type</Sub>
+        <FactCards label="Macros by day type" header={["Day type", "kcal", "Carbs", "Protein", "Fat", "Hydration"]} rows={NAPA_MACROS} />
+        <Sub>Meals</Sub>
+        <FactCards label="Meals" header={["Meal", "When", "What"]} rows={NAPA_MEALS} />
+        <Callout icon={<Pix name="fork" />}>
+          If your stomach feels sloshy, hold off 15 minutes, sip plain water and ease off 10–15 sec/mi. Ginger chews, Tums or flat Coke late in the race.
+        </Callout>
+        <Callout icon={<Pix name="info" />}>
+          <span>
             <b>Nothing new on race day.</b> Test every gel, chew and pre-run meal at least twice on Saturday long runs, especially Weeks 9–11.
-          </Callout>
-        </Accordion>
+          </span>
+        </Callout>
+      </>
+    ),
+  },
+  {
+    id: "race-day",
+    icon: "flag",
+    title: "Race day",
+    sub: "Sunday March 7, 2027 · 7:00 AM start",
+    body: () => <Timeline items={NAPA_RACE_DAY.map((r) => ({ time: r[0], at: r[1], title: r[3], children: <p>{r[2]}</p> }))} />,
+  },
+  {
+    id: "strength",
+    icon: "weights",
+    title: "Strength",
+    sub: "Fridays, the day before the long run · 6 key moves",
+    wide: true,
+    body: () => (
+      <>
+        <p>Every Friday, before the Saturday long run. That leaves 72 hours before Tuesday speed work. 25–30g protein within 45 minutes after.</p>
+        <FactCards label="Friday strength" header={["Exercise", "Works", "Base (1–4)", "Build (5–8)", "Peak (9–11)", "Taper (12–14)", "Why for Napa"]} rows={NAPA_STRENGTH} />
+      </>
+    ),
+  },
+  { id: "profile", icon: "person", title: "Profile", sub: "Napa Valley Marathon · goal 3:59:59", body: () => <KeyValue items={PROFILE} /> },
+];
 
-        <Accordion title="Race day, hour by hour" subtitle="Sunday March 7, 2027 · 7:00 AM start">
-          <div className="race-tl">
-            {NAPA_RACE_DAY.map((r) => (
-              <div key={r[0]} className="race-tl__row">
-                <div>
-                  <b>{r[0]}</b>
-                  <span>{r[1]}</span>
-                </div>
-                <div>
-                  <p>
-                    <b>{r[3]}</b>
-                  </p>
-                  <p>{r[2]}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Accordion>
-
-        {!DEMO && (
-          <Accordion title="Account" subtitle="Sign-in & sync">
-            <Account />
-          </Accordion>
-        )}
-
-        <Accordion title="Backup & restore" subtitle="Keep a copy of your progress">
-          <Backup />
-        </Accordion>
-      </div>
-    </section>
-  );
-}
+/** Jan's tab: the Napa playbook, laid out like Kayla's. */
+export const JanView = () => <Locker race="Napa Valley Marathon" last={{ v: "Honolulu Marathon", p: "Finished December 2025" }} playbook={PLAYBOOK} />;
