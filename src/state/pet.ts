@@ -370,7 +370,7 @@ export function usePet(): PetView {
     if (wait > 60000) return;
     const t = window.setTimeout(() => setTick((n) => n + 1), Math.max(0, wait) + 50);
     return () => window.clearTimeout(t);
-  }, [next, tick]);
+  }, [next, view.now]);
   return view;
 }
 

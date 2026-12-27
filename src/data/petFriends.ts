@@ -1,7 +1,7 @@
 
 /**
- * Everyone who may drop by for a visit. Who comes, and when, is worked out in lib/visits.ts from the plate and what
- * stands in the room. The pet itself is never one of them.
+ * Everyone who may drop by for a visit. Who comes, and when, is worked out in lib/visits.ts: each comes for its own food,
+ * and maybe to play with something it likes. The pet itself is never one of them.
  *
  * Neighbors borrow the eight pets' bodies and always wear something of their own (design-system/pixel/neighbors.ts). Road
  * friends are met at a stop (`friend` in petRoad.ts) and have their own drawing in design-system/pixel/friends.ts. Rare
@@ -21,8 +21,11 @@ export interface Friend {
   outdoors?: "tree" | "pond";
   /** Rare guests: the moment it needs, told once you've met. */
   when?: string;
-  /** Food id. On the plate it counts like a thing it likes. */
-  food: string;
+  /**
+   * Its own food (an id): on the plate it brings this friend, for certain, and nobody else. Only a couple shares one.
+   * Without one it comes for its moment alone.
+   */
+  food?: string;
   /** In the Guest Book before you've met. */
   hint: string;
   /** Said when you meet it, and when you tap it. */
@@ -48,7 +51,7 @@ const road = (id: string, short: string, what: string, likes: string[], food: st
   id, short, name: `${short} the ${what}`, group: "road", likes, food, hint, hello, keepsake,
 });
 
-const rare = (id: string, short: string, what: string, when: string, food: string, hint: string, hello: string, keepsake: string, more: Partial<Friend> = {}): Friend => ({
+const rare = (id: string, short: string, what: string, when: string, food: string | undefined, hint: string, hello: string, keepsake: string, more: Partial<Friend> = {}): Friend => ({
   id, short, name: what ? `${short} the ${what}` : short, group: "rare", likes: [], when, food, hint, hello, keepsake, ...more,
 });
 /** The royal couple has eight days a year: they may come every day, and leave their keepsakes sooner. */
@@ -80,18 +83,18 @@ const ALL: Friend[] = [
   road("pelican", "Captain", "pelican", ["sh-fish", "co-pool"], "sardines", "Patrols the coast where the road goes wiggle.", "I can hold eleven snacks in here.", "kp-bobber"),
   road("monarch", "Flutter", "monarch", ["ty-pot", "fl-grass"], "nectar", "Spends the winter in Monterey, like everyone should.", "I'm only passing through. For lunch.", "kp-wing"),
 
-  rare("karl", "Karl", "fog", "A foggy morning", "oats", "Only when you can't see the bridge.", "Is it me, or is it hard to see?", "kp-fog"),
-  rare("duck", "Puddles", "duck", "Rain, with the umbrella stand out", "corn", "Loves the weather you don't.", "Lovely weather! Truly lovely.", "kp-boot"),
-  rare("owl", "Luna", "owl", "After 8pm, with a lamp lit", "berries", "Up late, and likes a light left on.", "Who? Me. Hello.", "kp-moon"),
-  rare("tortoise", "Sage", "tortoise", "A rest day you checked off", "melon", "Comes only on rest days.", "Slow is a pace, too.", "kp-stones"),
-  rare("otter", "Otis", "otter", "Goals met, and something from the ribbon shelf out", "fish", "Shows up when everyone does.", "All of you! My favorite number.", "kp-clam"),
-  rare("mayor", "The Mayor", "", "Race week", "fish", "Very busy. Makes time for big days.", "A speech? Oh, if you insist!", "kp-citykey"),
+  rare("karl", "Karl", "fog", "A foggy morning", undefined, "Only when you can't see the bridge.", "Is it me, or is it hard to see?", "kp-fog"),
+  rare("duck", "Puddles", "duck", "Rain, with the umbrella stand out", undefined, "Loves the weather you don't.", "Lovely weather! Truly lovely.", "kp-boot"),
+  rare("owl", "Luna", "owl", "After 8pm, with a lamp lit", undefined, "Up late, and likes a light left on.", "Who? Me. Hello.", "kp-moon"),
+  rare("tortoise", "Sage", "tortoise", "A rest day you checked off", undefined, "Comes only on rest days.", "Slow is a pace, too.", "kp-stones"),
+  rare("otter", "Otis", "otter", "Goals met, and something from the ribbon shelf out", undefined, "Shows up when everyone does.", "All of you! My favorite number.", "kp-clam"),
+  rare("mayor", "The Mayor", "", "Race week", undefined, "Very busy. Makes time for big days.", "A speech? Oh, if you insist!", "kp-citykey"),
 
   // Two couples, a wrestler and a bear. They nod to a few favorite shows and books: the lines are our own.
   rare("horang", "Horang", "tiger king", "December 31 to January 7, with rice cake soup out", "tteokguk", "Eats only the best, and only when the year is new.", "One more bowl. That is an order.", "kp-seal", { ...ROYAL, with: "kkachi" }),
   rare("kkachi", "Kkachi", "magpie chef", "December 31 to January 7, with rice cake soup out", "tteokguk", "Follows the smell of a New Year's soup.", "Taste first. Argue later.", "kp-cookbook", { ...ROYAL, with: "horang" }),
-  rare("hana", "Hana", "red fox", "An evening, with your pet in disguise", "cupcake", "Trusts nobody who shows their whole face.", "We've never met. Never.", "kp-watch", { with: "baek" }),
-  rare("baek", "Baek", "silver fox", "An evening, with your pet in disguise", "sourdough", "Polite, punctual, and not who he says he is.", "She's holding my watch.", "kp-ticket", { with: "hana" }),
+  rare("hana", "Hana", "red fox", "An evening, with your pet in disguise", undefined, "Trusts nobody who shows their whole face.", "We've never met. Never.", "kp-watch", { with: "baek" }),
+  rare("baek", "Baek", "silver fox", "An evening, with your pet in disguise", undefined, "Polite, punctual, and not who he says he is.", "She's holding my watch.", "kp-ticket", { with: "hana" }),
   rare("nacho", "Nacho", "wrestling guinea pig", "Friday evening, with street corn out", "elote", "Fridays are for fighting. And for corn.", "By day, I cook. By night, I cook in a cape.", "kp-belt", { called: true }),
   rare("pooh", "Pooh", "", "A pot of wildflower honey on the plate", "honeypot", "Can hear a honey pot being opened.", "Is it time for a little something?", "kp-pot", { called: true }),
 ];

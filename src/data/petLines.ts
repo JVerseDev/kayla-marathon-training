@@ -38,4 +38,4 @@ export const TRICK_INSTEAD = ["That's plenty of cuddles. Watch this!", "Hehe! No
 /** Walking back in after staying with a friend. */
 export const HOME_AGAIN = "I'm home! I missed you.";
 /** After something went on the plate for friends. */
-export const PLATED = ["Friends love {food}!", "{food}! Somebody will smell that.", "I won't touch it. Promise."];
+export const PLATED = ["{food}! I know who loves that.", "{food}! Somebody will smell that.", "I won't touch it. Promise."];

@@ -458,6 +458,10 @@ button.pk-save--pill:active { transform: translateY(2px); box-shadow: none; }
 .pk-item--locked { cursor: default; border-style: dashed; border-color: var(--pk-edge); box-shadow: none; color: var(--pk-ink-3); margin-bottom: 4px; }
 .pk-item--locked:active { transform: none; box-shadow: none; }
 .pk-item--locked .pk-item__art > * { filter: brightness(0); opacity: 0.22; }
+.pk-item--wait { cursor: default; border-color: var(--pk-edge); box-shadow: none; color: var(--pk-ink-2); }
+.pk-item--wait:active { transform: none; box-shadow: none; }
+.pk-item--wait .pk-item__art > * { filter: grayscale(1); opacity: 0.45; }
+.pk-item--wait .pk-price { background: none; color: var(--pk-ink-2); }
 .pk-item--selected { outline: 3px solid var(--pk-shell-text); outline-offset: 2px; }
 .pk-item__tag--sale { background: var(--pk-coin); }
 .pk-item--just .pk-item__art > * { animation: pk-off-shelf var(--pk-t-slow) var(--pk-ease) both; }

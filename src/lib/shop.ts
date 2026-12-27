@@ -1,8 +1,7 @@
 import {
   ACCESSORIES, DECOR, FEATURED, FOODS, SETS, SITTER, SLOTS, SLOT_LABEL, SPOT_LABEL, THEMES, YARD,
-  accessoryById, decorById, foodById, nameOf, priceOf, speciesInfo, themeById, themePieces, type Spot,
+  accessoryById, decorById, foodById, nameOf, priceOf, speciesInfo, themeById, themePieces, type Food, type Spot,
 } from "../data/petCatalog";
-import { FRIENDS } from "../data/petFriends";
 import { GOLD_SHELL, nextRibbonThing, ribbonShelf, ribbonThing } from "../data/petRibbons";
 import { TOYS } from "../data/petToys";
 import { ACCESSORY_ART } from "../design-system/pixel/accessories";
@@ -12,6 +11,7 @@ import { dailySpecials, salesOn, type PetState } from "./pet";
 import { DOW_LONG, parseISO } from "./dates";
 import { nextDay } from "./homeTime";
 import { NEW_YEAR_ENDS, RARE_REST, isNewYear } from "./rare";
+import { ownersOf } from "./visits";
 
 /** What stands on the Corner Shop's shelves, and what it costs today. Pure: the shop, Decorate and Dress all show the same. */
 
@@ -54,19 +54,24 @@ export function canSell(id: string) {
   return theme ? themePieces(id).some((p) => isDrawn(p.id)) : id === GOLD_SHELL || id === YARD.id || id === SITTER.id || !!foodById(id);
 }
 
-const GUEST_FOOD = new Set(FRIENDS.map((f) => f.food));
 const setOf = (id: string) => SETS.find((s) => s.items.includes(id));
 const PIECE_ABOUT: Record<Spot, string> = {
   wallpaper: "For the wall", floor: "For the floor", rug: "For under your paws", wall: "Hangs on the wall", lights: "Hangs from the ceiling",
   corner: "For a big spot", shelf: "For the shelf", toy: "For the floor", sill: "For the window sill",
 };
 
-/** Who comes for this dish was here a few days ago, and won't be back before a certain day. */
-function justHere(food: string, state: PetState, day: string) {
-  const f = FRIENDS.find((x) => x.called && x.food === food);
-  const last = f && state.guests.visits.filter((v) => v.friend === f.id && v.day <= day).pop();
+/** Which friend a food brings, once you've met: before that it's a surprise. */
+function brings(food: Food, state: PetState, day: string) {
+  const friends = ownersOf(food.id);
+  const f = friends[0];
+  if (!f) return;
+  const met = state.guests.met.includes(f.id);
+  // It was here a few days ago, and won't be back before a certain day.
+  const last = food.calls && state.guests.visits.filter((v) => v.friend === f.id && v.day <= day).pop();
   const again = last && nextDay(last.day, f.rest ?? RARE_REST);
-  return again && again > nextDay(day) && state.guests.met.includes(f.id) ? `${f.short} was just here, and comes again from ${DOW_LONG[parseISO(again).getDay()]}` : undefined;
+  if (met && again && again > nextDay(day)) return `${f.short} was just here, and comes again from ${DOW_LONG[parseISO(again).getDay()]}`;
+  const who = met ? friends.map((x) => x.short).join(" and ") : !food.calls ? "somebody new" : friends.length > 1 ? "two guests to the yard" : "a guest to the yard";
+  return `Brings ${who}${food.when ? `, ${food.when}` : ""}`;
 }
 
 export function goodOf(id: string, state: PetState, day: string, species: SpeciesId): Good | undefined {
@@ -79,10 +84,9 @@ export function goodOf(id: string, state: PetState, day: string, species: Specie
     if (food.from && !state.road.arrivals.some((a) => a.stop.id === food.from)) return;
     // Nobody buys a dish for a guest who can't come.
     if (food.newYear ? !isNewYear(day) : food.calls && !state.yard.mine) return;
-    const busy = food.calls && justHere(id, state, day);
     const fav = speciesInfo(species).favorite === id;
     const left = state.pantry[id];
-    return { id, name, kind: "food", price: food.price, currency: "coin", owned: false, about: [busy || food.calls || "", fav ? "The favorite!" : "", food.calls ? "" : `fills ${food.tummy}%`, GUEST_FOOD.has(id) && !food.calls ? "friends like it" : "", left ? `${left} in the pantry` : ""].filter(Boolean).join(" · ").replace(/^f/, "F") };
+    return { id, name, kind: "food", price: food.price, currency: "coin", owned: false, about: [brings(food, state, day) ?? "", fav ? "Your pet's favorite!" : "", food.calls ? "" : `fills ${food.tummy}%`, left ? `${left} in the pantry` : ""].filter(Boolean).join(" · ").replace(/^f/, "F") };
   }
   if (id === SITTER.id) return { id, name, kind: "sitter", price: SITTER.price, currency: "coin", owned: false, about: "For 7 days nobody gets hungry" };
   const outfit = accessoryById(id);
@@ -136,8 +140,10 @@ export function shelf(which: ShelfId, state: PetState, day: string, species: Spe
       }
       case "pantry": {
         const fav = speciesInfo(species).favorite;
+        const food = (friends: boolean) => sorted(FOODS.filter((f) => !!ownersOf(f.id).length === friends).map((f) => f.id)).sort((a, b) => Number(b.id === fav) - Number(a.id === fav));
         return [
-          { id: "food", title: "Food", goods: sorted(FOODS.map((f) => f.id)).sort((a, b) => Number(b.id === fav) - Number(a.id === fav)) },
+          { id: "friends", title: "Brings friends", note: "Each food has its own", goods: food(true) },
+          { id: "food", title: "Just for your pet", goods: food(false) },
           { id: "care", title: "Going away?", goods: goods([SITTER.id]) },
         ];
       }

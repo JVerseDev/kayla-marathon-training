@@ -3,16 +3,23 @@ import { FRIENDS, friendById, visitsFor, type Friend } from "../data/petFriends"
 import { HOME_ROOM, KIBBLE, accessoryById, decorById, foodById, isFree, keepsPlace, sceneOf, spotOf, type Place, type RoomPlaces, type SceneId } from "../data/petCatalog";
 import type { SpeciesId } from "../design-system/pixel/species";
 import { homeAt, homeDay, localHour, nextDay } from "./homeTime";
-import type { Activity, Home, PetEvent } from "./pet";
+import { DOW_LONG, parseISO } from "./dates";
+import type { Activity, Home, PetEvent, PetState } from "./pet";
 import type { Arrival } from "./petRoad";
-import { DROUGHT, LAST_CALL, RARE_REST, isNewYear, momentFor, skiesOf, skyItem, standing, type RareWorld, type SkyKind } from "./rare";
+import { DROUGHT, LAST_CALL, RARE_REST, isFightNight, isNewYear, momentFor, skiesOf, skyItem, standing, type RareWorld, type SkyKind } from "./rare";
 import { seeded } from "./seeded";
 import { raceWeekOf, yardSince } from "./yard";
 
 /**
  * Who drops by. Pure, like lib/pet.ts: worked out from the plate, what stood in the room and the stops reached, so both
- * phones see the same friends without saving anything. Three visiting times a day; who comes is settled when one begins, or
- * when the plate is filled during it, so moving a toy later changes nothing.
+ * phones see the same friends without saving anything. Three visiting times a day, and a plate for each:
+ *
+ * - Its own food brings a friend for certain (`food` in petFriends.ts, one friend or one couple to a dish). Kibble and
+ *   food that's nobody's bring no one.
+ * - Things at home that a friend likes may bring it, too, with or without food. Who comes to play is settled when a
+ *   visiting time begins and never looks at the plate, so neither moving a toy nor filling the plate later changes who came.
+ *
+ * Days before `OWN_FOOD_FROM` keep the rules they had: one plate a day, and any food brings anyone.
  *
  * Collecting a friend's gift writes its visit down (`giftItem`). Everything before the last one collected is read from
  * those, so tuning the numbers below never rewrites who already came.
@@ -35,11 +42,15 @@ export const TIMES: Array<{ id: TimeId; name: string; from: number; to: number }
 export const LAST_HOUR = 21.5;
 /** Never more than this many at once: the room stays readable. */
 export const MAX_GUESTS = 3;
-/** Chance of [one, two, three] friends, if anyone is interested. */
+/** The first day on which every friend has its own food. Everything before it stays the way it was. */
+export const OWN_FOOD_FROM = "2026-12-28";
+/** Chance of [one, two] friends who come to play, if anyone is interested. The third place is for the plate's friend. */
+const TOYS = [0.5, 0.2];
+/** The old rules: chance of [one, two, three] friends, if anyone is interested. */
 const CROWD = { kibble: [0.8, 0.28, 0.05], food: [0.95, 0.55, 0.18] };
 /** How much a friend wants to come, by how many of its things are there. */
 const WANTS = [0, 1, 1.7, 2.3];
-/** A neighbor comes by without a reason, now and then. */
+/** The old rules: a neighbor comes by without a reason, now and then. */
 const JUST_BECAUSE = 0.035;
 /** Someone new is curious. */
 const CURIOUS = 2.5;
@@ -47,7 +58,7 @@ const CURIOUS = 2.5;
 const COUSIN = 1.4;
 /** It was here a moment ago. */
 const AGAIN = 0.35;
-/** Food out but nobody came for this many visiting times: then someone does. */
+/** The old rules: food out but nobody came for this many visiting times, then someone does. */
 const PATIENCE = 2;
 export const MAX_GIFT = 4;
 /** What a rare guest leaves: this, or one more. */
@@ -71,6 +82,7 @@ export interface Visit {
   thing?: string;
   /** Which screen it's on. Not written down with its gift: nobody asks later. */
   scene?: SceneId;
+  /** The dish it came for, or `-`. */
   food: string;
   coins: number;
 }
@@ -101,9 +113,9 @@ export interface Guests {
   plates: string[];
   /** Friends who left their keepsake. */
   keepsakes: string[];
-  /** The plate now (after `LAST_HOUR`: tomorrow's), and which day it's for. */
+  /** What's on the plate now, and which visiting time it's for: the next one, once this one is nearly over. */
   plate?: Plate;
-  plateDay: string;
+  plateFor: PlateTime;
   /** The weather worth writing down right now, for a rare guest who's waiting for it. */
   sky: SkyKind[];
   /** This visiting time, `2027-03-02m`. */
@@ -138,26 +150,73 @@ export interface VisitWorld {
   team: Set<string>;
   /** The playground only: the gate is open. */
   gate?: boolean;
+  /** The playground only: every day has the new rules, from the first thing anyone put out. */
+  playing?: boolean;
+  /** The playground emptied its Guest Book at this moment: nobody came before it. */
+  emptied?: number;
   /** The playground only: these come whatever the plate says. */
   invited?: Visit[];
 }
-/** The day a plate filled at `t` is for. */
-export const plateDayAt = (tz: string, t: number) => (localHour(tz, t) >= LAST_HOUR ? nextDay(homeDay(tz, t)) : homeDay(tz, t));
 
 /* ---------- the plate ---------- */
 
-/** Plates by the day they were for. Real food stays; only kibble can be swapped for something better. */
-export function platesOf(tz: string, events: PetEvent[]): Map<string, Plate[]> {
+/** Which visiting time a plate is for. Before `OWN_FOOD_FROM` it was for the whole day, without a `time`. */
+export interface PlateTime {
+  day: string;
+  time?: TimeId;
+}
+/** The visiting time a plate filled at `t` is for. */
+export function plateTimeAt(tz: string, t: number, from: string): PlateTime {
+  const hour = localHour(tz, t);
+  const day = hour >= LAST_HOUR ? nextDay(homeDay(tz, t)) : homeDay(tz, t);
+  if (day < from) return { day };
+  return { day, time: hour >= LAST_HOUR ? "m" : TIMES.find((x) => hour < x.to - 0.5)!.id };
+}
+const plateKey = (p: PlateTime) => p.day + (p.time ?? "");
+
+/** Plates by the visiting time they were for. The first dish stays. In the old days kibble could be swapped for something better. */
+export function platesOf(tz: string, events: PetEvent[], from: string): Map<string, Plate[]> {
   const out = new Map<string, Plate[]>();
   events.forEach((e) => {
     if (e.kind !== "plate" || !e.item || !foodById(e.item)) return;
     const at = new Date(e.at).getTime();
-    const day = plateDayAt(tz, at);
-    const list = out.get(day) ?? [];
+    const p = plateTimeAt(tz, at, from);
+    // Kibble is for the pet. Only an old copy of the app still puts it out.
+    if (p.time && e.item === KIBBLE.id) return;
+    const list = out.get(plateKey(p)) ?? [];
     if (list.length && (list[list.length - 1].food !== KIBBLE.id || e.item === KIBBLE.id)) return;
-    out.set(day, [...list, { food: e.item, at, by: e.userId }]);
+    out.set(plateKey(p), [...list, { food: e.item, at, by: e.userId }]);
   });
   return out;
+}
+
+/** Whose food it is: one friend, or the two of a couple. Nobody's food brings no one. */
+export const ownersOf = (food: string): Friend[] => FRIENDS.filter((f) => f.food === food);
+
+export interface FoodGuest {
+  friends: Friend[];
+  /** You've met: until then it's a surprise. */
+  met: boolean;
+  /** Why it would bring nobody right now, in a word or two. */
+  not?: string;
+}
+/** Who this food would bring if it went on the plate now. */
+export function guestFor(food: string, { guests, road }: Pick<PetState, "guests" | "road">): FoodGuest | undefined {
+  const friends = ownersOf(food);
+  const f = friends[0];
+  const { day, time } = guests.plateFor;
+  if (!f || (f.group === "road" && !road.arrivals.some((a) => a.stop.friend === f.id && a.date <= day))) return;
+  const been = guests.visits.filter((v) => v.friend === f.id && v.day <= day);
+  const last = been[been.length - 1];
+  const not = (): string | undefined => {
+    if (guests.here.some((v) => v.friend === f.id)) return "Here already";
+    if (f.group !== "rare") return time && last?.day === day && last.time === time ? "Was just here" : undefined;
+    if (f.id === "horang" && !isNewYear(day)) return "Next New Year";
+    if (f.id === "nacho" && !(time === "e" && isFightNight(day))) return "Friday evening";
+    const again = last && nextDay(last.day, f.rest ?? RARE_REST);
+    return again && again > day ? (again === nextDay(day) ? "Back tomorrow" : `Back ${DOW_LONG[parseISO(again).getDay()]}`) : undefined;
+  };
+  return { friends, met: guests.met.includes(f.id), not: not() };
 }
 
 /* ---------- who comes ---------- */
@@ -169,11 +228,13 @@ const OUTDOORS = ["tree", "pond"];
 const RARE = FRIENDS.filter((f, i) => f.group === "rare" && !(f.with && FRIENDS.findIndex((x) => x.id === f.with) < i));
 const REGULARS = FRIENDS.filter((f) => f.group !== "rare");
 
-export function guestsOf({ home, pet, species, events, arrivals, owned, away, invited, activity, team, gate }: VisitWorld, now: number): Guests {
+export function guestsOf({ home, pet, species, events, arrivals, owned, away, invited, activity, team, gate, playing, emptied = 0 }: VisitWorld, now: number): Guests {
   const { tz } = home;
-  const plates = platesOf(tz, events);
+  /** From this day on every friend has its own food. */
+  const own = playing ? "" : OWN_FOOD_FROM;
+  const plates = platesOf(tz, events, own);
   const today = homeDay(tz, now);
-  const plateDay = plateDayAt(tz, now);
+  const plateFor = plateTimeAt(tz, now, own);
 
   const met: string[] = [];
   const metOn = new Map<string, string>();
@@ -229,7 +290,10 @@ export function guestsOf({ home, pet, species, events, arrivals, owned, away, in
   };
 
   /* every visiting time since then */
-  const first = [...plates.keys()].sort()[0];
+  const plated = [...plates.keys()].map((k) => k.slice(0, 10)).sort()[0];
+  const touched = events.filter((e) => ["plate", "place", "buy"].includes(e.kind)).map((e) => homeDay(tz, new Date(e.at).getTime())).sort()[0];
+  const opened = playing ? (touched ?? today) : home.startedOn > own ? home.startedOn : own;
+  const first = plated && plated < opened ? plated : opened;
   const since = yardSince(events, owned);
   const races = new Map<string, boolean>();
   const race = (day: string) => {
@@ -283,7 +347,7 @@ export function guestsOf({ home, pet, species, events, arrivals, owned, away, in
           upTo(t);
         }
       }
-      if (t > to - LAST_CALL || t > now) return [];
+      if (t > to - LAST_CALL || t > now || isAway(t)) return [];
       // The first moment wins, so nobody who already came is swapped for somebody else. At the same time: who you haven't
       // met, then who hasn't been here the longest. The Mayor takes the afternoon.
       const rank = mayor ? (time === "a" ? "0" : "9") : lastDay.has(f.id) ? "2" + lastDay.get(f.id) : "1";
@@ -293,7 +357,7 @@ export function guestsOf({ home, pet, species, events, arrivals, owned, away, in
       const roll = (what: string) => seeded(`rare ${home.id} ${day}${time} ${f.id} ${what}`);
       const come = t + (2 + roll("wait") * 6) * MIN;
       return {
-        key: `${day}${time}:${f.id}`, friend: f.id, day, time, food: f.called ? f.food : food, scene: "yard",
+        key: `${day}${time}:${f.id}`, friend: f.id, day, time, food: (f.called && f.food) || food, scene: "yard",
         at: Math.round(come), until: Math.round(Math.min(to, come + (1 + roll("stay")) * H)), coins: rareCoins(day, time, f.id),
       };
     };
@@ -306,60 +370,65 @@ export function guestsOf({ home, pet, species, events, arrivals, owned, away, in
     return come.flatMap((v) => [v, ...alongWith([v], (_, id) => rareCoins(day, time, id))]);
   };
 
-  let before = visits.filter((v) => last && v.day === last.day && friendById(v.friend)!.group !== "rare").slice(-MAX_GUESTS).map((v) => v.friend);
+  const isAway = (t: number) => away.some((s) => t >= s.left && t < (s.back ?? Infinity));
+  /** The visiting time before the last one that was written down. */
+  const prior = last && (last.time === "m" ? nextDay(last.day, -1) + 2 : last.day + ("mae".indexOf(last.time) - 1));
+  const lately = visits.filter((v) => last && friendById(v.friend)!.group !== "rare" && (last.day < own ? v.day === last.day : order(v) === prior));
+  let before = (last && last.day < own ? lately.slice(-MAX_GUESTS) : lately).map((v) => v.friend);
   let quiet = 0;
   let next: number | undefined;
   const soon = (t: number) => t > now && (next = Math.min(next ?? Infinity, t));
-  if (first)
-    for (let day = last && last.day > first ? last.day : first; day <= today; day = nextDay(day)) {
-      const plate = plates.get(day);
-      if (!plate) continue;
-      for (const time of TIMES) {
-        const slot = day + "mae".indexOf(time.id);
-        if (slot < settled) continue;
-        const from = homeAt(tz, day, time.from);
-        const to = homeAt(tz, day, time.to);
-        const at = Math.max(from, plate[0].at);
-        if (at > now) break;
-        const written = book.filter((v) => order(v) === slot);
-        // Filled at the very end of it: they come next time.
-        if (at > to - 30 * MIN && !written.length) continue;
-        if (away.some((s) => at >= s.left && at < (s.back ?? Infinity))) continue;
-        const food = [...plate].reverse().find((p) => p.at <= at)!.food;
-        const start = !met.length;
-        const yard = since !== undefined && at >= since;
-        const list = choose({ yard, home, species, day, time: time.id, at, late: at > from, to, food, room: roomAt(at), arrivals, met: metOn, before, sure: start || quiet >= PATIENCE, start });
-        // Whoever left a gift that was collected was here, even if the numbers above have changed since.
-        const all = [...list.map((v) => collected.get(v.key) ? { ...v, ...collected.get(v.key)!, at: v.at, until: v.until } : v), ...written.filter((w) => !list.some((v) => v.key === w.key))].sort((a, b) => a.at - b.at);
-        const usual = all.filter((v) => friendById(v.friend)!.group !== "rare");
-        before = usual.map((v) => v.friend);
-        quiet = usual.length ? 0 : quiet + 1;
-        // Once one was written down, no other takes its place; who was called by a dish still comes.
-        const noted = all.filter((v) => !usual.includes(v));
-        const more = alongWith(noted, (v, id) => rareCoins(v.day, v.time, id));
-        const rare = rareIn(day, time.id, at, to, food, plate).filter((v) => !noted.length || friendById(v.friend)!.called || noted.some((x) => x.key === v.key || friendById(x.friend)!.with === v.friend));
-        // As worked out, but with the coins that were written down.
-        const coming = [...noted, ...more, ...rare.filter((v) => ![...noted, ...more].some((x) => x.key === v.key))].map((v) => {
-          const as = rare.find((x) => x.key === v.key);
-          return as ? { ...as, coins: v.coins } : v;
-        });
-        [...usual, ...coming].sort((a, b) => a.at - b.at).forEach((v) => {
-          soon(v.at);
-          soon(v.until);
-          if (v.at > now) return;
-          visits.push(v);
-          meet(v);
-          lastDay.set(v.friend, v.day);
-          if (v.until <= now) finish(v);
-        });
-      }
+  for (let day = last && last.day > first ? last.day : first; day <= today; day = nextDay(day)) {
+    const theirs = day >= own;
+    if (!theirs && !plates.has(day)) continue;
+    for (const time of TIMES) {
+      const slot = day + "mae".indexOf(time.id);
+      if (slot < settled) continue;
+      const from = homeAt(tz, day, time.from);
+      const to = homeAt(tz, day, time.to);
+      const plate = plates.get(plateKey({ day, time: theirs ? time.id : undefined })) ?? [];
+      const at = theirs ? from : Math.max(from, plate[0].at);
+      if (at > now) break;
+      const written = book.filter((v) => order(v) === slot);
+      // Filled at the very end of it: they come next time.
+      if (!theirs && at > to - 30 * MIN && !written.length) continue;
+      if (!theirs && isAway(at)) continue;
+      const food = theirs ? NO_DISH : [...plate].reverse().find((p) => p.at <= at)!.food;
+      const start = !met.length;
+      const yard = since !== undefined && at >= since;
+      const scene: Scene = { yard, home, species, day, time: time.id, at, late: at > from, to, food, room: roomAt(at), arrivals, met: metOn, before, sure: start || quiet >= PATIENCE, start };
+      const list = !theirs ? choose(scene) : withDish(scene, isAway(at) ? [] : choose(scene), plate.find((p) => !isAway(Math.max(from, p.at))));
+      // Whoever left a gift that was collected was here, even if the numbers above have changed since.
+      const all = [...list.map((v) => collected.get(v.key) ? { ...v, ...collected.get(v.key)!, at: v.at, until: v.until } : v), ...written.filter((w) => !list.some((v) => v.key === w.key))].sort((a, b) => a.at - b.at);
+      const usual = all.filter((v) => friendById(v.friend)!.group !== "rare");
+      before = usual.map((v) => v.friend);
+      quiet = usual.length ? 0 : quiet + 1;
+      // Once one was written down, no other takes its place; who was called by a dish still comes.
+      const noted = all.filter((v) => !usual.includes(v));
+      const more = alongWith(noted, (v, id) => rareCoins(v.day, v.time, id));
+      const rare = rareIn(day, time.id, at, to, food, plate).filter((v) => !noted.length || friendById(v.friend)!.called || noted.some((x) => x.key === v.key || friendById(x.friend)!.with === v.friend));
+      // As worked out, but with the coins that were written down.
+      const coming = [...noted, ...more, ...rare.filter((v) => ![...noted, ...more].some((x) => x.key === v.key))].map((v) => {
+        const as = rare.find((x) => x.key === v.key);
+        return as ? { ...as, coins: v.coins } : v;
+      });
+      [...usual, ...coming].sort((a, b) => a.at - b.at).forEach((v) => {
+        soon(v.at);
+        soon(v.until);
+        if (v.at > now || v.at < emptied) return;
+        visits.push(v);
+        meet(v);
+        lastDay.set(v.friend, v.day);
+        if (v.until <= now) finish(v);
+      });
     }
+  }
 
   /* weather somebody is waiting for */
   const nowIn = TIMES.find((x) => localHour(tz, now) >= x.from && localHour(tz, now) < x.to);
   const slot = nowIn && today + nowIn.id;
   const sky: SkyKind[] = [];
-  if (slot && plates.has(today) && (since !== undefined || race(today))) {
+  if (slot && (today >= own || plates.has(today)) && (since !== undefined || race(today))) {
     const report = (id: string, kind: SkyKind) => {
       if (!rested(id, today, RARE_REST)) return;
       const seen = [kind, ...(dry(id, today) ? ["gray" as const] : [])].filter((k) => !rareWorld.skies.has(skyItem(slot, k)) && !sky.includes(k));
@@ -390,8 +459,8 @@ export function guestsOf({ home, pet, species, events, arrivals, owned, away, in
     earned: book.reduce((t, v) => t + v.coins, 0),
     plates: [...plates.values()].flat().map((p) => p.food),
     keepsakes: FRIENDS.filter((f) => (count[f.id] ?? 0) >= visitsFor(f)).map((f) => f.id),
-    plate: plates.get(plateDay)?.slice(-1)[0],
-    plateDay,
+    plate: plates.get(plateKey(plateFor))?.slice(-1)[0],
+    plateFor,
     sky,
     slot,
   };
@@ -420,8 +489,9 @@ interface Scene {
   /** When it's settled, and when this visiting time ends. */
   at: number;
   to: number;
-  /** The plate was filled in the middle of it. */
+  /** The old rules: the plate was filled in the middle of it. */
   late: boolean;
+  /** The old rules: what's on the plate. Now `NO_DISH`: they come to play. */
   food: string;
   room: RoomPlaces;
   arrivals: Arrival[];
@@ -432,8 +502,32 @@ interface Scene {
   /** The very first plate. */
   start: boolean;
 }
+const NO_DISH = "-";
+const rollOf = (s: Scene) => (what: string) => seeded(`visit ${s.home.id} ${s.day}${s.time} ${what}`);
+
+/** The dish brings its friend on top of whoever comes to play: for certain, a few minutes after it's put out. */
+function withDish(s: Scene, list: Visit[], dish?: Plate): Visit[] {
+  const f = dish && ownersOf(dish.food)[0];
+  if (!f || f.group === "rare" || (f.group === "road" && !s.arrivals.some((a) => a.stop.friend === f.id && a.date <= s.day))) return list;
+  const roll = rollOf(s);
+  const out = Math.max(s.at, dish.at);
+  const coins = 3 + Math.floor(roll("dish coins") * 2);
+  const came = list.find((v) => v.friend === f.id);
+  // Here to play already: then it eats, too.
+  if (came && came.at <= out) return list.map((v) => (v === came && v.until > out ? { ...v, food: dish.food, coins } : v));
+  const others = list.filter((v) => v !== came);
+  const things = [...f.likes, ...(s.yard && f.outdoors ? [f.outdoors] : [])].filter((id) => (id === f.outdoors || Object.values(s.room).includes(id)) && !others.some((v) => v.thing === id));
+  const thing = things[Math.floor(roll("thing" + f.id) * things.length)];
+  const at = Math.min(s.to - 25 * MIN, out + (s.start ? 20000 + roll("dish wait") * 25000 : (3 + roll("dish wait") * 12) * MIN));
+  const until = Math.min(s.to, at + (1 + roll("dish stay") * 2) * H);
+  const outside = thing ? thing === f.outdoors || (Object.keys(s.room) as Place[]).some((p) => s.room[p] === thing && sceneOf(p) === "yard") : roll("stroll" + f.id) < STROLL;
+  return [...others, { key: `${s.day}${s.time}:${f.id}`, friend: f.id, day: s.day, time: s.time, at: Math.round(at), until: Math.round(until), thing, scene: s.yard && outside ? "yard" : "room", food: dish.food, coins }];
+}
+
+/** Who comes to play. In the old days: who comes at all. */
 function choose(s: Scene): Visit[] {
-  const roll = (what: string) => seeded(`visit ${s.home.id} ${s.day}${s.time} ${what}`);
+  const roll = rollOf(s);
+  const play = s.food === NO_DISH;
   const out = new Set([...Object.values(s.room), ...(s.yard ? OUTDOORS : [])]);
   // Only one friend at a time on each toy; a lawn has room for everyone.
   const stands = new Set([...STANDS.flatMap((p) => s.room[p] ?? []), ...OUTDOORS]);
@@ -443,15 +537,15 @@ function choose(s: Scene): Visit[] {
   const taken = new Set<string>();
   const list: Visit[] = [];
   const thingsFor = (f: Friend) => [...f.likes, ...(s.yard && f.outdoors ? [f.outdoors] : [])].filter((id) => out.has(id) && !taken.has(id));
-  const crowd = s.food === KIBBLE.id ? CROWD.kibble : CROWD.food;
-  for (let n = 0; n < MAX_GUESTS; n++) {
+  const crowd = play ? TOYS : s.food === KIBBLE.id ? CROWD.kibble : CROWD.food;
+  for (let n = 0; n < crowd.length; n++) {
     const all = REGULARS.filter((f) => (f.group === "neighbor" || reached.has(f.id)) && !list.some((v) => v.friend === f.id) && !(news && !s.met.has(f.id))).map((f) => {
       const reasons = thingsFor(f).length + Number(f.food === s.food);
-      const wants = (reasons ? WANTS[Math.min(3, reasons)] : f.group === "neighbor" ? JUST_BECAUSE : 0) * (s.met.has(f.id) ? 1 : CURIOUS) * (NEIGHBOR_LOOK[f.id]?.species === s.species ? COUSIN : 1) * (s.before.includes(f.id) ? AGAIN : 1);
+      const wants = (reasons ? WANTS[Math.min(3, reasons)] : f.group === "neighbor" && !play ? JUST_BECAUSE : 0) * (s.met.has(f.id) ? 1 : CURIOUS) * (NEIGHBOR_LOOK[f.id]?.species === s.species ? COUSIN : 1) * (s.before.includes(f.id) ? AGAIN : 1);
       return { f, wants };
     });
     const sum = all.reduce((t, x) => t + x.wants, 0);
-    const comes = (n === 0 && s.sure) || roll("room" + n) < crowd[n] * (sum / (sum + 0.6));
+    const comes = (n === 0 && s.sure && !play) || roll("room" + n) < crowd[n] * (sum / (sum + 0.6));
     if (!comes || !sum) break;
     // The more it wants to, the more likely it's first through the door.
     const { f } = all.filter((x) => x.wants).map((x) => ({ ...x, luck: -Math.log(1 - roll(x.f.id)) / x.wants })).sort((a, b) => a.luck - b.luck)[0];
@@ -459,10 +553,10 @@ function choose(s: Scene): Visit[] {
     const thing = things[Math.floor(roll("thing" + f.id) * things.length)];
     if (thing && stands.has(thing)) taken.add(thing);
     if (!s.met.has(f.id)) news = true;
-    const wait = s.start && !n ? 20000 + roll("wait" + n) * 25000 : s.late ? (3 + roll("wait" + n) * 15 + n * 14) * MIN : roll("wait" + n) * 2.2 * H;
+    const wait = s.start && !n && !play ? 20000 + roll("wait" + n) * 25000 : s.late ? (3 + roll("wait" + n) * 15 + n * 14) * MIN : roll("wait" + n) * 2.2 * H;
     const at = Math.min(s.to - 25 * MIN, s.at + wait);
     const until = Math.min(s.to, at + (1 + roll("stay" + n) * 2) * H);
-    list.push({ key: `${s.day}${s.time}:${f.id}`, friend: f.id, day: s.day, time: s.time, at: Math.round(at), until: Math.round(until), thing, scene: s.yard && (thing ? outside.has(thing) : roll("stroll" + f.id) < STROLL) ? "yard" : "room", food: s.food, coins: (s.food === KIBBLE.id ? 1 : 3) + Math.floor(roll("coins" + n) * 2) });
+    list.push({ key: `${s.day}${s.time}:${f.id}`, friend: f.id, day: s.day, time: s.time, at: Math.round(at), until: Math.round(until), thing, scene: s.yard && (thing ? outside.has(thing) : roll("stroll" + f.id) < STROLL) ? "yard" : "room", food: s.food, coins: (play || s.food === KIBBLE.id ? 1 : 3) + Math.floor(roll("coins" + n) * 2) });
   }
   return list;
 }

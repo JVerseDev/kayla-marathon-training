@@ -61,7 +61,7 @@ export function Meet({ id, onClose }: { id: string; onClose: () => void }) {
 
 /**
  * The Guest Book: a page of the Pet tab. Everyone who may come by, four to a page. What a friend likes is never told,
- * only shown once you've seen it. A rare guest has a moment instead, and waits outside.
+ * only shown once you've seen it; its food you know as soon as you've met. A rare guest has a moment instead, and waits outside.
  */
 export function GuestBook({ state, onBack, onSee }: { state: PetState; onBack: () => void; /** Shows a keepsake in the room. */ onSee?: (id: string) => void }) {
   const { guests } = state;
@@ -94,7 +94,7 @@ export function GuestBook({ state, onBack, onSee }: { state: PetState; onBack: (
         <Pager title={page.title} note={`${metOf(page.all)} of ${page.all.length} met`} at={at} count={PAGES.length} onGo={setAt} unit="page">
           <BookPage title={page.title} friends={page.friends.map((f) => ({ id: f.id, name: f.short, hint: f.hint, art: <Face id={f.id} />, met: guests.met.includes(f.id), visits: guests.count[f.id] ?? 0, here: guests.here.some((v) => v.friend === f.id), isNew: news.has(f.id) }))} onOpen={open} />
         </Pager>
-        <p className="home-note leaf__foot">{page.title === "Rare guests" ? (state.yard.mine ? "They only come to the yard, and only at their own moment. Keep some food on the plate." : "They only come to the yard.") : guests.met.length ? "Tap a friend to see what you know about it." : "Put some food on the plate in the room, and somebody will come by."}</p>
+        <p className="home-note leaf__foot">{page.title === "Rare guests" ? (state.yard.mine ? "They only come to the yard: some for a dish, the others only at their own moment." : "They only come to the yard.") : guests.met.length ? "Tap a friend to see what you know about it." : "Every friend has a food of its own. Put one on the plate in the room, and see who comes."}</p>
       </div>
       <FriendCard id={card} state={state} onClose={() => setCard(null)} onSee={onSee} />
       {meet && (
@@ -146,10 +146,14 @@ function FriendCard({ id, state, onClose, onSee }: { id: string | null; state: P
               <small>{used.includes(l) ? decorById(l)!.name : "Still a secret"}</small>
             </li>
           ))}
-          <li data-known={guests.ate.has(f.id) || undefined}>
-            <span>{guests.ate.has(f.id) ? <PixelItem id={f.food} scale={2} /> : "?"}</span>
-            <small>{guests.ate.has(f.id) ? foodById(f.food)!.name : "Favorite food"}</small>
-          </li>
+          {f.food && (
+            <li data-known>
+              <span>
+                <PixelItem id={f.food} scale={2} />
+              </span>
+              <small>Comes for {foodById(f.food)!.name.toLowerCase()}</small>
+            </li>
+          )}
         </ul>
         {mine ? (
           <div className="book-card__gift">

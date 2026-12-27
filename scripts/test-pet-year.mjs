@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 process.env.TZ = "America/Los_Angeles";
 const srv = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
 const load = (p) => srv.ssrLoadModule(p);
-const [P, G, C, D, R, SF, NAPA, PLAYS, RB, RR, V, FR, AR, GD] = await Promise.all(["/src/lib/pet.ts", "/src/lib/petGoals.ts", "/src/data/petCatalog.ts", "/src/lib/dates.ts", "/src/lib/petRoad.ts", "/src/data/plan.generated.ts", "/src/data/napa.ts", "/src/lib/petPlays.ts", "/src/data/petRibbons.ts", "/src/lib/ribbons.ts", "/src/lib/visits.ts", "/src/data/petFriends.ts", "/src/lib/arcade.ts", "/src/data/petGoals.ts"].map(load));
+const [P, G, C, D, R, SF, NAPA, PLAYS, RB, RR, V, FR, AR, GD, SH] = await Promise.all(["/src/lib/pet.ts", "/src/lib/petGoals.ts", "/src/data/petCatalog.ts", "/src/lib/dates.ts", "/src/lib/petRoad.ts", "/src/data/plan.generated.ts", "/src/data/napa.ts", "/src/lib/petPlays.ts", "/src/data/petRibbons.ts", "/src/lib/ribbons.ts", "/src/lib/visits.ts", "/src/data/petFriends.ts", "/src/lib/arcade.ts", "/src/data/petGoals.ts", "/src/lib/shop.ts"].map(load));
 const { iso, addDays, parseISO, diffDays } = D;
 
 let fails = 0;
@@ -21,7 +21,7 @@ const N = diffDays(parseISO(END), parseISO(START));
 
 const plan = { j: new Map(NAPA.NAPA_DAYS.map((d) => [d.date, d])), k: new Map(SF.DAYS.map((d) => [d.date, d])) };
 
-/** `run`: share of workouts done. `walk`: share of 10,000-step days. `play`: games a day each. `best` and `learn`: how good they get (0 a beginner, 1 practiced), and after how many days. `extra`: Jan's workouts a week once the Napa plan is over. `treat`: how often the guest plate gets something better than kibble. */
+/** `run`: share of workouts done. `walk`: share of 10,000-step days. `play`: games a day each. `best` and `learn`: how good they get (0 a beginner, 1 practiced), and after how many days. `extra`: Jan's workouts a week once the Napa plan is over. `treat`: how often a friend's food is put out, for each visiting time. */
 const PAIRS = {
   steady: { run: 0.95, walk: 0.55, play: 2, best: 1, learn: 80, care: 1, extra: 4, treat: 0.6 },
   typical: { run: 0.8, walk: 0.35, play: 1.3, best: 0.9, learn: 110, care: 0.9, extra: 3, treat: 0.4 },
@@ -49,7 +49,7 @@ function play(name, o) {
   const activity = [];
   let n = 0;
   const ev = (userId, kind, day, h, item, amount) => events.push({ id: String(n++).padStart(6, "0"), petId: pet.id, userId, kind, item, amount, at: at(day, h), day });
-  const out = { weeks: [], glowAfter: [], chestsAfter: 0, daysAfter: 0, soldOut: null, claims: 0, stages: {} };
+  const out = { weeks: [], glowAfter: [], chestsAfter: 0, daysAfter: 0, soldOut: null, claims: 0, plates: 0, fed: 0, stages: {} };
   let jar = 0;
   let basketCoins = 0;
   let weekQuests = 0;
@@ -87,13 +87,23 @@ function play(name, o) {
   out.friends = [];
   for (let i = 0; i <= N; i++) {
     const day = iso(addDays(parseISO(START), i));
-    // In the morning, whoever is up first fills the plate: with what a road friend likes, if there's one to meet.
+    // Morning, afternoon and evening: whoever looks in may put out what a friend comes for, first of all one they haven't met.
+    for (const [h, slot] of [[7.5, "m"], [13, "a"], [18.2, "e"]]) {
+      if (rnd("treat" + day + slot) >= o.treat) continue;
+      const s = P.petState({ home, pet, events, activity }, parseISO(day).getTime() + h * 36e5, day);
+      const can = C.FOODS.filter((f) => SH.goodOf(f.id, s, day, pet.species)).map((f) => ({ f, g: V.guestFor(f.id, s) })).filter(({ g }) => g && !g.not);
+      const wish = can.filter(({ g }) => !g.met);
+      // With nobody left to meet they do it half as often: food costs more than a visit brings.
+      if (!wish.length && rnd("treat" + day + slot) >= o.treat / 2) continue;
+      const from = wish.length ? wish : can;
+      const { f } = from[Math.floor(rnd("whose" + day + slot) * from.length)] ?? {};
+      if (!f || f.price > s.coins) continue;
+      ev("j", "buy", day, h, f.id, f.price);
+      ev("j", "plate", day, h + 0.01, f.id);
+      out.plates++;
+      out.fed += f.price;
+    }
     if (rnd("plate" + day) < 1 - (1 - o.care) ** 2 * 1.5) {
-      const reach = state ? FR.FRIENDS.filter((f) => f.group === "neighbor" || state.road.arrivals.some((a) => a.stop.friend === f.id)) : [];
-      const wish = reach.filter((f) => !state.guests.met.includes(f.id));
-      const food = rnd("treat" + day) < o.treat && reach.length ? (wish.length ? wish : reach)[Math.floor(rnd("whose" + day) * (wish.length ? wish : reach).length)].food : "kibble";
-      if (food !== "kibble") ev("j", "buy", day, 7.4, food, C.foodById(food).price);
-      ev("j", "plate", day, 7.5, food);
       if (state?.yard.mine) {
         // Their phones know the weather, and write it down while somebody waits for it.
         const world = { home, pet, events, activity };
@@ -232,10 +242,13 @@ function play(name, o) {
 
 const REGULARS = FR.FRIENDS.filter((f) => f.group !== "rare").length;
 console.log(`     everything in the shop costs ${total} coins`);
+// ONLY=steady,patchy runs some of them.
+const ONLY = process.env.ONLY?.split(",");
 for (const [name, o] of Object.entries(PAIRS)) {
+  if (ONLY && !ONLY.includes(name)) continue;
   const r = play(name, o);
   console.log(`     ${name}: spent ${r.spent}, ${r.left} things left · ribbons ${r.ribbons}, ${r.shelf.length} of ${RB.RIBBON_SHELF.length} things (${r.shelf.join(" ")}) · xp ${r.xp}, level ${r.level} · stages ${JSON.stringify(r.stages)} · basket ${r.basketCoins} coins · quests ${r.quests} · stickers ${r.stickers} · road ${r.road} mi, ${r.stops} stops (week: ${r.when}) · glow after Napa ${r.meanGlowAfter}, chests ${r.chestsAfter}/${r.daysAfter} days`);
-  console.log(`       friends: ${r.met} of ${REGULARS} met (all neighbors by day ${r.neighbors}, by month: ${[4, 9, 13, 18, 22, 27, 30].map((w) => r.friends[w - 1]).join(" ")}) · ${r.visits} visits a day · ${r.gifts} coins in gifts · ${r.keepsakes} keepsakes · ${r.finds} finds`);
+  console.log(`       friends: ${r.met} of ${REGULARS} met (all neighbors by day ${r.neighbors}, by month: ${[4, 9, 13, 18, 22, 27, 30].map((w) => r.friends[w - 1]).join(" ")}) · ${r.visits} visits a day · ${r.gifts} coins in gifts · ${(r.plates / (N + 1)).toFixed(1)} plates a day for ${r.fed} coins · ${r.keepsakes} keepsakes · ${r.finds} finds`);
   console.log(`       yard: week ${r.yard} · rare guests by week (visits): ${r.rare.join(", ")} · ${r.flowers} flowers in the bed`);
   console.log(`       arcade: lights ${r.lights.map((l) => l.join("")).join(" and ")} · trophies ${r.trophies.join("")} (3 = gold) · duets ${r.duets}`);
   const five = r.lights.flat().filter((n) => n === 5).length;

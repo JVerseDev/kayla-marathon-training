@@ -1007,7 +1007,7 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
       {wide && <aside className="home__side">{page()}</aside>}
 
       <FoodTray open={open === "feed"} onClose={() => setOpen(null)} title={`Feed ${name}`} state={state} species={pet.species} kibble={can.kibble} onFeed={onFeed} onShop={() => goShop("pantry")} />
-      <PlateTray open={open === "plate"} onClose={() => setOpen(null)} state={state} onPick={onPlate} onShop={() => goShop("pantry")} />
+      <PlateTray open={open === "plate"} onClose={() => setOpen(null)} state={state} today={today} onPick={onPlate} onShop={() => goShop("pantry")} />
       {meet && <Meet id={meet} onClose={() => setMeet(null)} />}
       {sheets}
       {scene && <EvolveScene from={{ ...look, mud: false, stage: scene.from, radiant: false }} to={{ ...look, mud: false, stage: scene.to, radiant: scene.radiant }} pet={pet} onDone={endScene} />}

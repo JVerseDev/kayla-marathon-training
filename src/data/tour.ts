@@ -31,8 +31,8 @@ export const TOUR: Array<{ art: TourArt; title: string; text: string; foot?: str
   {
     art: "friends",
     title: "Friends drop by",
-    text: "Put something on the little plate on the floor and they come by themselves, also while you're away. Tap the pouches they leave behind.",
-    foot: "What's in the room decides who visits. The Guest Book has hints.",
+    text: "Every friend has a food of its own. The shop sells them: put one on the little plate on the floor, and that friend comes by. Tap the pouches they leave behind.",
+    foot: "Who comes for what is a surprise the first time. Some drop by just to play with your toys.",
   },
   {
     art: "shop",

@@ -37,8 +37,10 @@ export interface Food {
   heart: number;
   /** Only sold once the road has reached this stop (petRoad.ts). */
   from?: string;
-  /** Calls a rare guest (petFriends.ts): what the shop says about it. */
-  calls?: string;
+  /** Calls a rare guest (petFriends.ts), to the yard. */
+  calls?: boolean;
+  /** When it does, if that isn't always. */
+  when?: string;
   /** Only sold around New Year. The others that call somebody are sold once the yard is yours. */
   newYear?: boolean;
 }
@@ -78,9 +80,9 @@ export const FOODS: Food[] = [
   { id: "sardines", name: "Sardines", price: 20, tummy: 60, heart: 8, from: "bigsur" },
   { id: "nectar", name: "Flower nectar", price: 24, tummy: 30, heart: 20, from: "monterey" },
   // What some rare guests come for, for certain.
-  { id: "tteokguk", name: "Rice cake soup", price: 30, tummy: 90, heart: 15, calls: "For two guests in the yard, until January 7", newYear: true },
-  { id: "elote", name: "Street corn", price: 28, tummy: 50, heart: 14, calls: "For a guest in the yard, on a Friday evening" },
-  { id: "honeypot", name: "Wildflower honey", price: 60, tummy: 60, heart: 25, calls: "For a guest in the yard" },
+  { id: "tteokguk", name: "Rice cake soup", price: 30, tummy: 90, heart: 15, calls: true, when: "until January 7", newYear: true },
+  { id: "elote", name: "Street corn", price: 28, tummy: 50, heart: 14, calls: true, when: "on a Friday evening" },
+  { id: "honeypot", name: "Wildflower honey", price: 60, tummy: 60, heart: 25, calls: true },
 ];
 /** Only at birthday parties. */
 export const CAKE: Food = { id: "bdaycake", name: "Birthday cake", price: 0, tummy: 60, heart: 30 };

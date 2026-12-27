@@ -19,6 +19,7 @@ export const DROUGHT = 21;
 const EVENING = 20;
 /** Friday, as `Date` counts them. */
 const FIGHT_NIGHT = 5;
+export const isFightNight = (day: string) => parseISO(day).getDay() === FIGHT_NIGHT;
 const MIN = 60000;
 
 /* ---------- the sky, as somebody saw it ---------- */
@@ -64,7 +65,7 @@ export interface RareSlot {
   to: number;
   /** No fog or rain for too long. */
   drought: boolean;
-  /** What was put on the plate that day, and when. */
+  /** What was put on the plate for this visiting time, and when. */
   plates: Array<{ food: string; at: number }>;
 }
 export interface RareMoment {
@@ -102,7 +103,7 @@ export function momentFor(id: string, w: RareWorld, s: RareSlot): RareMoment | u
     case "horang":
       return isNewYear(s.day) ? dish("tteokguk") : undefined;
     case "nacho":
-      return s.time === "e" && parseISO(s.day).getDay() === FIGHT_NIGHT ? dish("elote") : undefined;
+      return s.time === "e" && isFightNight(s.day) ? dish("elote") : undefined;
     case "pooh":
       return dish("honeypot");
     case "hana": {
