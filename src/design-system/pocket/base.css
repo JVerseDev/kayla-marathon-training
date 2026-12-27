@@ -1,0 +1,12 @@
+/* What every page starts from. Loaded before pocket.css, so any class wins over it. */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--pk-screen); color: var(--pk-ink); font: var(--pk-t-body); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; transition: background var(--pk-t-move) var(--pk-ease); }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2, h3, h4, p { margin: 0; }
+h1, h2, h3 { text-wrap: balance; font-family: var(--pk-font-readout); font-weight: 600; letter-spacing: -0.01em; }
+:focus-visible { outline: 3px solid var(--pk-shell-text); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

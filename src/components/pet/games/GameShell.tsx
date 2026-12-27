@@ -1,33 +1,20 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { Button, Icon, IconButton, PET_CROP, PixelItem, PixelSprite, cx, type PetLook } from "../../../design-system";
-import { speciesInfo } from "../../../data/petCatalog";
+import { PET_CROP, PixelItem, PixelSprite, cx, type PetLook } from "../../../design-system";
+import { Button, CountIn, IconButton, PauseCard, Pix, RoundBar, RoundEnd } from "../../../design-system/pocket";
+import { METALS, speciesInfo } from "../../../data/petCatalog";
 import type { GameId, GameInfo } from "../../../data/petGames";
-import { DOW_LONG, parseISO } from "../../../lib/dates";
-import { RULES, layoutOf } from "../../../lib/games";
-import { FIELD, HEARTS, STEP, idle, rolling, type Base, type Game, type Input, type Pop } from "../../../lib/games/core";
 import { GAME_SOUNDS } from "../../../data/petSounds";
+import { STAR_TREATS, addStars, starsFor, type Duet, type Stars } from "../../../lib/arcade";
+import { RULES, layoutOf } from "../../../lib/games";
+import { FIELD, HEARTS, STEP, idle, rolling, type Base, type Game, type Input, type Pop, type Setup, type Twist } from "../../../lib/games/core";
+import { coinsFor } from "../../../lib/petPlays";
 import { play, prepare } from "../../../state/sound";
 import { SoundButton } from "../SoundButton";
-import { COINS_MAX, TREATS_PER_COIN, coinsFor, gameAfter } from "../../../lib/petPlays";
-import { balloonScreen } from "./balloon";
-import { DANCES, copycatScreen } from "./copycat";
-import { dashScreen } from "./dash";
-import { dropScreen } from "./drop";
-import { fetchScreen } from "./fetch";
-import { castOf, type Painting, type Screen, type View } from "./paint";
-import { stackScreen } from "./stack";
-import { trailScreen } from "./trail";
+import { DANCES } from "./copycat";
+import { castOf, type Painting, type View } from "./paint";
+import { screenOf } from "./screens";
 
-const SCREENS: { [K in GameId]: Screen<ReturnType<(typeof RULES)[K]["start"]>> } = {
-  dash: dashScreen,
-  stack: stackScreen,
-  balloon: balloonScreen,
-  copycat: copycatScreen,
-  fetch: fetchScreen,
-  drop: dropScreen,
-  trail: trailScreen,
-};
 /** Games where pressing is all there is: the up arrow works like a tap. */
 const PRESS: GameId[] = ["dash", "stack", "balloon"];
 /** Games that end by losing hearts. The others end by themselves. */
@@ -37,21 +24,47 @@ const ROLLS: GameId[] = ["dash", "balloon", "drop"];
 const ARROWS: Record<string, [ax: number, ay: number, pick: number]> = { ArrowUp: [0, -1, 0], ArrowRight: [1, 0, 1], ArrowDown: [0, 1, 2], ArrowLeft: [-1, 0, 3] };
 /** Seconds the last moment stays on screen before the score. */
 const LINGER = 1.3;
+/** A gap this long between two pictures, in ms, means the phone was busy with something else. */
+const DOZED = 1500;
 
+/** What one person has on one machine, always up to date: the round compares it with how it was. */
+export interface Progress {
+  lights: number;
+  stars: Stars;
+  /** Their best at these lights. */
+  best: number;
+  /** The game's trophy, both of you together: 0 to 3. */
+  metal: number;
+}
+export interface RoundResult {
+  game: GameId;
+  treats: number;
+  coins: number;
+  feat: boolean;
+  light: number;
+  fun: boolean;
+}
 export interface GameProps {
   game: GameInfo;
   /** Today, yyyy-mm-dd: decides the layout. */
   day: string;
   look: PetLook;
   name: string;
-  /** Times this game was played today, and the best score so far. */
+  /** Who joins in on two of the machines (ids in petFriends.ts). */
+  friend: string;
+  twist: Twist;
+  /** Not today's machine: no coins, stars or lights. */
+  fun: boolean;
+  /** Times this game was played today: the Trail Map has new maps each time. */
   plays: number;
-  best: number;
+  progress: Progress;
+  /** The Sunday bar, on Sundays. */
+  duet?: Duet;
   /** Tickets left. Leave out where no ticket is needed. */
   tickets?: number;
   /** Games left today that pay coins. */
   paid: number;
-  onFinish: (treats: number, coins: number) => void;
+  onFinish: (round: RoundResult) => void;
   onClose: () => void;
 }
 interface Hud {
@@ -62,14 +75,17 @@ interface Hud {
   turn: boolean;
 }
 
-/** Everything around a mini-game: start, score, hearts, finger and keyboard, and the clock. The game itself is lib/games + its painter. */
+/** A round, from ready, set, go to its last star. The game itself is lib/games + its painter; the Arcade page starts it. */
 export function GameShell(props: GameProps) {
   // Midnight or a finished game must not swap things under the player's finger.
-  const [{ game, day, look, best }] = useState(props);
+  const [{ game, day, look, friend, twist, fun }] = useState(props);
   const rules = RULES[game.id] as unknown as Game<Base>;
-  const [phase, setPhase] = useState<"ready" | "run" | "done">("ready");
-  const [result, setResult] = useState({ treats: 0, coins: 0, record: false, paid: true });
-  const [hud, setHud] = useState<Hud>({ treats: 0, hearts: HEARTS, roll: false, hint: "", turn: false });
+  const [phase, setPhase] = useState<"count" | "run" | "pause" | "done">("count");
+  const [result, setResult] = useState({ treats: 0, coins: 0, feat: false, record: false, paid: true });
+  /** How things stood when this round began, and its setup. */
+  const [before, setBefore] = useState(props.progress);
+  const setup: Setup = { light: before.lights, twist };
+  const [hud, setHud] = useState<Hud>({ treats: 0, hearts: HEARTS, roll: false, hint: game.how, turn: false });
   const [pops, setPops] = useState<Array<Pop & { left: number; top: number }>>([]);
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLDivElement>(null);
@@ -80,24 +96,22 @@ export function GameShell(props: GameProps) {
   const state = useRef<Base>(null!);
   const paint = useRef<Painting<Base>>(null);
   const redraw = useRef(() => {});
-  const saved = useRef(true);
-  const record = useRef(best);
+  const saved = useRef(false);
   const finish = useRef(props);
   finish.current = props;
-  if (!state.current) state.current = rules.start(layoutOf(game.id, day, props.plays));
+  if (!state.current) state.current = rules.start(layoutOf(game.id, day, props.plays), setup);
 
   /** Pays once per round, however it ends. */
   const settle = () => {
     if (saved.current) return false;
     saved.current = true;
-    const { treats } = state.current;
-    const paid = finish.current.paid > 0;
-    const coins = paid ? coinsFor(treats) : 0;
-    const better = treats > record.current && record.current > 0;
-    setResult({ treats, coins, paid, record: better });
-    record.current = Math.max(record.current, treats);
-    finish.current.onFinish(treats, coins);
-    return better;
+    const { treats, feat, light } = state.current;
+    const paid = !fun && finish.current.paid > 0;
+    const coins = paid ? coinsFor(treats, game.id, light) : 0;
+    const record = treats > before.best && before.best > 0;
+    setResult({ treats, coins, feat, paid, record });
+    finish.current.onFinish({ game: game.id, treats, coins, feat, light, fun });
+    return record;
   };
   /** Plays what the rules said happened since the last frame. */
   const speak = () => {
@@ -118,7 +132,7 @@ export function GameShell(props: GameProps) {
     const box = field.current!;
     const g = c.getContext("2d")!;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    paint.current ??= (SCREENS[game.id] as unknown as Screen<Base>)(castOf(look));
+    paint.current ??= screenOf(game.id)(castOf(look, friend));
     redraw.current = () => {
       const { ox, oy } = view.current;
       g.imageSmoothingEnabled = false;
@@ -143,7 +157,7 @@ export function GameShell(props: GameProps) {
     return () => watch.disconnect();
   }, [game.id, look]);
 
-  useEffect(() => prepare([...GAME_SOUNDS[game.id], "end", "best"], look), [game.id, look]);
+  useEffect(() => prepare([...GAME_SOUNDS[game.id], "count", "end", "best", "star", "light"], look), [game.id, look]);
 
   useEffect(() => {
     if (phase !== "run") return;
@@ -168,7 +182,7 @@ export function GameShell(props: GameProps) {
     };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      // A phone that dozed off or a hidden tab just pauses.
+      if (last && now - last > DOZED) return setPhase("pause");
       const dt = Math.min(0.05, last ? (now - last) / 1000 : 0);
       last = now;
       const s = state.current;
@@ -204,18 +218,39 @@ export function GameShell(props: GameProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  // A call, another app, the lock button: everything waits for a tap.
+  useEffect(() => {
+    if (phase !== "run" && phase !== "count") return;
+    const leave = () => document.hidden && setPhase("pause");
+    leave();
+    document.addEventListener("visibilitychange", leave);
+    return () => document.removeEventListener("visibilitychange", leave);
+  }, [phase]);
+
+  const refocus = () => root.current?.focus({ preventScroll: true });
   const go = () => {
     input.current = idle();
     keys.current.clear();
-    if (phase === "done") state.current = rules.start(layoutOf(game.id, day, finish.current.plays));
+    setPhase("run");
+    refocus();
+  };
+  const goOn = () => {
+    setPhase("count");
+    refocus();
+  };
+  const again = () => {
+    const now = finish.current;
+    setBefore(now.progress);
+    state.current = rules.start(layoutOf(game.id, day, now.plays), { light: now.progress.lights, twist });
     saved.current = false;
     setPops([]);
-    setPhase("run");
-    root.current?.focus({ preventScroll: true });
+    setHud({ treats: 0, hearts: state.current.hearts, roll: false, hint: game.how, turn: false });
+    redraw.current();
+    goOn();
   };
-  // Leaving halfway still pays for what was caught.
+  // Leaving halfway still pays for what was caught. During ready, set, go it costs nothing.
   const close = () => {
-    settle();
+    if (state.current.t > 0) settle();
     props.onClose();
   };
 
@@ -228,7 +263,9 @@ export function GameShell(props: GameProps) {
     input.current.y = (e.clientY - r.top) / scale - oy;
   };
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (phase !== "run" || !e.isPrimary || (e.target as Element).closest("button")) return;
+    if (!e.isPrimary || (e.target as Element).closest("button")) return;
+    if (phase === "count") return go();
+    if (phase !== "run") return;
     e.currentTarget.setPointerCapture(e.pointerId);
     move(e);
     const { x, y } = input.current;
@@ -251,6 +288,7 @@ export function GameShell(props: GameProps) {
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape") return close();
     if (e.key === "Tab") return trap(e, root.current!);
+    if (phase === "count" && e.key === " " && !e.repeat && !(e.target as Element).closest("button")) return e.preventDefault(), go();
     if (phase !== "run" || (e.key === " " && (e.target as Element).closest("button"))) return;
     if (!press(e.key) && !ARROWS[e.key]) return;
     e.preventDefault();
@@ -266,109 +304,90 @@ export function GameShell(props: GameProps) {
     if (press(e.key) && input.current.key) Object.assign(input.current, { held: false, release: true, key: phase === "run" });
   };
 
-  const { tickets } = props;
-  const again = tickets === undefined || tickets > 0;
-  const treat = speciesInfo(look.species).favorite;
-  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const { tickets, progress, duet } = props;
+  const more = tickets === undefined || tickets > 0;
+  const treat = <PixelItem id={speciesInfo(look.species).favorite} scale={1} />;
+  const earned = starsFor(game.id, result.treats, before.lights, result.feat);
+  const stars = addStars(before.stars, earned);
+  const newLight = !fun && progress.lights > before.lights ? progress.lights : undefined;
+  const metal = !fun && progress.metal > before.metal ? METALS[progress.metal - 1] : undefined;
 
   return createPortal(
-    <div className="pet-game" role="dialog" aria-modal="true" aria-label={game.name} tabIndex={-1} ref={root} onKeyDown={onKeyDown} onKeyUp={onKeyUp}>
-      <div className="pet-game__top">
-        <span className="pet-tag">
-          <PixelItem id={treat} scale={1} label="Treats" /> <b className="pet-num">{phase === "ready" ? 0 : hud.treats}</b>
-        </span>
-        {LIVES.includes(game.id) && phase === "run" && (
-          <span className="pet-tag pet-game__hearts" role="img" aria-label={`${count(hud.hearts, "heart")} left`}>
-            {Array.from({ length: HEARTS }, (_, i) => (
-              <PixelItem key={i} id="heart" scale={1} className={cx(i >= hud.hearts && "is-lost")} />
-            ))}
-          </span>
-        )}
-        {hud.roll && phase === "run" && ROLLS.includes(game.id) && <b className="pet-tag pet-num pet-game__roll">×2</b>}
-        <SoundButton who={look} onDone={() => root.current?.focus({ preventScroll: true })} />
+    <div className="arcade-round pk-screen" data-pk-volume="loud" role="dialog" aria-modal="true" aria-label={game.name} tabIndex={-1} ref={root} onKeyDown={onKeyDown} onKeyUp={onKeyUp}>
+      <RoundBar treats={hud.treats} art={treat} hearts={LIVES.includes(game.id) ? { left: hud.hearts, of: HEARTS, art: <PixelItem id="heart" scale={1} /> } : undefined} roll={hud.roll && ROLLS.includes(game.id)}>
+        <SoundButton who={look} onDone={refocus} />
         <IconButton label="Close" onClick={close}>
-          <Icon.Close />
+          <Pix name="close" />
         </IconButton>
-      </div>
-      <div className="pet-game__play" onPointerDown={down} onPointerMove={(e) => input.current.held && !input.current.key && move(e)} onPointerUp={up} onPointerCancel={up}>
-        <div className="pet-game__field" ref={field}>
+      </RoundBar>
+      <div className="arcade-round__play" onPointerDown={down} onPointerMove={(e) => input.current.held && !input.current.key && move(e)} onPointerUp={up} onPointerCancel={up}>
+        <div className="arcade-round__field" ref={field}>
           <canvas ref={canvas} aria-hidden="true" />
-          {phase === "run" &&
+          {(phase === "run" || phase === "pause") &&
             pops.map((p) => (
-              <span key={`${p.at} ${p.y} ${p.text}`} className={cx("pet-game__pop", !p.good && "is-bad")} style={{ left: p.left, top: p.top }} aria-hidden="true">
+              <span key={`${p.at} ${p.y} ${p.text}`} className={cx("arcade-round__pop", !p.good && "is-bad")} style={{ left: p.left, top: p.top }} aria-hidden="true">
                 {p.text}
               </span>
             ))}
+          {phase === "count" && <CountIn onWord={(n) => play("count", { who: look, step: n, game: true })} onDone={go} />}
+          {phase === "pause" && <PauseCard onGo={goOn} />}
         </div>
-        {phase === "run" && (
-          <div className="pet-game__bar">
-            <p>{hud.hint}</p>
-            {game.id === "copycat" && (
-              <div className="pet-game__moves">
-                {DANCES.map((d, i) => (
-                  <button
-                    key={d.icon}
-                    type="button"
-                    data-move={d.icon}
-                    aria-disabled={!hud.turn}
-                    // On touch-down, so quick fingers aren't held back; `detail` 0 is the keyboard.
-                    onPointerDown={() => (input.current.pick = i)}
-                    onClick={(e) => e.detail === 0 && (input.current.pick = i)}
-                  >
-                    <PixelItem id={d.icon} scale={2} />
-                    {d.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        <div className="arcade-round__bar">
+          <p>{hud.hint}</p>
+          {game.id === "copycat" && (
+            <div className="arcade-round__moves">
+              {DANCES.map((d, i) => (
+                <button
+                  key={d.icon}
+                  type="button"
+                  data-move={d.icon}
+                  aria-disabled={!hud.turn || phase !== "run"}
+                  // On touch-down, so quick fingers aren't held back; `detail` 0 is the keyboard.
+                  onPointerDown={() => (input.current.pick = i)}
+                  onClick={(e) => e.detail === 0 && (input.current.pick = i)}
+                >
+                  <PixelItem id={d.icon} scale={2} />
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-      {phase !== "run" && (
-        <div className="pet-game__panel" aria-live="polite">
-          {phase === "ready" ? (
+      {phase === "done" && (
+        <RoundEnd
+          art={<PixelSprite look={{ ...look, mud: false }} anim="happy" scale={2} crop={PET_CROP} />}
+          treats={result.treats}
+          treatArt={treat}
+          coins={result.paid ? result.coins : undefined}
+          coinArt={<PixelItem id="coin" scale={1} />}
+          stars={fun ? undefined : [`${STAR_TREATS} treats`, game.feat, "A strong round"].map((label, i) => ({ label, on: stars[i], fresh: earned[i] && !before.stars[i] }))}
+          light={newLight}
+          onLand={(what, n) => play(what, { who: look, step: n, game: true })}
+          actions={
             <>
-              <p className="pet-game__day">{tickets === undefined ? "Playground" : `${DOW_LONG[parseISO(day).getDay()]}'s game`}</p>
-              <h2>{game.name}</h2>
-              <p>
-                <b>{game.how}</b> {game.more}
-              </p>
-              <p className="pet-game__small">
-                {best > 0 && `Your best: ${count(best, "treat")}. `}
-                {props.paid > 0 ? `${TREATS_PER_COIN} treats make a coin.` : "You've won today's coins, so this one is just for fun."}
-              </p>
-              <Button variant="primary" size="lg" block onClick={go}>
-                Go!
-              </Button>
-            </>
-          ) : (
-            <>
-              <PixelSprite look={{ ...look, mud: false }} anim="happy" scale={2} crop={PET_CROP} />
-              <h2>
-                <span className="pet-num">{result.treats}</span> {result.treats === 1 ? "treat" : "treats"}
-                {result.coins > 0 && (
-                  <>
-                    {" = "}
-                    <span className="pet-num">{result.coins}</span> {result.coins === 1 ? "coin" : "coins"}
-                  </>
-                )}
-              </h2>
-              <p>
-                {result.record ? "That's your best yet! " : result.coins === COINS_MAX ? "That's the most coins one game can win! " : `${props.name} had a great time. `}
-                {!result.paid && "You've already won today's coins. "}
-                {tickets !== undefined && `Tomorrow: ${gameAfter(day).name}.`}
-              </p>
-              {again && (
-                <Button variant="primary" size="lg" block onClick={go}>
+              {more && (
+                <Button variant="primary" size="lg" block onClick={again}>
                   Play again{tickets !== undefined && ` (${tickets} left)`}
                 </Button>
               )}
-              <Button variant={again ? "ghost" : "primary"} size="lg" block onClick={props.onClose}>
+              <Button variant={more ? "secondary" : "primary"} size="lg" block onClick={props.onClose}>
                 Done
               </Button>
             </>
+          }
+        >
+          {metal && (
+            <p>
+              <b>A {metal} trophy!</b> It's in Decor, on the shelf.
+            </p>
           )}
-        </div>
+          <p>
+            {result.record ? "That's your best yet! " : fun ? `${props.name} had a great time. ` : ""}
+            {fun ? "This one was just for fun." : !result.paid ? "Today's coins are won already. Stars and lights still count." : !result.record && !metal && `${props.name} had a great time.`}
+          </p>
+          {duet && !fun && <p>{duet.full ? "The Sunday bar is full. A gift waits in the wallet!" : `The Sunday bar: ${duet.total} of ${duet.goal} treats.`}</p>}
+        </RoundEnd>
       )}
     </div>,
     document.body,

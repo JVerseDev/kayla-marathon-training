@@ -111,7 +111,7 @@ if (process.argv[2]) for (const s of all.filter((x) => !x.take)) console.log(`  
 
 /* ---------- every sound ---------- */
 
-const LONG = { growing: 4.2, hatching: 6.2, tune: 2.4, bye: 4.8, bath: 2.8, eat: 2.1, yum: 2.7, named: 1.6, bell: 1, home: 1.3, yawn: 1.6, sigh: 1.5, hiccup: 1.4, tap: 1.5, stretch: 1.2, tummy: 1.1, wind: 1, gift: 0.9, best: 1.2, end: 1 };
+const LONG = { growing: 4.2, hatching: 6.2, tune: 2.4, bye: 4.8, bath: 2.8, eat: 2.1, yum: 2.7, named: 1.6, bell: 1, home: 1.3, yawn: 1.6, sigh: 1.5, hiccup: 1.4, tap: 1.5, stretch: 1.2, tummy: 1.1, wind: 1, gift: 0.9, best: 1.2, end: 1, meet: 1, gather: 1.6, party: 2.7 };
 const list = (test, say) => all.filter(test).map((s) => `${s.name}: ${say(s)}`);
 ok("every sound can be made", all.filter((s) => s.x.some((v) => !Number.isFinite(v)) || s.peak < 0.01).map((s) => s.name));
 ok("no sound is longer than it should be", list((s) => s.secs > (LONG[s.id] ?? 0.72), (s) => s.secs.toFixed(2) + "s"));

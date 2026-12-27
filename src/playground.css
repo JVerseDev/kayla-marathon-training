@@ -1,0 +1,34 @@
+/* The pet playground's panel. Loaded by Playground.tsx alone, so the real site never has it. */
+.pg { position: fixed; z-index: 30; right: 12px; top: 84px; width: 348px; max-height: calc(100dvh - 96px); display: flex; flex-direction: column; background: var(--pk-panel); border: 2px solid var(--pk-outline); border-radius: var(--pk-r-l); box-shadow: var(--pk-shade); overflow: hidden; }
+.pg > header { display: flex; align-items: center; gap: var(--pk-2); padding: var(--pk-2) var(--pk-2) var(--pk-2) var(--pk-4); }
+.pg > header b { margin-right: auto; font: var(--pk-t-title-s); }
+.pg > header svg { rotate: 90deg; transition: transform var(--pk-t-press); }
+.pg:not([data-open]) > header .pk-iconbtn svg { transform: rotate(180deg); }
+.pg__body { overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--pk-4) var(--pk-5); display: flex; flex-direction: column; gap: var(--pk-4); }
+.pg-group h3, .pg-row h3 { font: var(--pk-t-title-s); font-size: 15px; margin-bottom: var(--pk-2); }
+.pg-group > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.pg-sounds { display: flex; flex-wrap: wrap; gap: 6px; }
+.pg-sounds + .pg-sounds { margin-top: var(--pk-2); }
+.pg-sounds b { flex: 1 0 100%; font: var(--pk-t-small); color: var(--pk-ink-2); }
+.pg-group p { margin-top: 6px; font: var(--pk-t-small); color: var(--pk-ink-2); }
+.pg .pk-chip { min-height: 40px; }
+.pg-picks { width: 100%; display: grid; gap: 6px; }
+.pg-picks[data-cols="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pg-picks[data-cols="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pg-pick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border: 2px solid transparent; border-radius: var(--pk-r-s); background: var(--pk-inset); color: var(--pk-ink-2); font-size: 11px; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; }
+.pg-pick:hover { background: var(--pk-line); }
+.pg-pick[aria-pressed="true"] { border-color: var(--pk-outline); background: var(--pk-shell-soft); color: var(--pk-shell-text); }
+@media (min-width: 761px) {
+  /* Room for the panel beside the app. */
+  body:has(.pg) .main { margin-right: max(372px, calc((100% - 1120px) / 2)); }
+}
+@media (min-width: 761px) {
+  /* The header is taller on the Route tab's pages: the panel starts below it. */
+  body:has(.pk-shellbar__below) .pg { top: 132px; max-height: calc(100dvh - 144px); }
+}
+@media (max-width: 760px) {
+  .pg { left: 12px; right: 12px; top: auto; bottom: calc(94px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: 40dvh; }
+  .pg:not([data-open]) { left: auto; }
+  .pg:not([data-open]) > header .pk-btn { display: none; }
+  body:has(.pg[data-open]) .main { padding-bottom: calc(110px + 42dvh); }
+}

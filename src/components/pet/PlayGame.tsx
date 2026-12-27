@@ -1,9 +1,9 @@
 import { useEffect, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
-import { Button, Spinner } from "../../design-system";
+import { Button, Loader } from "../../design-system/pocket";
 import type { GameProps } from "./games/GameShell";
 
-/** Opens a mini-game. The games are only downloaded when someone plays. */
+/** Opens a round. The games are only downloaded when someone goes to the Arcade. */
 export function PlayGame(props: GameProps) {
   const [Shell, setShell] = useState<ComponentType<GameProps>>();
   const [failed, setFailed] = useState(false);
@@ -21,8 +21,8 @@ export function PlayGame(props: GameProps) {
   }, [tries]);
   if (Shell) return <Shell {...props} />;
   return createPortal(
-    <div className="pet-game" role="dialog" aria-modal="true" aria-label={props.game.name}>
-      <div className="pet-game__panel pet-game__panel--full" aria-live="polite">
+    <div className="arcade-round pk-screen" data-pk-volume="loud" role="dialog" aria-modal="true" aria-label={props.game.name}>
+      <div className="arcade-round__wait" aria-live="polite">
         {failed ? (
           <>
             <h2>The game didn't load</h2>
@@ -30,12 +30,12 @@ export function PlayGame(props: GameProps) {
             <Button variant="primary" size="lg" block onClick={() => setTries(tries + 1)}>
               Try again
             </Button>
-            <Button variant="ghost" size="lg" block onClick={props.onClose}>
+            <Button size="lg" block onClick={props.onClose}>
               Not now
             </Button>
           </>
         ) : (
-          <Spinner size={36} label={`Opening ${props.game.name}`} />
+          <Loader size={8} label={`Opening ${props.game.name}`} />
         )}
       </div>
     </div>,

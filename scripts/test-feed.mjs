@@ -62,6 +62,17 @@ const hatchedAt = (hours) => ev("evolve", TODAY, { item: "baby", at: new Date(no
 const care = (hours) => feed([hatchedAt(hours)], [], {}).care?.text;
 ok("care line: weak, then packing", /feels weak/.test(care(85)) && /packed a little bag/.test(care(110)), `${care(85)} / ${care(110)}`);
 ok("…hungry", care(26) === "Yuzu is hungry.", care(26));
+ok("…staying with a friend, with what brings it home", /staying with a friend/.test(care(200)) && /Food and hugs/.test(care(200)), care(200));
+{
+  const t = (min, o) => ({ at: new Date(now - min * 6e4).toISOString(), ...o });
+  const kib = (min, o) => ev("feed", TODAY, { item: "kibble", ...t(min, o) });
+  const hug = (min, o) => ev("pet", TODAY, t(min, o));
+  const cared = [hatchedAt(200), kib(30), kib(29, { userId: K }), ...[20, 19, 18].flatMap((m) => [hug(m), hug(m, { userId: K })])];
+  const back = feed(cared, []);
+  ok("coming home is one entry, and the line on top goes", of(back, "home").length === 1 && of(back, "home")[0].text === "Yuzu came home" && !/friend/.test(back.care?.text ?? ""), JSON.stringify([of(back, "home"), back.care]));
+  ok("…with an id that stays the same", of(feed([...cared, ev("pet", TODAY)], []), "home")[0].id === of(back, "home")[0].id);
+  ok("…and no entry for leaving", of(back, "left").length === 0);
+}
 ok("…gone once it's fed, and never for an egg", !feed([hatchedAt(60), { ...fed, item: "pancakes" }, { ...fed, id: "x2", item: "pancakes" }], []).care && !feed([], []).care);
 
 /* before this phone has watched the hatching */

@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { DAYS, PLAN, actual, dayIndexOf } from "../lib/plan";
 import { bloomState, isGrown } from "../lib/garden";
 import { addDays, diffDays, iso, parseISO } from "../lib/dates";
-import { LITTLE_ONE, cleanName, petState, stillEgg, type Activity, type ActivityResult, type EventKind, type Home, type PetEvent, type PetRow, type PetState, type World } from "../lib/pet";
+import { LITTLE_ONE, cleanName, petState, purchase, stillEgg, type Activity, type ActivityResult, type EventKind, type Home, type PetEvent, type PetRow, type PetState, type World } from "../lib/pet";
+import { ribbonThing } from "../data/petRibbons";
+import { freeWorkout } from "../lib/freeDays";
 import type { SpeciesId } from "../design-system/pixel/species";
 import { DEMO, PLAYGROUND } from "../lib/mode";
 import { friendlyError, supabase } from "../lib/supabase";
@@ -82,7 +84,6 @@ const PAGE = 1000;
 /** Server time of the newest event we have, so refreshes only fetch what's new. */
 let newestEvent = "";
 /** When the last full load finished. */
-let loadedAt = 0;
 /** Counts changes made on this phone, so a refresh never undoes one that happened while it was loading. */
 let edits = 0;
 
@@ -148,7 +149,6 @@ export async function loadPet(): Promise<void> {
       }
     }
     petStore.set({ status: "ready", home: info, pets: petRows, events: [...events.values()], activity: days });
-    loadedAt = Date.now();
     mirrorActivity();
   } catch (e) {
     const x = e as { code?: string; message?: string };
@@ -188,6 +188,11 @@ export function petDo(kind: EventKind, item?: string, amount?: number) {
   saveEvent(e);
 }
 
+/** Buy something for coins, at the price that's on it right now. */
+export const buyThing = (id: string, price: number) => petDo("buy", ...purchase(id, price));
+/** Take something from the ribbon shelf. */
+export const tradeFor = (id: string) => petDo("trade", id, ribbonThing(id)!.ribbons);
+
 /** How it's doing, for the reminder service. Never the name: this phone may not know the newest one yet. */
 function savePet(id: string) {
   persist("pet:" + id, () => {
@@ -216,15 +221,6 @@ export function renamePet(text: string) {
   if (!pet || !name || name === pet.name) return;
   set({ pets: d.pets.map((p) => (p.id === pet.id ? { ...p, name } : p)) });
   persist("petname:" + pet.id, () => ({ table: "pets", id: pet.id, row: { name: petStore.get().pets.find((p) => p.id === pet.id)!.name } }));
-}
-
-/** Write down that the pet left, so a late sync can't bring it back. */
-export function recordDeparture(at: number) {
-  const d = petStore.get();
-  const pet = currentPet(d);
-  if (!pet || pet.departedAt) return;
-  set({ pets: d.pets.map((p) => (p.id === pet.id ? { ...p, departedAt: new Date(at).toISOString() } : p)) });
-  savePet(pet.id);
 }
 
 const fail = (e: { message?: string } | null) => {
@@ -290,21 +286,21 @@ export function mirrorActivity() {
   const changed: Activity[] = [];
   const start = parseISO(d.home.startedOn);
   for (let i = 0; i <= diffDays(today, start) + 14; i++) {
-    const day = DAYS[dayIndexOf(addDays(start, i))];
-    if (!day) continue;
-    const bloom = bloomState(log, day, todayIdx);
-    const result = isGrown(bloom) || bloom === "clover" ? (bloom as ActivityResult) : undefined;
-    const old = by.get(day.date);
-    const next: Activity = {
-      userId: me,
-      date: day.date,
-      plan: day.cat === "rest" ? "rest" : "session",
-      cat: day.cat,
-      result,
-      miles: result && day.miles > 0 ? actual(log, day) : 0,
-      steps: old?.steps ?? 0,
-      doneAt: result ? (old?.doneAt ?? clock().toISOString()) : undefined,
-    };
+    const at = addDays(start, i);
+    const date = iso(at);
+    const day = DAYS[dayIndexOf(at)];
+    const old = by.get(date);
+    let what: Pick<Activity, "plan" | "cat" | "result" | "miles">;
+    if (day) {
+      const bloom = bloomState(log, day, todayIdx);
+      const result = isGrown(bloom) || bloom === "clover" ? (bloom as ActivityResult) : undefined;
+      what = { plan: day.cat === "rest" ? "rest" : "session", cat: day.cat, result, miles: result && day.miles > 0 ? actual(log, day) : 0 };
+    } else {
+      // Outside the plan only what was logged matters.
+      if (at > today || (!log[date]?.done && !old?.result)) continue;
+      what = freeWorkout(log[date]);
+    }
+    const next: Activity = { userId: me, date, ...what, steps: old?.steps ?? 0, doneAt: what.result ? (old?.doneAt ?? clock().toISOString()) : undefined };
     const same = old && old.plan === next.plan && old.cat === next.cat && old.result === next.result && Math.abs(old.miles - next.miles) < 0.005 && !!old.doneAt === !!next.doneAt;
     if (!same) changed.push(next);
   }
@@ -357,7 +353,7 @@ export function usePet(): PetView {
     const t = window.setInterval(() => setTick((n) => n + 1), 60000);
     return () => window.clearInterval(t);
   }, []);
-  return useMemo(() => {
+  const view = useMemo(() => {
     const now = clock().getTime();
     const today = todayISO();
     const world = worldOf(data);
@@ -366,28 +362,27 @@ export function usePet(): PetView {
     return { data, ...(early ? stillEgg(world, now, today) : { world, state: real }), real, now, today };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, tick, seen]);
+  // A friend comes or goes on the second, not on the minute.
+  const next = view.state?.guests.nextAt;
+  useEffect(() => {
+    if (!next) return;
+    const wait = next - clock().getTime();
+    if (wait > 60000) return;
+    const t = window.setTimeout(() => setTick((n) => n + 1), Math.max(0, wait) + 50);
+    return () => window.clearTimeout(t);
+  }, [next, tick]);
+  return view;
 }
 
 let savedSnap = "";
-/** Before writing that the pet left, fetch once more: the other person may have fed it. */
-async function confirmDeparture() {
-  if (!DEMO) {
-    const before = loadedAt;
-    await loadPet();
-    if (loadedAt === before) return; // couldn't reach the server; try again later
-  }
-  const s = worldState(petStore.get());
-  if (s?.departedAt) recordDeparture(s.departedAt);
-}
 
-/** Runs once, in App: keeps the reminder service's copy fresh and makes a departure final. */
+/**
+ * Runs once, in App: keeps the reminder service's copy fresh. A pet that runs out of food goes to stay with a friend and
+ * comes back (`awayAt` in lib/pet.ts), so nothing is written down as left any more.
+ */
 export function usePetKeeper({ real: state, world }: PetView) {
   const gone = state?.departedAt;
-  const recorded = world?.pet.departedAt;
-  useEffect(() => {
-    if (gone && !recorded) void confirmDeparture();
-  }, [gone, recorded]);
-  const snap = world && state && !gone ? [world.pet.id, state.stage, state.evolveReady, Math.round((state.emptyAt ?? 0) / 6e5), Math.round((state.leavesAt ?? 0) / 6e5)].join() : "";
+  const snap = world && state && !gone ? [world.pet.id, state.stage, state.evolveReady, Math.round((state.emptyAt ?? 0) / 6e5), Math.round((state.leavesAt ?? 0) / 6e5), state.awayAt ? "away" : ""].join() : "";
   useEffect(() => {
     if (DEMO || !snap || snap === savedSnap || !world) return;
     savedSnap = snap;

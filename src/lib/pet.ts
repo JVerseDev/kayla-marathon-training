@@ -1,14 +1,26 @@
-import { ACCESSORIES, FEATURED, HOME_ROOM, KIBBLE, RACE_MEDALS, SITTER, decorById, foodById, isFree, speciesInfo, spotOf, themeById, themePieces, type Place, type RoomPlaces } from "../data/petCatalog";
-import { claimCoins, levelOf } from "../data/petGoals";
-import type { Slot, Wear } from "../design-system/pixel/accessories";
+import { ACCESSORIES, CAKE, FEATURED, HOME_ROOM, KIBBLE, RACE_MEDALS, SITTER, DECOR, VASE, YARD, foodById, priceOf, speciesInfo, themeById, themePieces, type RoomPlaces } from "../data/petCatalog";
+import { friendById } from "../data/petFriends";
+import { claimCoins, levelOf, type TraitId } from "../data/petGoals";
+import { ribbonThing } from "../data/petRibbons";
+import { isDrawn } from "../design-system/pixel/decor";
+import { ACCESSORY_ART, type Slot, type Wear } from "../design-system/pixel/accessories";
 import type { StageId } from "../design-system/pixel/compose";
 import type { SpeciesId } from "../design-system/pixel/species";
 import type { Category } from "../data/types";
 import { addDays, diffDays, iso, parseISO } from "./dates";
+import { flowersOf, type BedFlower, type VaseWeek } from "./bouquets";
+import { trophiesOf, trophyId, type Trophy } from "./arcade";
+import { findsOf, type Find } from "./finds";
+import { homeDay, localHour } from "./homeTime";
 import { keepsakesFrom, mondayOf, roadOf, snacksShared, type Road } from "./petRoad";
+import { countRibbons, ribbonsOf } from "./ribbons";
 import { seeded } from "./seeded";
+import { guestsOf, setPlace, type Guests, type Visit } from "./visits";
+import { isNewYear } from "./rare";
+import { raceWeekOf, type RaceWeek } from "./yard";
+import { LATE_DAYS, asEgg, birthdaysOf, giftKey, photoOf, type Birthdays, type PartyPhoto } from "./birthday";
 
-export { seeded };
+export { localHour, seeded };
 
 /**
  * The pet game's rules. Pure: everything (growth, meters, coins, mood) is worked out from what people
@@ -54,7 +66,10 @@ const HEART_HOURS = 72;
 /** Hours with an empty tummy until each step of neglect. */
 export const WEAK_H = 24;
 export const BAG_H = 48;
+/** Then it goes to stay with a friend, until it's cared for again. */
 export const LEAVE_H = 72;
+/** The tummy and heart that bring it home: a day of free care from two people, or two days from one. */
+export const HOME_AT = 40;
 const WAKE = 7;
 const BED = 22;
 const MUD_H = 36;
@@ -103,16 +118,30 @@ export const cleanName = (text: string) => {
   return name === LITTLE_ONE ? "Little One" : name;
 };
 /**
- * What `item` holds: evolve `stage[:radiant]` · feed food · play `dash:62` (game and treats, see data/petGames.ts) or `relay:40` (none = Treat Dash) · buy anything in the catalog ·
+ * What `item` holds: evolve `stage[:radiant]` · feed food · play `dash:62:3:1` (game, treats, lights, feat: `played` in petPlays.ts reads it, older ones are shorter) · arcade the same, a round just for fun · buy anything in the catalog
+ * (amount = price, or `id:price` above `AMOUNT_MAX`) · trade anything on the ribbon shelf (amount = ribbons) ·
  * equip `slot:id` · chest date · cheer who · claim see claimCoins · place `spot:id` · friend `friend:food` · mail the text ·
  * offer the treat's name (amount = price) · retract offer event · redeem offer event · used redeem event ·
+ * plate the food for visiting friends · claim `visit:…`, a friend's gift (lib/visits.ts, amount = coins) ·
+ * sky `2027-03-02m:fog`, the weather somebody's phone saw while a rare guest waits for it (lib/rare.ts) ·
+ * vase the Monday of the week whose flowers stand in it ·
+ * birthday `person:MM-DD` · wish `year:person|text`, a birthday card · claim `bday:year:person:look`, the gift (lib/birthday.ts) ·
  * highfive feed entry · comment `entry|text` · uncomment comment event (see lib/feed.ts; these three never change the pet).
  * Old events are replayed forever: add kinds and formats, never change them.
  */
 export type EventKind =
   | "evolve" | "feed" | "pet" | "bath" | "play" | "buy" | "equip" | "gift" | "chest" | "sitter" | "cheer"
   | "claim" | "place" | "friend" | "mail" | "offer" | "retract" | "redeem" | "used"
-  | "highfive" | "comment" | "uncomment";
+  | "highfive" | "comment" | "uncomment" | "trade" | "plate" | "arcade" | "sky" | "vase" | "birthday" | "wish";
+/** The most the database takes as an event's `amount`. */
+export const AMOUNT_MAX = 1000;
+/** How a purchase is written down, whatever it costs: what goes in `item` and in `amount`. */
+export const purchase = (id: string, price: number): [item: string, amount?: number] => (price > AMOUNT_MAX ? [`${id}:${price}`] : [id, price]);
+/** The other way around. */
+export const bought = (e: Pick<PetEvent, "item" | "amount">): { id: string; price: number } => {
+  const [id, big] = (e.item ?? "").split(":");
+  return { id, price: Number(big) || (e.amount ?? 0) };
+};
 export interface PetEvent {
   id: string;
   petId: string;
@@ -139,6 +168,7 @@ export interface Activity {
 /** A head start. Only the playground ever has one (lib/petTest.ts); the real pet's numbers all come from what people did. */
 export interface Boost {
   coins?: number;
+  ribbons?: number;
   /** The pet that growth and meters are for; one adopted later starts like any other. */
   petId?: string;
   xp?: number;
@@ -146,6 +176,19 @@ export interface Boost {
   tummy?: number;
   heart?: number;
   owned?: string[];
+  /** Road miles, walked yesterday. */
+  miles?: number;
+  /** Friends who were invited, and when. */
+  visits?: Visit[];
+  /** The gate is open, for this race. */
+  gate?: RaceWeek["id"];
+  /** This many weeks were finished before. */
+  flowers?: number;
+  /** The playground only: its level, its personality, how many steps of every sticker are reached, and how far the week's quests are. */
+  level?: number;
+  trait?: TraitId;
+  stickers?: number;
+  quests?: "half" | "done";
 }
 export interface World {
   home: Home;
@@ -155,7 +198,13 @@ export interface World {
   boost?: Boost;
 }
 
-export type Mood = "happy" | "ok" | "hungry" | "sad" | "weak" | "leaving" | "asleep" | "egg" | "gone";
+/** `away`: staying with a friend until it's cared for again. `gone`: only pets that left before that rule (the saved row says so). */
+export type Mood = "happy" | "ok" | "hungry" | "sad" | "weak" | "leaving" | "asleep" | "egg" | "away" | "gone";
+/** One stay with a friend. Epoch ms. */
+export interface Trip {
+  left: number;
+  back?: number;
+}
 
 /** What one person's day gave the pet. */
 export interface PersonPoints {
@@ -200,11 +249,20 @@ export interface PetState {
   emptyAt?: number;
   leavesAt?: number;
   isEmpty: boolean;
+  /** Since when it's staying with a friend. Meters stand still meanwhile; food and hugs still count. */
+  awayAt?: number;
+  /** Every stay with a friend, oldest first. */
+  trips: Trip[];
+  /** Only a pet that left for good under the old rule has one. */
   departedAt?: number;
   sitterUntil?: number;
   coins: number;
+  /** Ribbons left to spend. What earned them: `ribbonsOf` in lib/ribbons.ts. */
+  ribbons: number;
   pantry: Record<string, number>;
   owned: Set<string>;
+  /** Bought today: it stays on today's shelf, marked as yours. */
+  newToday: Set<string>;
   wear: Wear;
   streak: { current: number; best: number };
   teamMiles: number;
@@ -218,12 +276,27 @@ export interface PetState {
   teamDays: number;
   room: RoomPlaces;
   road: Road;
-  /** Snacks shared with each visiting friend. */
-  snacks: Record<string, number>;
+  /** The yard: whether it's yours, and the race that opens its gate for everyone. It's also open on birthdays and at New Year. */
+  yard: { mine: boolean; race?: RaceWeek; open: boolean };
+  /** A flower for every week one of you finished, and the weeks to choose from for the vase. */
+  flowers: { bed: BedFlower[]; weeks: VaseWeek[] };
+  /** What's in the vase: the week somebody chose, else the latest. */
+  vase?: VaseWeek;
+  /** Friends who visit, their gifts, and the plate that brings them. */
+  guests: Guests;
+  /** Friends who left a keepsake. */
+  keepsakes: string[];
+  /** Brought home from walks, oldest first. */
+  finds: Find[];
+  /** One per mini-game, from everyone's stars. */
+  trophies: Trophy[];
   /** Claims already paid (see claimCoins). Levels belong to this pet, the rest to the home. */
   claimed: Set<string>;
   offers: Offer[];
   vouchers: Voucher[];
+  birthdays: Birthdays;
+  /** One for every birthday you had together, for the wall. */
+  photos: PartyPhoto[];
   /** Today for the home: its goals, coins and team chest. */
   today: DayScore;
   /** Today for this pet: what it gained. Its own Glow starts when it arrives, so this can differ from `today`. */
@@ -257,29 +330,6 @@ export const giftCoins = (day: string, userId: string) => 1 + Math.floor(seeded(
 /** 5–25, with the big ones rarer. */
 export const chestCoins = (day: string, homeId: string) => 5 + Math.floor(Math.pow(seeded(`chest ${day} ${homeId}`), 1.7) * 21);
 
-const fmts = new Map<string, Intl.DateTimeFormat>();
-const offsets = new Map<string, number>();
-/** Minutes to add to UTC for this timezone around this moment. */
-function offsetMin(tz: string, t: number): number {
-  const key = tz + Math.floor(t / (6 * H));
-  let v = offsets.get(key);
-  if (v === undefined) {
-    let f = fmts.get(tz);
-    if (!f) {
-      f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
-      fmts.set(tz, f);
-    }
-    const base = Math.floor(t / (6 * H)) * 6 * H;
-    const p = Object.fromEntries(f.formatToParts(base).map((x) => [x.type, Number(x.value)]));
-    v = Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - base) / 60000);
-    offsets.set(key, v);
-  }
-  return v;
-}
-export const localHour = (tz: string, t: number) => {
-  const l = t + offsetMin(tz, t) * 60000;
-  return (((l % 864e5) + 864e5) % 864e5) / H;
-};
 export const isBedtime = (tz: string, t: number) => {
   const h = localHour(tz, t);
   return h >= BED || h < WAKE;
@@ -411,7 +461,7 @@ function scoreDays(home: Home, activity: Activity[], free: Set<string>, from: st
 
 /* ---------- the whole state ---------- */
 
-const CARE: EventKind[] = ["feed", "pet", "bath", "play"];
+const CARE: EventKind[] = ["feed", "pet", "bath", "play", "arcade"];
 
 /**
  * The pet as a phone sees it that hasn't shown the hatching yet: still an egg, ready to go, whatever the other person
@@ -420,7 +470,7 @@ const CARE: EventKind[] = ["feed", "pet", "bath", "play"];
 export function stillEgg(world: World, now: number, today: string): { world: World; state: PetState } {
   const mine = (e: PetEvent) => e.petId === world.pet.id;
   const hatched = world.events.find((e) => mine(e) && e.kind === "evolve" && e.item?.startsWith("baby"));
-  const state = petState({ ...world, events: world.events.filter((e) => !(mine(e) && e.kind === "evolve")) }, now, today);
+  const state = petState({ ...world, events: world.events.filter((e) => !(mine(e) && e.kind === "evolve")).map((e) => (mine(e) && e.kind === "claim" && e.item?.startsWith("bday:") ? { ...e, item: asEgg(e.item) } : e)) }, now, today);
   return {
     world: { ...world, pet: { ...world.pet, name: LITTLE_ONE }, events: world.events.filter((e) => !(mine(e) && (e.kind === "evolve" || CARE.includes(e.kind)))) },
     state: { ...state, evolveReady: true, progress: 1, radiantNext: !!hatched?.item?.endsWith(":radiant") },
@@ -430,6 +480,11 @@ export function stillEgg(world: World, now: number, today: string): { world: Wor
 export function petState({ home, pet, events, activity, boost }: World, now: number, today: string): PetState {
   const all = [...events].sort((a, b) => ms(a.at) - ms(b.at) || (a.id < b.id ? -1 : 1)).filter((e) => ms(e.at) <= now + 5 * 60000);
   const mine = all.filter((e) => e.petId === pet.id);
+  // By the clock at home, so both phones start the party together.
+  const birthdays = birthdaysOf(home, all, homeDay(home.tz, now));
+  /** Days with a party, and the parties whose cake was cut. */
+  const partyDays = new Map(birthdays.all.flatMap((b) => Array.from({ length: LATE_DAYS + 1 }, (_, i): [string, string] => [iso(addDays(parseISO(b.date), i)), b.key])));
+  const slices = new Set<string>();
   const hatch = mine.find((e) => e.kind === "evolve" && e.item?.startsWith("baby"));
   const pauses: Span[] = all.filter((e) => e.kind === "sitter").map((e) => [ms(e.at), ms(e.at) + SITTER.days * 24 * H]);
 
@@ -438,7 +493,10 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
   let tummy = head?.tummy ?? 70;
   let heart = head?.heart ?? 70;
   let emptySince: number | undefined;
-  let departedAt = pet.departedAt ? ms(pet.departedAt) : undefined;
+  // Nothing sets this any more: a pet that runs out of food goes away and comes back.
+  const departedAt = pet.departedAt ? ms(pet.departedAt) : undefined;
+  let awayAt: number | undefined;
+  const trips: Trip[] = [];
   let lastBath = 0;
   let lastWorkout = 0;
   if (hatch) {
@@ -448,6 +506,7 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
     const leaveAt = () => spend(home.tz, emptySince!, Infinity, LEAVE_H, pauses, false).t;
     const drain = (to: number) => {
       if (to <= t) return;
+      if (awayAt !== undefined) return void (t = to);
       if (emptySince === undefined) {
         const r = spend(home.tz, t, to, (tummy / 100) * TUMMY_HOURS, pauses, true);
         tummy = clamp(tummy - (r.used / TUMMY_HOURS) * 100);
@@ -469,9 +528,22 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
     ]
       .filter((b) => b.at >= t && b.at <= now)
       .sort((a, b) => a.at - b.at);
+    /** Off to a friend, if it has been empty for long enough by then. */
+    const goes = (by: number) => {
+      if (awayAt !== undefined || departedAt !== undefined || emptySince === undefined) return;
+      const at = leaveAt();
+      if (at > by) return;
+      awayAt = at;
+      trips.push({ left: at });
+    };
+    const comes = (at: number) => {
+      if (awayAt === undefined || tummy < HOME_AT || heart < HOME_AT) return;
+      trips[trips.length - 1].back = at;
+      awayAt = undefined;
+    };
     for (const b of beats) {
       drain(b.at);
-      if (departedAt === undefined && emptySince !== undefined && leaveAt() <= b.at) departedAt = leaveAt();
+      goes(b.at);
       if (departedAt !== undefined && departedAt <= b.at) break;
       const e = b.e;
       if (!e) {
@@ -481,6 +553,8 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
         const f = foodById(e.item ?? "");
         const key = e.userId + e.day;
         if (!f || (f.id === KIBBLE.id && kibbled.has(key))) continue;
+        // One slice for each party.
+        if (f.id === CAKE.id && (!partyDays.has(e.day) || slices.has(partyDays.get(e.day)!) || !slices.add(partyDays.get(e.day)!))) continue;
         if (f.id === KIBBLE.id) kibbled.add(key);
         tummy = clamp(tummy + f.tummy);
         emptySince = undefined;
@@ -493,11 +567,12 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
       } else if (e.kind === "bath") {
         heart = clamp(heart + (lastWorkout > lastBath ? 20 : 3));
         lastBath = b.at;
-      } else heart = clamp(heart + (e.kind === "play" ? 12 : 4));
+      } else heart = clamp(heart + (e.kind === "play" || e.kind === "arcade" ? 12 : 4));
+      comes(b.at);
     }
     if (departedAt === undefined) {
       drain(now);
-      if (emptySince !== undefined && leaveAt() <= now) departedAt = leaveAt();
+      goes(now);
     }
   }
 
@@ -521,10 +596,14 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
   let coins = WELCOME_COINS + (boost?.coins ?? 0) + homeDays.reduce((s, d) => s + d.coins, 0);
   const pantry: Record<string, number> = {};
   const owned = new Set<string>(boost?.owned);
+  const newToday = new Set<string>();
+  const earnedRibbons = ribbonsOf(home, activity, today);
+  let ribbons = (boost?.ribbons ?? 0) + countRibbons(earnedRibbons);
   const once = new Set<string>();
   const opened = new Set<string>();
   const first = (key: string) => !once.has(key) && !!once.add(key);
   const claimed = new Set<string>();
+  const photos: PartyPhoto[] = [];
   const games = new Map<string, number>();
   const offers = new Map<string, Offer>();
   const vouchers = new Map<string, Voucher>();
@@ -541,7 +620,17 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
       games.set(key, played + 1);
       if (played < PAID_GAMES) coins += clamp(n, 0, COINS_PER_GAME);
     }
-    if (e.kind === "claim" && e.item && first("claim" + e.item + (e.item.startsWith("level:") ? e.petId : ""))) {
+    if (e.kind === "claim" && e.item?.startsWith("bday:")) {
+      // Both phones may have opened it, each with its own photo: the first one counts.
+      const photo = photoOf(e.item, home);
+      if (!photo || !first("claim" + giftKey(e.item))) return;
+      coins += claimCoins(e.item);
+      claimed.add(giftKey(e.item));
+      photos.push(photo);
+      owned.add(photo.id);
+      return;
+    }
+    if (e.kind === "claim" && e.item && !e.item.startsWith("visit:") && first("claim" + e.item + (e.item.startsWith("level:") ? e.petId : ""))) {
       coins += claimCoins(e.item);
       if (!e.item.startsWith("level:") || e.petId === pet.id) claimed.add(e.item);
     }
@@ -559,18 +648,25 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
     }
     if (e.kind === "sitter") coins -= SITTER.price;
     if (e.kind === "buy" && e.item) {
-      if (foodById(e.item)) {
-        coins -= n;
-        pantry[e.item] = (pantry[e.item] ?? 0) + 1;
-      } else if (!owned.has(e.item)) {
+      const { id, price } = bought(e);
+      if (foodById(id)) {
+        coins -= price;
+        pantry[id] = (pantry[id] ?? 0) + 1;
+      } else if (!owned.has(id)) {
         // Both bought the same hat at once: only pay for one.
-        coins -= n;
-        owned.add(e.item);
-        if (themeById(e.item)) themePieces(e.item).forEach((d) => owned.add(d.id));
+        coins -= price;
+        owned.add(id);
+        if (e.day === today) newToday.add(id);
+        if (themeById(id)) themePieces(id).forEach((d) => owned.add(d.id));
       }
     }
+    if (e.kind === "trade" && e.item && ribbonThing(e.item) && !owned.has(e.item)) {
+      ribbons -= n;
+      owned.add(e.item);
+      if (e.day === today) newToday.add(e.item);
+    }
     const eaten = e.kind === "feed" ? e.item : e.kind === "friend" ? e.item?.split(":")[1] : undefined;
-    if (eaten && eaten !== KIBBLE.id) pantry[eaten] = Math.max(0, (pantry[eaten] ?? 0) - 1);
+    if (eaten && eaten !== KIBBLE.id && eaten !== CAKE.id) pantry[eaten] = Math.max(0, (pantry[eaten] ?? 0) - 1);
   });
   // Taken off the shelf. Vouchers already bought stay good.
   all.forEach((e) => e.kind === "retract" && e.item && offers.delete(e.item));
@@ -588,20 +684,33 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
   if (all.some((e) => e.kind === "evolve" && e.item?.startsWith("champion"))) owned.add("laurel");
   since0.forEach((a) => a.cat === "race" && a.result && RACE_MEDALS[a.date] && owned.add(RACE_MEDALS[a.date]));
 
-  const road = roadOf(home, activity, today);
+  const road = roadOf(home, activity, today, boost?.miles);
   road.arrivals.forEach((a) => a.stop.souvenir && owned.add(a.stop.souvenir));
-  const snacks = snacksShared(all);
-  keepsakesFrom(snacks).forEach((f) => owned.add(f.keepsake));
+  const finds = findsOf(home, activity, road.arrivals, today);
+  finds.forEach((f) => owned.add(f.id));
+  const trophies = trophiesOf(all);
+  trophies.forEach((t) => t.metal && owned.add(trophyId(t.game, t.metal)));
+
+  /* finished weeks grow a flower, and the first one brings the vase */
+  const flowers = flowersOf(earnedRibbons, activity);
+  if (boost?.flowers) pretend(flowers, boost.flowers, today);
+  if (flowers.weeks.length) owned.add(VASE);
+  const picked = all.reduce<string | undefined>((m, e) => (e.kind === "vase" && flowers.weeks.some((w) => w.monday === e.item) ? e.item : m), undefined);
+
+  /* the yard, and the race week that opens it for everyone */
+  const race = boost?.gate ? { date: today, id: boost.gate, name: boost.gate === "napa" ? "Napa Valley" : "San Francisco" } : raceWeekOf(activity, today);
+  const yard = { mine: owned.has(YARD.id), race, open: owned.has(YARD.id) || !!race || birthdays.today.length > 0 || isNewYear(today) };
+
+  /* friends: who comes depends on what's yours, and some leave something */
+  const guests = guestsOf({ home, pet: pet.id, species: pet.species, events: all, arrivals: road.arrivals, owned, away: departedAt === undefined ? trips : [...trips, { left: departedAt }], invited: boost?.visits, activity, team: new Set(homeDays.filter((d) => d.team).map((d) => d.date)), gate: !!boost?.gate }, now);
+  coins += guests.earned;
+  guests.plates.forEach((food) => food !== KIBBLE.id && (pantry[food] = Math.max(0, (pantry[food] ?? 0) - 1)));
+  const keepsakes = [...new Set([...guests.keepsakes, ...keepsakesFrom(snacksShared(all)).map((f) => f.id)])];
+  keepsakes.forEach((id) => owned.add(friendById(id)!.keepsake));
 
   /* the room belongs to the home, too */
   const room: RoomPlaces = { ...HOME_ROOM };
-  all.forEach((e) => {
-    if (e.kind !== "place" || !e.item) return;
-    const [place, id] = e.item.split(":") as [Place, string];
-    const d = id ? decorById(id) : undefined;
-    if (d && d.spot === spotOf(place) && (isFree(d) || owned.has(id))) room[place] = id;
-    else if (!id && spotOf(place) !== "wallpaper" && spotOf(place) !== "floor") delete room[place];
-  });
+  all.forEach((e) => e.kind === "place" && e.item && setPlace(room, e.item, owned));
 
   const wear: Wear = {};
   mine.forEach((e) => {
@@ -614,15 +723,16 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
   /* what comes next if nobody feeds it */
   let emptyAt: number | undefined;
   let leavesAt: number | undefined;
-  if (hatch && departedAt === undefined) {
+  if (hatch && departedAt === undefined && awayAt === undefined) {
     emptyAt = emptySince ?? spend(home.tz, now, Infinity, (tummy / 100) * TUMMY_HOURS, pauses, true).t;
     leavesAt = spend(home.tz, emptyAt, Infinity, LEAVE_H, pauses, false).t;
   }
   const hungryFor = emptySince === undefined ? 0 : spend(home.tz, emptySince, now, Infinity, pauses, false).used;
-  const asleep = !!hatch && isBedtime(home.tz, now);
+  const asleep = !!hatch && awayAt === undefined && isBedtime(home.tz, now);
   const mood: Mood =
     departedAt !== undefined ? "gone"
     : !hatch ? "egg"
+    : awayAt !== undefined ? "away"
     : hungryFor >= BAG_H ? "leaving"
     : hungryFor >= WEAK_H ? "weak"
     : asleep ? "asleep"
@@ -639,7 +749,7 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
     xp,
     progress: next ? clamp((xp - stage.xp) / (next.xp - stage.xp), 0, 1) : 1,
     next,
-    evolveReady: !!next && xp >= next.xp && departedAt === undefined,
+    evolveReady: !!next && xp >= next.xp && departedAt === undefined && awayAt === undefined,
     radiantNext: avgGlow >= RADIANT_GLOW && stageIdx > 0,
     tummy: Math.round(tummy),
     heart: Math.round(heart),
@@ -650,11 +760,15 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
     emptyAt,
     leavesAt,
     isEmpty: emptySince !== undefined,
+    awayAt,
+    trips,
     departedAt,
     sitterUntil: sitter?.[1],
     coins: Math.max(0, coins),
+    ribbons: Math.max(0, ribbons),
     pantry,
     owned,
+    newToday,
     wear,
     streak,
     teamMiles,
@@ -663,18 +777,38 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
     chests: homeDays.filter((d) => d.team && !opened.has(d.date) && diffDays(parseISO(today), parseISO(d.date)) < CHEST_DAYS).map((d) => d.date),
     today: homeDays[homeDays.length - 1],
     points: petDays[petDays.length - 1],
-    level: levelOf(xp),
+    level: boost?.level ?? levelOf(xp),
     teamDays: homeDays.filter((d) => d.team).length,
     room,
     road,
-    snacks,
+    yard,
+    flowers,
+    vase: flowers.weeks.find((w) => w.monday === picked) ?? flowers.weeks[flowers.weeks.length - 1],
+    guests,
+    keepsakes,
+    finds,
+    trophies,
     claimed,
     offers: [...offers.values()],
     vouchers: [...vouchers.values()],
+    birthdays,
+    photos,
   };
 }
 
 const min = (a: string, b: string) => (a < b ? a : b);
+
+/** For the playground: flowers from this many weeks nobody ran. */
+function pretend(flowers: PetState["flowers"], n: number, today: string) {
+  const kinds: BedFlower["kind"][] = ["buttercup", "rose", "tulip", "sprig", "daisy", "star"];
+  for (let i = 0; i < n; i++) {
+    const monday = mondayOf(iso(addDays(parseISO(today), -7 * (i + 1))));
+    const kind = kinds[Math.floor(seeded("bed" + i) * 6)];
+    const gold = seeded("gold" + i) < 0.4;
+    flowers.bed.unshift({ key: "test:" + i, monday, kind, gold });
+    if (!flowers.weeks.some((w) => w.monday === monday)) flowers.weeks.unshift({ monday, kinds: [kind, ...kinds.slice(i % 3, (i % 3) + 3 + (i % 3))], gold });
+  }
+}
 
 /** Current run (ending today or yesterday) and the best run of consecutive dates. */
 function runs(days: string[], today: string) {
@@ -701,27 +835,32 @@ export function myDay(world: World, me: string, today: string) {
     pets: Math.max(0, PETS_PER_DAY - ev.filter((e) => e.kind === "pet" && e.petId === world.pet.id).length),
     gift: n("gift") === 0,
     cheer: n("cheer") === 0,
-    tickets: Math.max(0, tickets - n("play")),
+    tickets: Math.max(0, tickets - n("play") - n("arcade")),
     /** Games left today that pay coins. */
     paidGames: Math.max(0, PAID_GAMES - n("play")),
-    letter: n("mail") === 0,
     /** 0 once the day's last ticket is in. */
     stepsToTicket: tickets < MAX_TICKETS ? STEPS_PER_TICKET - ((act?.steps ?? 0) % STEPS_PER_TICKET) : 0,
   };
 }
 
-/** Three accessories at 25% off each day, the same for both people. Ones you own just drop out. */
-export function dailySpecials(day: string): Record<string, number> {
-  const pool = ACCESSORIES.filter((a) => a.price).sort((a, b) => seeded(day + a.id) - seeded(day + b.id));
-  return Object.fromEntries(pool.slice(0, 3).map((a) => [a.id, Math.round((a.price! * 0.75) / 5) * 5]));
+const off = (price: number) => Math.round((price * 0.75) / 5) * 5;
+
+/** Three things at 25% off, new every day and the same for both people: only what wasn't in the home yet that morning. */
+export function dailySpecials(day: string, state: Pick<PetState, "owned" | "newToday">): Record<string, number> {
+  const pool = [...ACCESSORIES.filter((a) => ACCESSORY_ART[a.id]), ...DECOR.filter((d) => isDrawn(d.id))]
+    .filter((x) => x.price && (!("outdoor" in x && x.outdoor) || state.owned.has(YARD.id)) && (!state.owned.has(x.id) || state.newToday.has(x.id)))
+    .sort((a, b) => seeded(day + a.id) - seeded(day + b.id));
+  return Object.fromEntries(pool.slice(0, 3).map((x) => [x.id, off(x.price!)]));
 }
 
 /** This month's front shelf, 25% off. Everything on it is sold all year at its full price. */
 export function monthlyShelf(day: string): Record<string, number> {
   return Object.fromEntries(
     (FEATURED[Number(day.slice(5, 7))] ?? []).flatMap((id) => {
-      const price = ACCESSORIES.find((a) => a.id === id)?.price ?? decorById(id)?.price ?? themeById(id)?.price;
-      return price ? [[id, Math.round((price * 0.75) / 5) * 5]] : [];
+      const price = priceOf(id);
+      return price ? [[id, off(price)]] : [];
     }),
   );
 }
+/** Everything that's cheaper today. The shop, Decorate and Dress all ask here, so a price is the same everywhere. */
+export const salesOn = (day: string, state: Pick<PetState, "owned" | "newToday">): Record<string, number> => ({ ...monthlyShelf(day), ...dailySpecials(day, state) });

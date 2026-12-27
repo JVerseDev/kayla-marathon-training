@@ -1,0 +1,86 @@
+/* The Garden tab. Around the paper: Pocket tokens only. On the paper: the notebook's (design-system/notebook/tokens.css). */
+
+/* ---- The frame ---- */
+.garden-page { display: flex; flex-direction: column; gap: var(--pk-4); width: 100%; max-width: 732px; margin-inline: auto; }
+.garden-page > * { margin-block: 0; }
+.garden-page__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pk-2) var(--pk-3); }
+.garden-page__head > h2 { margin: 0; font: var(--pk-t-title-m); letter-spacing: 0; }
+.garden-page__news .grown, .garden-tally .grown { width: 40px; height: 40px; }
+.garden-page__news .pk-callout { align-items: center; }
+.garden-page__news .pk-callout > :first-child { margin: 0; }
+.garden-page__news b { font: var(--pk-t-title-s); }
+.garden-sofar { display: flex; flex-direction: column; gap: var(--pk-3); }
+.garden-sofar p { margin: 0; font: var(--pk-t-small); color: var(--pk-ink-2); }
+.garden-tally { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--pk-2); margin: 0; padding: 0; list-style: none; }
+.garden-tally li { display: flex; flex-direction: column; align-items: center; gap: var(--pk-1); min-width: 0; }
+.garden-tally b { font: var(--pk-t-title-m); }
+.garden-tally small { font: var(--pk-t-small); color: var(--pk-ink-2); }
+
+/* ---- Garden (notebook page) — everything sits on the --cell grid ----
+   Page = 10 cells wide on desktop (pad · wk · 7 days · pad), 9 on phones (wk · 7 days · pad). */
+.garden { --cell: min(72px, calc((100vw - 56px) / 10)); width: calc(var(--cell) * 10); max-width: calc(100% - 12px); margin: 0 0 0 12px; padding: 0 var(--cell) var(--cell); font-weight: 400; }
+.bed { display: flex; flex-direction: column; }
+.bed__row { position: relative; display: grid; grid-template-columns: repeat(8, var(--cell)); grid-auto-rows: var(--cell); }
+.bed__row.is-cur::before { content: ""; position: absolute; inset: 3px -3px 3px calc(var(--cell) - 3px); background: color-mix(in srgb, var(--nb-today) 12%, transparent); border-radius: 10px; pointer-events: none; }
+.bed__dow { display: grid; place-items: center; font-size: clamp(18px, calc(var(--cell) * 0.42), 28px); color: color-mix(in srgb, var(--ink) 55%, transparent); }
+.bed__margin { position: relative; border-right: 2px solid var(--paper-margin); }
+.bed__wk { position: absolute; top: 12%; right: 14%; font-size: clamp(14px, calc(var(--cell) * 0.36), 24px); color: color-mix(in srgb, var(--ink) 55%, transparent); }
+.bed__row--dow .bed__margin { font-size: clamp(14px, calc(var(--cell) * 0.32), 22px); }
+.bed__row.is-cur .bed__wk { color: var(--nb-today-line); }
+.bouquet { position: absolute; left: 4%; bottom: 2%; width: 62%; height: 62%; animation: nb-grow 800ms var(--nb-ease) both; }
+.plot { position: relative; border: 0; padding: 0; background: transparent; display: grid; place-items: center; border-radius: 6px; transition: background var(--nb-fast); color: var(--ink); }
+.plot:hover { background: color-mix(in srgb, var(--petal-yellow) 22%, transparent); }
+.plot .nb-flower { width: 96%; height: 96%; }
+.plot.is-race .nb-flower { width: 135%; height: 135%; z-index: 1; }
+.plot.is-today { background: color-mix(in srgb, var(--nb-today) 16%, transparent); }
+.garden__notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cell); padding-top: calc(var(--cell) * 0.5); }
+.note-block { display: flex; flex-direction: column; gap: 10px; color: var(--ink); text-align: left; }
+.note-block h3 { font-family: var(--font-hand); font-weight: 700; font-size: 30px; line-height: 1; border-bottom: 2px solid var(--paper-margin); padding-bottom: 4px; align-self: flex-start; }
+.note-line { font-size: 20px; font-weight: 500; line-height: 1.15; color: color-mix(in srgb, var(--ink) 70%, transparent); }
+.note-today { align-self: start; background: color-mix(in srgb, var(--paper) 70%, var(--petal-yellow)); border: 0; border-radius: 6px; padding: 12px 14px; transform: rotate(0.8deg); box-shadow: 0 2px 0 color-mix(in srgb, var(--ink) 10%, transparent); transition: transform var(--nb-fast); }
+.note-today:hover { transform: rotate(0deg) scale(1.01); }
+.note-today h3 { border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+.note-today__row { display: flex; align-items: center; gap: 12px; }
+.note-today__row b { display: block; font-weight: 800; font-size: 15px; }
+.note-today__row small { color: color-mix(in srgb, var(--ink) 60%, transparent); font-weight: 700; }
+.legend-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; }
+.legend-list li { display: flex; align-items: center; gap: 6px; font-size: 20px; }
+@media (max-width: 760px) {
+  /* 9 cells across: wk · 7 days · 1 pad (the spine sits on the left edge) */
+  .garden { --cell: calc((100vw - 32px - 12px) / 9); width: auto; max-width: none; padding: 0 var(--cell) var(--cell) 0; }
+  .garden__notes { grid-template-columns: 1fr; padding-left: calc(var(--cell) * 0.4); }
+  .note-block h3 { font-size: 26px; }
+  .note-line, .legend-list li { font-size: 17px; }
+}
+
+/* ---- Bouquet sticker (replay button) + celebration ---- */
+.bed__bouquet { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer; border-radius: 6px; }
+.bed__bouquet:hover { background: color-mix(in srgb, var(--petal-yellow) 22%, transparent); }
+.bed__bouquet .bouquet { left: 4%; bottom: 2%; }
+.plot.is-picked { opacity: 0.18; transition: opacity 400ms var(--nb-ease); }
+.plot { transition: background var(--nb-fast), opacity 400ms var(--nb-ease); }
+/* the celebrating week is lifted above the scrim, on its own strip of paper */
+.bed__row.is-lifted { z-index: 45; background-color: var(--paper); background-image: linear-gradient(to right, var(--paper-line) 1px, transparent 1px), linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px); background-size: var(--cell) var(--cell); background-position: -1px -1px; border-radius: 8px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--paper) 80%, transparent), var(--nb-shadow-lg); }
+.bq__scrim { position: fixed; inset: 0; z-index: 40; background: color-mix(in srgb, var(--ink) 38%, transparent); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.bq__center { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 16px; pointer-events: none; }
+.bq__stage { position: relative; flex: none; }
+.bq__bouquet, .bq__twinkles { position: absolute; inset: 0; }
+.bq__wrap { position: absolute; overflow: visible; }
+.bq__wrap--back { z-index: 1; }
+.bq__wrap--front { z-index: 20; }
+.bq__twinkles { z-index: 21; overflow: visible; pointer-events: none; }
+.bq__flower { position: absolute; will-change: transform; }
+.bq__flower .nb-flower { width: 100%; height: 100%; }
+.bq__confetti { position: absolute; width: 0; height: 0; z-index: 30; }
+.bq__petal { position: absolute; left: -8px; top: -8px; opacity: 0; }
+.bq__pop { position: relative; pointer-events: auto; width: min(360px, 100%); padding: 26px 22px 20px; border-radius: 8px; background-color: var(--paper); background-image: linear-gradient(to right, var(--paper-line) 1px, transparent 1px), linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px); background-size: 22px 22px; color: var(--ink); text-align: center; box-shadow: var(--nb-shadow-lg); display: flex; flex-direction: column; gap: 10px; transform: rotate(-0.6deg); animation: bq-pop 520ms cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.bq__tape { position: absolute; top: -12px; left: 50%; width: 96px; height: 24px; margin-left: -48px; background: var(--tape); transform: rotate(-3deg); border-radius: 2px; }
+/* It lies on paper, so it's drawn in ink, at night too. */
+.bq__x.pk-iconbtn { position: absolute; top: 4px; right: 4px; color: var(--ink); }
+.bq__home { font-size: 13px; font-weight: 700; line-height: 1.35; color: color-mix(in srgb, var(--ink) 80%, transparent); }
+.bq__title { font-size: 40px; line-height: 1; }
+.bq__line { font-size: 15px; line-height: 1.4; color: color-mix(in srgb, var(--ink) 80%, transparent); }
+.bq__line b { display: block; font-weight: 800; color: var(--ink); }
+.bq__next { font-size: 21px; font-weight: 500; color: color-mix(in srgb, var(--ink) 65%, transparent); }
+@keyframes bq-pop { 0% { opacity: 0; transform: translateY(24px) scale(0.6) rotate(-4deg); } 100% { opacity: 1; transform: translateY(0) scale(1) rotate(-0.6deg); } }
+@media (max-height: 700px) { .bq__stage { margin-bottom: -40px; } }

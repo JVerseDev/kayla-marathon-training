@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, TextField } from "../../design-system";
+import { Button, Chip, Field } from "../../design-system/pocket";
 import { speciesInfo } from "../../data/petCatalog";
 import { cleanName, isNamed, type PetRow } from "../../lib/pet";
 import { renamePet } from "../../state/pet";
@@ -19,12 +19,12 @@ export function NamePet({ pet, onNamed }: { pet: PetRow; onNamed: (name: string)
         onNamed(name);
       }}
     >
-      <TextField label={`Name your ${info.name.toLowerCase()}`} value={text} maxLength={16} placeholder={info.names[0]} autoComplete="off" enterKeyHint="done" onChange={(e) => setText(e.target.value)} />
-      <div className="chips">
+      <Field label={`Name your ${info.name.toLowerCase()}`} value={text} maxLength={16} placeholder={info.names[0]} autoComplete="off" enterKeyHint="done" onChange={(e) => setText(e.target.value)} />
+      <div className="pet-row">
         {info.names.map((n) => (
-          <button type="button" className="ds-chip" key={n} aria-pressed={n === name} onClick={() => setText(n)}>
+          <Chip key={n} selected={n === name} onClick={() => setText(n)}>
             {n}
-          </button>
+          </Chip>
         ))}
       </div>
       <Button type="submit" variant="primary" size="lg" block disabled={!name}>

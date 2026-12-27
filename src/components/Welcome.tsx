@@ -1,21 +1,21 @@
 import { EGG_CROP, PET_CROP, PixelSprite } from "../design-system";
+import { Tour, type TourPage } from "../design-system/pocket";
 import { PLAN } from "../lib/plan";
 import type { PetView } from "../state/pet";
 import { closeWelcome } from "../state/welcome";
 import { isNamed } from "../lib/pet";
-import { Guide, type GuidePage } from "./Guide";
 import { PetLineup } from "./pet/AdoptPet";
-import { lookOf } from "./pet/PetCards";
+import { lookOf } from "./pet/look";
 
 /** Five short pages about the app and the pet. Kayla's ends at choosing the pet, Jan's at joining it. */
-function pagesFor({ world, state }: PetView): GuidePage[] {
+function pagesFor({ world, state }: PetView): TourPage[] {
   const { athlete, partner, picksPet } = PLAN;
   const pet = world && state && !world.pet.departedAt ? world.pet : null;
   return [
     {
       title: `Hi ${athlete}!`,
       art: <PixelSprite look={{ species: "bunny", stage: "egg" }} scale={5} crop={EGG_CROP} />,
-      text: `Your workout for the day is always on the Today tab. And there's someone new: a pixel pet that you and ${partner} raise together. Find it in the middle of the bar.`,
+      text: `Your workout for the day is always on the Today tab. Route has the week, the calendar and the whole plan, and the ${athlete} tab has everything to look up. In the middle of the bar lives a pixel pet that you and ${partner} raise together.`,
     },
     pet
       ? {
@@ -41,6 +41,7 @@ function pagesFor({ world, state }: PetView): GuidePage[] {
         { icon: "flame", title: "Do your workout", text: "Log it on Today, like always." },
         { icon: "glow", title: "Take your rest day", text: "It counts by itself. Nothing to log." },
         { icon: "shoe", title: "Walk 10,000 steps", text: "Counts on any day, even without a workout." },
+        { icon: "ribbon", title: "Win ribbons", text: "Full weeks, long runs and races earn them. They buy the rarest things." },
       ],
       foot: "Steady beats perfect. A missed day never shrinks your pet.",
     },
@@ -48,11 +49,11 @@ function pagesFor({ world, state }: PetView): GuidePage[] {
       title: "Stop by every day",
       text: "A minute is plenty:",
       points: [
-        { icon: "kibble", title: "Feed it", text: "There's free kibble every day. Snacks cost coins." },
-        { icon: "heart", title: "Cuddle it", text: "Tap your pet. It never gets old." },
+        { icon: "kibble", title: "Feed and cuddle it", text: "There's free kibble every day. Tap your pet for a cuddle." },
+        { icon: "plate", title: "Fill the little plate", text: "Friends drop by for it, and leave coins behind." },
         { icon: "bag", title: "Going away?", text: "Book the pet sitter in the shop for a week." },
       ],
-      foot: "Careful: after about four days without food, it leaves for good.",
+      foot: "After about four days without food it goes to stay with a friend. Food and hugs bring it home.",
     },
     {
       title: "Set up your phone",
@@ -73,7 +74,7 @@ export function Welcome({ pet }: { pet: PetView }) {
     location.hash = "pet";
   };
   return (
-    <Guide
+    <Tour
       label="Welcome guide"
       pages={pagesFor(pet)}
       done={living ? `Visit ${isNamed(living) ? living.name : "the little one"}` : PLAN.picksPet ? "Choose the pet" : "Go to the Pet tab"}

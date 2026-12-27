@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Accordion, Button, Callout, Card, Icon, PixelItem, Sheet, Spinner, TextField } from "../../design-system";
+import { PixelItem } from "../../design-system";
+import { Button, Callout, Field, Fold, Loader, Panel, Pix, Sheet } from "../../design-system/pocket";
 import { DEMO } from "../../lib/mode";
 import { PLAN } from "../../lib/plan";
 import { joinHome } from "../../state/pet";
@@ -10,7 +11,7 @@ import { PUBLIC_KEY, RUN_SHORTCUT, SHORTCUT_LINK, SHORTCUT_NAME, STEPS_URL, getS
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
 const Problem = ({ children }: { children: ReactNode }) => (
-  <Callout tone="error" icon={<Icon.Info />}>
+  <Callout tone="error" icon={<Pix name="info" />}>
     {children}
   </Callout>
 );
@@ -20,10 +21,10 @@ function CopyRow({ label, value, hide }: { label: string; value: string; hide?: 
   return (
     <div className="pet-copy">
       <span>
-        <small className="t-muted">{label}</small>
+        <small>{label}</small>
         <code>{hide ? `${value.slice(0, 14)}…` : value}</code>
       </span>
-      <Button size="sm" variant="soft" onClick={() => (navigator.clipboard ? navigator.clipboard.writeText(value).then(() => setState("Copied"), () => setState("Hold to copy")) : setState("Hold to copy"))}>
+      <Button size="sm" variant="secondary" onClick={() => (navigator.clipboard ? navigator.clipboard.writeText(value).then(() => setState("Copied"), () => setState("Hold to copy")) : setState("Hold to copy"))}>
         {state || "Copy"}
       </Button>
     </div>
@@ -34,11 +35,11 @@ function CopyRow({ label, value, hide }: { label: string; value: string; hide?: 
 
 export function InviteCard({ code, name }: { code: string; name: string }) {
   return (
-    <Card size="lg" variant="tint">
-      <h2 className="h-card">Raise {name} together</h2>
-      <p className="t-secondary">On {PLAN.partner}'s phone, open the Pet tab, find “Have an invite code?” and type this in.</p>
+    <Panel variant="tint">
+      <h2 className="pk-panel__title">Raise {name} together</h2>
+      <p className="pk-second">On {PLAN.partner}'s phone, open the Pet tab, find “Have an invite code?” and type this in.</p>
       <CopyRow label="Invite code" value={code} />
-    </Card>
+    </Panel>
   );
 }
 
@@ -64,11 +65,11 @@ export function JoinCard({ leaving }: { leaving?: string }) {
     }
   };
   return (
-    <Card size="lg">
-      <h3 className="h-card">Have an invite code?</h3>
-      <p className="t-secondary">{leaving ? "Join the pet on the other phone instead of raising this one." : `Type the code from ${PLAN.partner}'s Pet tab.`}</p>
+    <Panel>
+      <h3 className="pk-panel__title">Have an invite code?</h3>
+      <p className="pk-second">{leaving ? "Join the pet on the other phone instead of raising this one." : `Type the code from ${PLAN.partner}'s Pet tab.`}</p>
       <form className="pet-inline" onSubmit={submit}>
-        <TextField
+        <Field
           label="Invite code"
           value={code}
           maxLength={6}
@@ -80,17 +81,17 @@ export function JoinCard({ leaving }: { leaving?: string }) {
             setSure(false);
           }}
         />
-        <Button type="submit" variant={sure ? "danger" : "soft"} loading={busy} disabled={code.trim().length < 6}>
+        <Button type="submit" variant={sure ? "danger" : "secondary"} loading={busy} disabled={code.trim().length < 6}>
           {sure ? "Yes, join" : "Join"}
         </Button>
       </form>
       {sure && (
-        <Callout tone="error" icon={<Icon.Info />}>
+        <Callout tone="error" icon={<Pix name="info" />}>
           {leaving} and everything you've earned here will be gone for good. Join the other pet?
         </Callout>
       )}
       {error && <Problem>{error}</Problem>}
-    </Card>
+    </Panel>
   );
 }
 
@@ -114,11 +115,11 @@ export function useStepKey() {
 }
 export const SyncSteps = ({ connected, onConnect }: { connected: boolean; onConnect: () => void }) =>
   connected ? (
-    <Button size="sm" variant="soft" icon={<PixelItem id="shoe" scale={1} />} onClick={() => (window.location.href = RUN_SHORTCUT)}>
+    <Button size="sm" variant="secondary" icon={<PixelItem id="shoe" scale={1} />} onClick={() => (window.location.href = RUN_SHORTCUT)}>
       Sync steps
     </Button>
   ) : (
-    <Button size="sm" variant="soft" icon={<PixelItem id="shoe" scale={1} />} onClick={onConnect}>
+    <Button size="sm" variant="secondary" icon={<PixelItem id="shoe" scale={1} />} onClick={onConnect}>
       Connect Apple Health
     </Button>
   );
@@ -144,50 +145,50 @@ export function HealthCard({ info, onOpen, onChanged }: { info: StepKey | null |
     }
   };
   return (
-    <Card size="lg">
-      <h3 className="h-card">Apple Health</h3>
-      <p className="t-secondary">
+    <Panel>
+      <h3 className="pk-panel__title">Apple Health</h3>
+      <p className="pk-second">
         {info?.lastUsedAt ? `Your steps arrive through the Shortcut on your phone. Last time: ${sinceText(info.lastUsedAt)}.` : info ? "Almost there. No steps have arrived yet." : "Send your daily steps to the pet automatically."}
       </p>
       {done && !info && (
-        <Callout icon={<Icon.Check />}>
+        <Callout icon={<Pix name="check" />}>
           <b>Step sync is reset.</b> In the Shortcuts app, delete the old {SHORTCUT_NAME} shortcut and its automation. Then connect again here.
         </Callout>
       )}
-      <Button variant="soft" block disabled={busy} onClick={onOpen}>
+      <Button variant="secondary" block disabled={busy} onClick={onOpen}>
         {info ? "Shortcut setup" : "Connect Apple Health"}
       </Button>
       {info && !sure && (
-        <Button variant="ghost" block onClick={() => setSure(true)}>
+        <Button variant="quiet" block onClick={() => setSure(true)}>
           Reset step sync
         </Button>
       )}
       {info && sure && (
         <>
-          <Callout icon={<Icon.Info />}>The Shortcut on your phone will stop working until you set it up again. Steps already saved stay. If today's number is wrong, fix it with “Edit steps” on the Pet tab.</Callout>
-          <div className="chips">
+          <Callout icon={<Pix name="info" />}>The Shortcut on your phone will stop working until you set it up again. Steps already saved stay. If today's number is wrong, fix it with “Edit steps” on the Pet tab.</Callout>
+          <div className="pet-row">
             <Button variant="danger" loading={busy} onClick={reset}>
               Yes, reset
             </Button>
-            <Button variant="ghost" disabled={busy} onClick={() => setSure(false)}>
+            <Button variant="quiet" disabled={busy} onClick={() => setSure(false)}>
               Cancel
             </Button>
           </div>
         </>
       )}
       {error && <Problem>{error}</Problem>}
-    </Card>
+    </Panel>
   );
 }
 
 /** One part of the recipe. Steps are numbered straight through all the parts, so `from` is the first number. */
 const Part = ({ title, from, children }: { title: string; from: number; children: ReactNode }) => (
-  <Card size="lg">
-    <h3 className="h-card">{title}</h3>
+  <Panel>
+    <h3 className="pk-panel__title">{title}</h3>
     <ol className="pet-steps" start={from}>
       {children}
     </ol>
-  </Card>
+  </Panel>
 );
 
 const Automate = ({ from }: { from: number }) => (
@@ -211,7 +212,7 @@ const Automate = ({ from }: { from: number }) => (
 function ShortcutGuide({ secret }: { secret?: string }) {
   return (
     <>
-      <p className="t-secondary">Switch between this screen and the Shortcuts app as you go. Some words may look a little different on your iPhone.</p>
+      <p className="pk-second">Switch between this screen and the Shortcuts app as you go. Some words may look a little different on your iPhone.</p>
       <Part title="Create the Shortcut" from={1}>
         <li>
           Open the <b>Shortcuts</b> app and tap <b>+</b> at the top right.
@@ -262,7 +263,7 @@ function ShortcutGuide({ secret }: { secret?: string }) {
         </li>
         <li>
           Tap <b>Add new field</b>, then <b>Text</b>. On the left type <b>p_key</b>. On the right paste your private key.
-          {secret ? <CopyRow label="Private key" value={secret} hide /> : <p className="t-muted">Your key was shown only once. If you didn't save it in the Shortcut, tap “Make a new key” above.</p>}
+          {secret ? <CopyRow label="Private key" value={secret} hide /> : <p className="pk-second">Your key was shown only once. If you didn't save it in the Shortcut, tap “Make a new key” above.</p>}
         </li>
         <li>
           Tap <b>Add new field</b>, then <b>Text</b> again. On the left type <b>p_today</b>. Tap the right side, choose <b>Select Variable</b> above the keyboard, and tap the <b>Sum</b> result. It should turn into a colored bubble.
@@ -285,7 +286,7 @@ function ShortcutGuide({ secret }: { secret?: string }) {
 }
 
 const HealthHelp = () => (
-  <Accordion title="Something not right?" subtitle="Common fixes">
+  <Fold title="Something not right?" label="Common fixes">
     <ul className="pet-steps">
       <li>
         <b>“Key is no longer valid”:</b> making a new key turns off the old one. Paste the newest key next to p_key.
@@ -303,7 +304,7 @@ const HealthHelp = () => (
         <b>Want to start over?</b> Tap the pet's name, then “Reset step sync”.
       </li>
     </ul>
-  </Accordion>
+  </Fold>
 );
 
 export function HealthSheet({ open, onClose, info, onChanged }: { open: boolean; onClose: () => void; info: StepKey | null | undefined; onChanged: () => void }) {
@@ -327,10 +328,10 @@ export function HealthSheet({ open, onClose, info, onChanged }: { open: boolean;
     }
   };
   return (
-    <Sheet open={open} onClose={onClose} eyebrow="Apple Health" label="Connect Apple Health">
-      <p className="t-secondary">Your iPhone's Shortcuts app can read your steps and send them to the pet. Only the step count is sent. Set it up once, on the phone that counts your steps.</p>
+    <Sheet open={open} onClose={onClose} eyebrow="Apple Health" title="Connect Apple Health">
+      <p className="pk-second">Your iPhone's Shortcuts app can read your steps and send them to the pet. Only the step count is sent. Set it up once, on the phone that counts your steps.</p>
       {info?.lastUsedAt && (
-        <Callout icon={<Icon.Check />}>
+        <Callout icon={<Pix name="check" />}>
           <b>Connected.</b> Last steps arrived {sinceText(info.lastUsedAt)}.
         </Callout>
       )}
@@ -339,29 +340,29 @@ export function HealthSheet({ open, onClose, info, onChanged }: { open: boolean;
           <Button variant="primary" size="lg" block loading={busy} onClick={make}>
             {info ? "Make a new key" : "Start"}
           </Button>
-          {info && <p className="t-muted">A new key replaces the old one, so the Shortcut on your phone will need it too.</p>}
+          {info && <p className="pk-second">A new key replaces the old one, so the Shortcut on your phone will need it too.</p>}
           {info && !SHORTCUT_LINK && (
-            <Accordion title="Show the setup steps" subtitle="Every tap in the Shortcuts app">
+            <Fold title="Show the setup steps" label="Every tap in the Shortcuts app">
               <ShortcutGuide />
-            </Accordion>
+            </Fold>
           )}
         </>
       ) : (
         <>
-          <Card size="lg">
-            <h3 className="h-card">Your private key</h3>
-            <p className="t-secondary">Shown only this once, so keep this screen open until you're done. It can add steps for you and do nothing else.</p>
+          <Panel>
+            <h3 className="pk-panel__title">Your private key</h3>
+            <p className="pk-second">Shown only this once, so keep this screen open until you're done. It can add steps for you and do nothing else.</p>
             <CopyRow label="Private key" value={key} hide />
-          </Card>
+          </Panel>
           {SHORTCUT_LINK ? (
             <>
-              <Card size="lg">
-                <h3 className="h-card">Get the Shortcut</h3>
-                <p className="t-secondary">Copy the key first. When you add the Shortcut it asks for the key: paste it in.</p>
-                <a className="ds-btn ds-btn--primary ds-btn--block" href={SHORTCUT_LINK} target="_blank" rel="noreferrer">
+              <Panel>
+                <h3 className="pk-panel__title">Get the Shortcut</h3>
+                <p className="pk-second">Copy the key first. When you add the Shortcut it asks for the key: paste it in.</p>
+                <a className="pk-btn pk-btn--primary pk-btn--block" href={SHORTCUT_LINK} target="_blank" rel="noreferrer">
                   Add the Shortcut
                 </a>
-              </Card>
+              </Panel>
               <Automate from={1} />
             </>
           ) : (
@@ -408,25 +409,25 @@ export function RemindersCard() {
     }
   };
   return (
-    <Card size="lg">
-      <h3 className="h-card">Reminders</h3>
-      {state === null ? <Spinner size={20} label="Checking reminders" /> : <p className="t-secondary">{PUSH_TEXT[state]}</p>}
+    <Panel>
+      <h3 className="pk-panel__title">Reminders</h3>
+      {state === null ? <Loader label="Checking reminders" /> : <p className="pk-second">{PUSH_TEXT[state]}</p>}
       {state === "off" && (
         <Button variant="primary" block loading={busy === "switch"} onClick={() => run("switch", async () => setState(await enablePush()))}>
           Turn on reminders
         </Button>
       )}
       {state === "on" && (
-        <div className="chips">
-          <Button variant="soft" loading={busy === "test"} disabled={!!busy} onClick={() => run("test", async () => setSent((await testPush(), true)))}>
+        <div className="pet-row">
+          <Button variant="secondary" loading={busy === "test"} disabled={!!busy} onClick={() => run("test", async () => setSent((await testPush(), true)))}>
             {sent ? "Sent!" : "Send a test"}
           </Button>
-          <Button variant="ghost" loading={busy === "switch"} disabled={!!busy} onClick={() => run("switch", async () => setState(await disablePush()))}>
+          <Button variant="quiet" loading={busy === "switch"} disabled={!!busy} onClick={() => run("switch", async () => setState(await disablePush()))}>
             Turn off
           </Button>
         </div>
       )}
       {error && <Problem>{error}</Problem>}
-    </Card>
+    </Panel>
   );
 }

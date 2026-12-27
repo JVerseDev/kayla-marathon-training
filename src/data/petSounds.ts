@@ -12,13 +12,17 @@ import type { Air, Part, Tone, Voice } from "../lib/synth";
 
 export type PetSound =
   // answers to something you do
-  | "voice" | "hush" | "knock" | "eat" | "yum" | "nope" | "bath" | "gift" | "buy" | "wear" | "takeOff" | "bell" | "home" | "named"
+  | "voice" | "hush" | "knock" | "eat" | "yum" | "nope" | "bath" | "gift" | "buy" | "wear" | "takeOff" | "bell" | "home" | "named" | "plate" | "meet" | "peel" | "quest" | "gate" | "gather" | "party"
+  // a friend from the road says hello
+  | FriendSound
   // scenes
   | "hatching" | "growing" | "tune" | "bye"
   // by itself
   | "yawn" | "stretch" | "hiccup" | "sigh" | "tummy" | "tap";
+/** One small voice for each road friend and rare guest (ids in petFriends.ts). Neighbors have their animal's. */
+export type FriendSound = `f-${"parrot" | "slug" | "elk" | "seal" | "raccoon" | "bear" | "hummingbird" | "quail" | "pelican" | "monarch" | "karl" | "duck" | "owl" | "tortoise" | "otter" | "mayor" | "horang" | "kkachi" | "hana" | "baek" | "nacho" | "pooh"}`;
 /** What a mini-game's rules may ask for (`cue` in lib/games/core.ts). */
-export type GameSound = "treat" | "roll" | "oops" | "end" | "best" | "hop" | "plop" | "perfect" | "wind" | "throw" | "catch" | "step" | "solved" | "move";
+export type GameSound = "treat" | "roll" | "oops" | "end" | "best" | "hop" | "plop" | "perfect" | "wind" | "throw" | "catch" | "step" | "solved" | "move" | "count" | "star" | "light";
 export type SoundId = PetSound | GameSound;
 /** Who is making it. */
 export interface Who {
@@ -166,6 +170,14 @@ export const SOUNDS: Record<SoundId, Sound> = {
   bath: { level: LOUD.answer - 1, vary: 0.04, takes: 2, parts: () => [...POPS.map(([t, hz], i) => bubble(t, hz, 0.55 + (i % 3) * 0.15)), ...SHAKES.map((at, i): Air => ({ at, len: 0.14, air: [500, 2600], swell: true, vol: 1 - i * 0.11 })), bubble(2.5, 900, 0.3)] },
   gift: { level: LOUD.answer, vary: NOTES, parts: () => [{ len: 0.08, hz: [280, 640], wave: "sine" }, { len: 0.03, air: [500, 1700], vol: 0.6 }, ...run(0.2, 0.08, [3, 4, 5, 6, 7], 0.17, { wave: "chip", vol: 0.7 })] },
   buy: { level: LOUD.answer - 2, vary: NOTES, parts: () => [{ len: 0.09, hz: note(4), wave: "chip" }, { at: 0.075, len: 0.28, hz: note(6), wave: "chip" }] },
+  // A little china, then the food.
+  plate: { level: LOUD.answer - 3, vary: NOTES, parts: () => [{ hz: note(7), len: 0.12, wave: "sine" }, { at: 0.09, hz: note(5), len: 0.2, wave: "sine", vol: 0.6 }, { at: 0.2, len: 0.05, air: [350, 1100], vol: 0.5 }] },
+  // Paper coming off its sheet, then a thumb pressing it flat.
+  peel: { level: LOUD.answer - 3, vary: 0.04, parts: () => [{ len: 0.2, air: [900, 3600], swell: true, vol: 0.55 }, { at: 0.24, len: 0.09, hz: [420, 210], wave: "round" }, { at: 0.34, len: 0.22, hz: note(6), wave: "chip", vol: 0.5 }] },
+  // Done, together: two notes and the one above them.
+  quest: { level: LOUD.answer - 1, vary: NOTES, parts: () => [...run(0, 0.1, [2, 2, 5], 0.16, { wave: "chip", vol: 0.7 }), { at: 0.2, len: 0.34, hz: note(3), wave: "sine", vol: 0.5 }] },
+  // Someone new: four notes that go up and stay there.
+  meet: { level: LOUD.scene, vary: NOTES, parts: () => run(0, 0.13, [2, 4, 5, 7], 0.26, { wave: "chip", vol: 0.7 }) },
   wear: { level: LOUD.answer - 4, vary: 0.04, parts: () => [{ len: 0.09, hz: [380, 760], wave: "sine" }] },
   takeOff: { level: LOUD.answer - 4, vary: 0.04, parts: () => [{ len: 0.09, hz: [700, 390], wave: "sine" }] },
   bell: { level: LOUD.answer - 2, vary: NOTES, parts: () => [{ len: 0.7, hz: note(5) }, { len: 0.5, hz: note(8), vol: 0.35 }, { at: 0.16, len: 0.7, hz: note(5), vol: 0.7 }] },
@@ -186,6 +198,67 @@ export const SOUNDS: Record<SoundId, Sound> = {
   tune: { level: LOUD.scene + 1, parts: () => [...PHRASE.map(([b, n, len]): Tone => ({ at: b * BEAT, len, hz: note(n), wave: "chip" })), ...PHRASE.slice(3).map(([b, n, len]): Tone => ({ at: b * BEAT, len, hz: note(n - 2), vol: 0.35 })), { at: 3 * BEAT, len: 0.6, hz: note(-5), vol: 0.45 }, { at: 7 * BEAT, len: 1, hz: note(-5), vol: 0.45 }] },
   /** A music box, running down. */
   bye: { level: LOUD.scene - 3, parts: () => [[0, 2], [0.34, 3], [0.68, 5], [1.2, 4], [1.56, 3], [2.1, 2], [2.5, 1], [3.05, 0]].map(([at, n]): Tone => ({ at, len: 0.95, hz: note(n) })) },
+
+  // Hel-lo!
+  "f-parrot": { level: LOUD.answer, vary: 0.04, takes: 2, parts: () => [{ say: [620, 900, 760], len: 0.1, mouth: [[650, 1500], [900, 1700]], breath: 0.1 }, { at: 0.14, say: [700, 1120, 640], len: 0.16, mouth: [[800, 1700], [620, 1200]], breath: 0.1 }] },
+  // Slowly, very slowly.
+  "f-slug": { level: LOUD.answer - 2, vary: 0.05, parts: () => [{ hz: [300, 380, 350, 440], len: 0.7, wave: "sine", hold: true }, { at: 0.5, hz: [600, 760], len: 0.12, wave: "sine", vol: 0.3 }] },
+  // A bugle, from far away.
+  "f-elk": { level: LOUD.answer - 1, vary: 0.04, parts: () => [{ say: [330, 520, 700, 690, 420], len: 0.55, mouth: [[400, 1000], [600, 1300], [420, 1000]], breath: 0.06 }] },
+  // Arf, arf!
+  "f-seal": { level: LOUD.answer, vary: 0.05, takes: 2, parts: () => [{ say: [360, 460, 330], len: 0.12, mouth: [[520, 1100], [760, 1250], [520, 1000]], breath: 0.14 }, { at: 0.18, say: [380, 490, 320], len: 0.14, mouth: [[520, 1100], [780, 1250], [500, 1000]], breath: 0.14 }] },
+  // Three quick chitters.
+  "f-raccoon": { level: LOUD.answer - 1, vary: 0.05, takes: 2, parts: () => [0, 0.08, 0.16, 0.26].map((at, i): Voice => ({ at, say: [560 + i * 40, 700 + i * 40, 540], len: 0.065, mouth: [[600, 1500], [820, 1600]], breath: 0.1 })) },
+  // A small bear, being big.
+  "f-bear": { level: LOUD.answer, vary: 0.05, parts: () => [{ say: [240, 320, 290, 220], len: 0.38, mouth: [[380, 900], [640, 1100], [420, 900]], snort: 0.25, breath: 0.08 }] },
+  // Everything at once.
+  "f-hummingbird": { level: LOUD.answer - 3, vary: 0.05, parts: () => [0, 0.05, 0.1, 0.17, 0.22].map((at, i): Tone => ({ at, hz: [1150 + (i % 3) * 170, 1500 + (i % 2) * 160], len: 0.045, wave: "sine" })) },
+  // Chi-CA-go.
+  "f-quail": { level: LOUD.answer - 1, vary: 0.04, parts: () => [{ hz: [520, 600], len: 0.08, wave: "sine" }, { at: 0.12, hz: [760, 960, 820], len: 0.17, wave: "sine", hold: true }, { at: 0.33, hz: [600, 500], len: 0.12, wave: "sine", vol: 0.8 }] },
+  // From the bottom of the beak.
+  "f-pelican": { level: LOUD.answer, vary: 0.05, parts: () => [{ say: [260, 300, 230], len: 0.2, mouth: [[420, 800], [560, 950], [360, 760]], snort: 0.4 }, { at: 0.24, hz: [420, 800], len: 0.09, wave: "sine", vol: 0.4 }] },
+  // Wings, and a tiny bell.
+  "f-monarch": { level: LOUD.answer - 3, vary: NOTES, parts: () => [...run(0, 0.09, [7, 9, 8, 10], 0.22, { vol: 0.8 })] },
+  // A foghorn, but a shy one.
+  "f-karl": { level: LOUD.answer - 1, vary: 0.04, parts: () => [{ hz: [262, 294, 262], len: 0.7, wave: "sine", hold: true }, { at: 0.06, hz: [524, 588, 524], len: 0.6, wave: "sine", hold: true, vol: 0.35 }] },
+  // Quack, quack!
+  "f-duck": { level: LOUD.answer, vary: 0.05, takes: 2, parts: () => [{ say: [420, 520, 360], len: 0.11, mouth: [[600, 1300], [880, 1600], [560, 1200]], snort: 0.35, breath: 0.12 }, { at: 0.17, say: [440, 540, 350], len: 0.13, mouth: [[600, 1300], [900, 1600], [540, 1200]], snort: 0.35, breath: 0.12 }] },
+  // Hoo, hoo-hoo.
+  "f-owl": { level: LOUD.answer - 1, vary: 0.03, parts: () => [{ hz: [360, 400, 370], len: 0.2, wave: "sine", hold: true }, { at: 0.28, hz: [390, 410], len: 0.09, wave: "sine" }, { at: 0.4, hz: [400, 350], len: 0.27, wave: "sine", hold: true }] },
+  // One slow note, then another. No hurry.
+  "f-tortoise": { level: LOUD.answer - 2, vary: 0.04, parts: () => [{ hz: [330, 350], len: 0.26, wave: "sine" }, { at: 0.34, hz: [392, 370], len: 0.33, wave: "sine" }] },
+  // A whistle through whiskers, and a clam.
+  "f-otter": { level: LOUD.answer - 1, vary: 0.05, takes: 2, parts: () => [{ say: [620, 880, 700], len: 0.12, mouth: [[620, 1500], [820, 1700]], breath: 0.1 }, { at: 0.18, hz: [900, 760], len: 0.05, wave: "sine", vol: 0.6 }, { at: 0.26, hz: [900, 760], len: 0.05, wave: "sine", vol: 0.6 }] },
+  // Ahem. ARF.
+  "f-mayor": { level: LOUD.answer, vary: 0.04, takes: 2, parts: () => [{ say: [250, 280, 240], len: 0.12, mouth: [[420, 900], [520, 1000]], breath: 0.2, vol: 0.7 }, { at: 0.24, say: [300, 420, 270], len: 0.24, mouth: [[480, 950], [760, 1200], [460, 900]], breath: 0.12 }] },
+  // A very small royal roar.
+  "f-horang": { level: LOUD.answer - 1, vary: 0.03, takes: 2, parts: () => [{ say: [210, 330, 230], len: 0.32, mouth: [[420, 900], [740, 1150], [430, 850]], breath: 0.18 }] },
+  // Two clicks of the beak, and a word about the soup.
+  "f-kkachi": { level: LOUD.answer - 1, vary: 0.05, takes: 2, parts: () => [...knock(0, 1180, 0.7), ...knock(0.08, 1320, 0.7), { at: 0.18, say: [620, 860, 700], len: 0.13, mouth: [[620, 1500], [900, 1900]], breath: 0.1 }] },
+  // A quick yip, and an innocent one after it.
+  "f-hana": { level: LOUD.answer - 1, vary: 0.05, takes: 2, parts: () => [{ say: [620, 940, 700], len: 0.09, mouth: [[600, 1500], [880, 1800]], breath: 0.1 }, { at: 0.15, say: [560, 720], len: 0.14, mouth: [[460, 1300], [620, 1600]], breath: 0.1, vol: 0.7 }] },
+  // Three polite notes, one for each language.
+  "f-baek": { level: LOUD.answer - 1, vary: 0.03, parts: () => [{ say: [400, 440], len: 0.09, mouth: [[430, 1050], [520, 1200]], breath: 0.1 }, { at: 0.14, say: [450, 480], len: 0.09, mouth: [[450, 1150], [540, 1250]], breath: 0.1 }, { at: 0.28, say: [520, 420], len: 0.17, mouth: [[560, 1250], [420, 1000]], breath: 0.1 }] },
+  // Wheek! The bell for round one.
+  "f-nacho": { level: LOUD.answer - 1, vary: 0.05, takes: 2, parts: () => [{ say: [480, 820, 1050], len: 0.18, mouth: [[480, 1400], [800, 2000]], breath: 0.1 }, { at: 0.24, hz: note(6), len: 0.26, vol: 0.6 }, { at: 0.36, hz: note(6), len: 0.3, vol: 0.5 }] },
+  // Hm. Hm-hmm.
+  "f-pooh": { level: LOUD.answer - 1, vary: 0.03, parts: () => [{ say: [250, 265], len: 0.13, mouth: [[320, 800], [360, 850]], breath: 0.08 }, { at: 0.2, say: [265, 330, 290], len: 0.3, mouth: [[330, 800], [420, 950], [340, 820]], breath: 0.08 }] },
+  // The latch, then the hinge.
+  gate: { level: LOUD.answer - 2, vary: 0.04, parts: () => [...knock(0, 760), ...knock(0.07, 620, 0.8), { at: 0.16, hz: [420, 560, 500], len: 0.22, wave: "sine", vol: 0.5 }, { at: 0.34, hz: note(5), len: 0.3 }] },
+  /** Everybody is here. */
+  gather: { level: LOUD.scene, parts: () => [...run(0, 0.13, [0, 2, 3, 5, 4, 5, 7], 0.24, { wave: "chip" }), { at: 0.39, len: 0.5, hz: note(0), vol: 0.45 }, { at: 0.78, len: 0.8, hz: note(2), vol: 0.45 }] },
+
+  /** One long breath, the candles go out one by one, then a small brass band that hasn't practiced. */
+  party: {
+    level: LOUD.scene + 1,
+    parts: () => [
+      { len: 0.42, air: [500, 2200], swell: true, vol: 0.7 },
+      ...[0.3, 0.4, 0.5].map((at): Air => ({ at, len: 0.05, air: [900, 2600], vol: 0.5 })),
+      ...run(0.72, 0.13, [0, 2, 3, 3, 5, 4, 5, 7], 0.24, { wave: "chip" }),
+      ...run(0.98, 0.26, [-5, -2, 0], 0.4, { vol: 0.45 }),
+      { at: 1.63, len: 0.9, hz: note(5), vol: 0.4 },
+    ],
+  },
 
   yawn: { level: LOUD.own, vary: 0.05, parts: (who) => say(who, { at: 0.51, say: [290, 400, 330, 190], len: 1, mouth: [[330, 900], [720, 1150], [760, 1150], [380, 850]], breath: 0.3 }) },
   stretch: { level: LOUD.own, vary: 0.05, parts: (who) => say(who, { at: 0.4, say: [260, 370, 240], len: 0.62, mouth: [[300, 900], [420, 1000], [300, 900]], breath: 0.2 }) },
@@ -211,6 +284,12 @@ export const SOUNDS: Record<SoundId, Sound> = {
   /** Climbs with how good the throw was. */
   catch: { level: LOUD.game, vary: NOTES, parts: () => [{ len: 0.05, hz: [420, 640], wave: "sine", vol: 0.8 }, { at: 0.05, len: 0.24, hz: note(0) }] },
   solved: { level: LOUD.game + 1, vary: NOTES, parts: () => run(0, 0.08, [2, 3, 5, 7], 0.24) },
+  /** Ready, set, go: the last one is higher and rings longer. */
+  count: { level: LOUD.game - 1, parts: () => [{ len: 0.16, hz: note(0), wave: "chip" }] },
+  /** One note higher for each star. */
+  star: { level: LOUD.game, vary: NOTES, parts: () => [{ len: 0.1, hz: note(3) }, { at: 0.06, len: 0.34, hz: note(5) }] },
+  /** A lamp warms up, then rings. */
+  light: { level: LOUD.game + 1, vary: NOTES, parts: () => [{ len: 0.05, air: [900, 2600], vol: 0.5 }, { at: 0.05, len: 0.05, air: [900, 2600], vol: 0.4 }, ...run(0.12, 0.07, [3, 5, 8], 0.22)] },
   /** Copycat: hop, spin, bow and shake are C, E, G and the next C (`move` plays at that pitch). */
   move: { level: LOUD.game + 1, parts: () => [{ len: 0.3, hz: note(0), wave: "chip" }] },
 };
@@ -229,6 +308,8 @@ export const GAME_SOUNDS: Record<GameId, GameSound[]> = {
 /** How many times higher than written a sound plays at this step. */
 export function stepUp(id: SoundId, step = 0): number {
   if (id === "move") return note([0, 2, 3, 5][step]) / note(0);
+  if (id === "count") return note(step < 2 ? 0 : 5) / note(0);
+  if (id === "star") return note(Math.max(0, step - 1)) / note(0);
   return id === "treat" || id === "step" || id === "perfect" || id === "catch" ? climb(step) / note(0) : 1;
 }
 

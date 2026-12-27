@@ -1,13 +1,14 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./design-system";
+import "./design-system/pocket";
 import "./app.css";
-import "./pet.css";
 import { Boot } from "./components/Boot";
 import App from "./App";
 import { DEMO, PLAYGROUND } from "./lib/mode";
 import { setPlan } from "./lib/plan";
-import { loadDemo } from "./state/log";
+import { loadDemo, profileStore } from "./state/log";
+import { paintShell } from "./state/look";
 import { loadPet } from "./state/pet";
 import { petStore } from "./state/petStore";
 import { openPlayground } from "./state/playground";
@@ -19,6 +20,8 @@ if (DEMO) loadDemo();
 // Development only: /demo/?plan=napa27 previews the other plan. The public demo is always the SF plan.
 if (DEMO && import.meta.env.DEV) setPlan(new URLSearchParams(location.search).get("plan"));
 if (DEMO) void loadPet();
+// The shell color goes on before anything is drawn, from this device's last pick (the demo's own save in the demo).
+paintShell(profileStore.get().shell);
 if (PLAYGROUND) openPlayground(!petStore.get().boost);
 // Development only: /demo/?sprites shows every pet, pose and accessory.
 const gallery = import.meta.env.DEV && DEMO && new URLSearchParams(location.search).has("sprites");

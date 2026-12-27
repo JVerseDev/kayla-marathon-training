@@ -17,6 +17,28 @@ const fence = (h: number) =>
       p.patch(p.or(p.rect(1, y, 3, 4), p.rect(7, y, 3, 4), p.rect(13, y, 2, 4)), "red");
     }
   });
+/** A slim tree, `h` tall, to throw over. */
+const poplar = (h: number) =>
+  art(18, h + 2, (p) => {
+    p.part(p.rect(7, h - 10, 3.9, 11), "bark", { shade: false });
+    p.part(p.or(p.ell(8.5, h * 0.44, 6.6, h * 0.4), p.ell(8.5, h * 0.62, 7.4, h * 0.24)), "green", { depth: 2 });
+    for (let y = 8; y < h - 12; y += 7) p.patch(p.ell(y % 2 ? 6 : 11, y, 2.4, 1.6), "green-2");
+    p.dots([[6, 6], [5, 13], [6, 20]], "white");
+  });
+/** A print you can only leave one way: 0 right, 1 down, 2 left, 3 up. */
+const way = (turn: number) =>
+  art(12, 12, (p) => {
+    const at = (x: number, y: number): [number, number] => (turn === 0 ? [x, y] : turn === 1 ? [11 - y, x] : turn === 2 ? [11 - x, y] : [y, 11 - x]);
+    const m = (x0: number, y0: number, x1: number, y1: number) => {
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) p.dot(...at(x, y), "teal-2");
+    };
+    m(1, 4, 6, 7);
+    for (let k = 0; k < 5; k++) m(6 + k, 1 + k, 6 + k, 10 - k);
+  });
+const paw = (key: string) =>
+  art(12, 12, (p) => {
+    p.patch(p.or(p.ell(6, 8, 3, 2.4), p.ell(2.2, 5.2, 1.1, 1.4), p.ell(4.6, 2.8, 1.1, 1.4), p.ell(7.6, 2.8, 1.1, 1.4), p.ell(10, 5.2, 1.1, 1.4)), key);
+  });
 const leaf = (p: Painter, x: number, y: number, r: number) => p.patch(p.ell(x, y, r, r * 0.7), "green-2");
 
 export const GAME_ART = {
@@ -77,8 +99,24 @@ export const GAME_ART = {
     p.part(p.or(p.ell(8, 10, 6.6, 5), p.ell(12, 8, 4.4, 5)), "coal-1", { shade: "coal", depth: 2 });
     p.dots([[6, 7], [7, 7], [11, 5]], "white-2");
   }),
-  print: art(12, 12, (p) => {
-    p.patch(p.or(p.ell(6, 8, 3, 2.4), p.ell(2.2, 5.2, 1.1, 1.4), p.ell(4.6, 2.8, 1.1, 1.4), p.ell(7.6, 2.8, 1.1, 1.4), p.ell(10, 5.2, 1.1, 1.4)), "bark");
+  print: paw("bark"),
+  /** Blown nearly away: nobody has to step on it. */
+  printFaint: paw("sand-2"),
+  printGold: paw("gold-2"),
+  way0: way(0),
+  way1: way(1),
+  way2: way(2),
+  way3: way(3),
+  tree30: poplar(30),
+  tree34: poplar(34),
+  tree38: poplar(38),
+  tree42: poplar(42),
+  /** A paper bag, folded shut. */
+  bag: art(18, 20, (p) => {
+    p.part(p.rect(3, 5, 12, 13), "straw", { depth: 2 });
+    p.part(p.rect(2, 2, 14, 4), "straw", { shade: false });
+    p.hline(3, 6, 12, "straw-2");
+    p.dots([[6, 11], [9, 10], [11, 12], [8, 14], [9, 13]], "straw-2");
   }),
   flag: art(14, 20, (p) => {
     p.part(p.rect(3, 2, 1.9, 17), "bark", { shade: false });

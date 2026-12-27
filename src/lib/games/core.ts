@@ -51,7 +51,21 @@ export interface Pop {
 
 export type Cue = [sound: GameSound, step?: number];
 
+/** What the week brings (lib/arcade.ts decides). */
+export type Twist = "plain" | "wind" | "gold" | "night";
+/** How a round is set up. The layout itself comes from the seed. */
+export interface Setup {
+  /** Lights on the machine, 1 to 5: how hard it is. */
+  light: number;
+  twist: Twist;
+}
+export const PLAIN: Setup = { light: 1, twist: "plain" };
+
 export interface Base {
+  light: number;
+  twist: Twist;
+  /** The game's own feat is done: one of the day's stars. */
+  feat: boolean;
   /** Seconds played. */
   t: number;
   treats: number;
@@ -67,16 +81,19 @@ export interface Base {
   /** The line under the game. */
   hint: string;
 }
-export const base = (hint: string): Base => ({ t: 0, treats: 0, hearts: HEARTS, over: false, streak: 0, safeTill: 0, pops: [], cues: [], hint });
+export const base = (hint: string, { light, twist }: Setup): Base => ({ light, twist, feat: false, t: 0, treats: 0, hearts: HEARTS, over: false, streak: 0, safeTill: 0, pops: [], cues: [], hint });
 
 export interface Game<S extends Base> {
-  start: (seed: string) => S;
+  start: (seed: string, setup?: Setup) => S;
   step: (s: S, input: Input) => void;
 }
 
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 /** From `a` to `b` as `t` goes 0 → 1, and no further. */
 export const ramp = (a: number, b: number, t: number) => a + (b - a) * clamp(t, 0, 1);
+
+/** From the first light to the last, evenly. */
+export const byLight = (s: { light: number }, one: number, five: number) => ramp(one, five, (s.light - 1) / 4);
 
 /** Dice that roll the same on every phone. */
 export function dice(seed: string) {

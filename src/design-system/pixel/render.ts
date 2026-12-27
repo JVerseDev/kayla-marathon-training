@@ -1,8 +1,15 @@
-import { petFrames, type PetLook } from "./compose";
+import { drawPet, petFrames, type PetLook } from "./compose";
+import { friendFrames, type FriendAnim } from "./friends";
 import { drawItem } from "./items";
-import type { AnimId } from "./motion";
-import type { Painter } from "./painter";
-import { drawRoom, type RoomLayer, type RoomLook } from "./room";
+import { NEIGHBOR_LOOK } from "./neighbors";
+import { moveOf, type AnimId } from "./motion";
+import { Painter } from "./painter";
+import { decorFrames, drawTile } from "./decor";
+import { drawHome, type RoomLayer, type RoomLook } from "./home";
+import { drawBed, drawCloud, drawFog, drawYardGround, drawYardSky, yardLayoutOf } from "./yard";
+import { drawFlower, FLOWER } from "./flowers";
+import type { Species } from "../notebook/Flower";
+import { drawSticker } from "./stickers";
 
 /** Turns painted grids into images. Colors come from the `--px-*` tokens; every image is drawn once and cached. */
 
@@ -69,11 +76,55 @@ export function petSheet(look: PetLook, anim: AnimId) {
   const { ms, frames } = petFrames(look, anim);
   return { canvas: toCanvas(frames), w: frames[0].w, h: frames[0].h, n: frames.length, ms };
 }
+/** The same for someone who visits. `move`: what a neighbor does, since it has a pet's body and knows all its moves. */
+export function friendSheet(id: string, anim: FriendAnim, move?: AnimId) {
+  const look = NEIGHBOR_LOOK[id];
+  if (look) return petSheet({ stage: "adult", ...look }, move ?? AS_PET[anim]);
+  const { ms, frames } = friendFrames(id, anim);
+  return { canvas: toCanvas(frames), w: frames[0].w, h: frames[0].h, n: frames.length, ms };
+}
 export const itemCanvas = (id: string) => toCanvas([drawItem(id)]);
 
 export const petStrip = (look: PetLook, anim: AnimId) => strip(JSON.stringify([look, anim]), () => petFrames(look, anim));
+/** The pet standing still: one picture, for a shelf full of outfits. */
+export const petStill = (look: PetLook) => strip("still:" + JSON.stringify(look), () => ({ ms: 0, frames: [drawPet(look, moveOf(look, "idle").frames[0])] }));
 export const itemStrip = (id: string) => strip("item:" + id, () => ({ ms: 0, frames: [drawItem(id)] }));
-export const roomStrip = (w: number, h: number, look: RoomLook) => strip("room:" + JSON.stringify([w, h, look]), () => ({ ms: 0, frames: [drawRoom(w, h, look)] }));
-/** A moving piece of the room. The same view outside is the same strip in any room. */
-export const layerStrip = (l: RoomLayer, look: RoomLook, h: number) => strip("layer:" + JSON.stringify([l.id, h, look.night, look.weather]), () => ({ ms: l.ms, frames: l.frames() }));
+/** A neighbor does what a pet does; these are the closest to a road friend's five loops. */
+const AS_PET: Record<FriendAnim, AnimId> = { stand: "idle", walk: "walk", play: "happy", rest: "nap", wave: "happy" };
+/** Anyone who visits. `move`: what a neighbor does with this very thing, since it has a pet's body and knows all its moves. */
+/** `hat`: on a birthday. */
+export function guestStrip(id: string, anim: FriendAnim, move?: AnimId, hat = false): Strip {
+  const look = NEIGHBOR_LOOK[id];
+  if (look) return petStrip({ stage: "adult", ...look, wear: hat ? { ...look.wear, head: "party" } : look.wear }, (anim === "play" && move) || AS_PET[anim]);
+  return strip(`friend:${id}:${anim}:${hat}`, () => friendFrames(id, anim, hat));
+}
+/** One guest standing still: for the Guest Book. */
+export const guestStill = (id: string): Strip => {
+  const look = NEIGHBOR_LOOK[id];
+  return look ? petStill({ stage: "adult", ...look }) : strip("friend:" + id, () => ({ ms: 0, frames: [friendFrames(id, "stand").frames[0]] }));
+};
+/** The room without its pieces: wall, floor, window and shelf. */
+export const homeStrip = (w: number, h: number, wallpaper: string, floor: string, look: RoomLook) =>
+  strip(`home:${w}:${h}:${wallpaper}:${floor}:${look.night}:${look.weather}`, () => ({ ms: 0, frames: [drawHome(w, h, wallpaper, floor, look)] }));
+/* The yard, in two pictures so the clouds can pass between them, and its flowers, clouds and fog. */
+export const yardSkyStrip = (w: number, h: number, look: RoomLook) => strip(`yardsky:${w}:${h}:${look.night}:${look.weather}`, () => ({ ms: 0, frames: [drawYardSky(w, h, look)] }));
+export const yardStrip = (w: number, h: number, look: RoomLook, race: "napa" | "sf" | "race" | undefined, open: boolean) => strip(`yard:${w}:${h}:${look.night}:${race}:${open}`, () => ({ ms: 0, frames: [drawYardGround(w, h, look, race, open)] }));
+export const bedStrip = (w: number, h: number, flowers: Array<{ kind: Species; gold: boolean } | null>) => strip(`bed:${w}:${h}:${flowers.map((f) => (f ? f.kind[0] + f.kind[1] + (f.gold ? "*" : "") : "-")).join("")}`, () => ({ ms: 0, frames: [drawBed(yardLayoutOf(w, h), flowers)] }));
+export const flowerStrip = (kind: Species, gold: boolean) => strip(`flower:${kind}:${gold}`, () => {
+  const p = new Painter(FLOWER.w, FLOWER.h);
+  drawFlower(p, kind, gold);
+  return { ms: 0, frames: [p] };
+});
+export const cloudStrip = (i: number, look: RoomLook) => strip(`cloud:${i}:${look.night}`, () => ({ ms: 0, frames: [drawCloud(i, look)] }));
+export const fogStrip = (w: number, look: RoomLook, i: number) => strip(`fog:${w}:${i}:${look.night}`, () => ({ ms: 0, frames: [drawFog(w, look, i)] }));
+/** One piece of the room. `w`: how wide a string of lights hangs. */
+export const decorStrip = (id: string, w = 60) => strip(`decor:${id}:${w}`, () => decorFrames(id, w));
+/** A piece as it shows in a tray: wallpaper and floors as a swatch. */
+export const tileStrip = (id: string) => strip("tile:" + id, () => ({ ms: 0, frames: [drawTile(id)] }));
+/** A moving piece of the room. `key` says what it depends on: the same view outside is the same strip in any room. */
+export const layerStrip = (l: RoomLayer, key: string) => strip(`layer:${l.id}:${key}`, () => ({ ms: l.ms, frames: l.frames() }));
 export const customStrip = (key: string, ms: number, make: () => Painter[]) => strip(key, () => ({ ms, frames: make() }));
+/** One moment of a movement, standing still: a trick on the pet's page. */
+export const poseStill = (look: PetLook, anim: AnimId, at: number) => strip(`pose:${at}:${JSON.stringify([look, anim])}`, () => ({ ms: 0, frames: [drawPet(look, moveOf(look, anim).frames[at])] }));
+/** A sticker with this pet on it. `metal`: 1 bronze, 2 silver, 3 gold. */
+export const stickerStill = (id: string, look: PetLook, metal: number) => strip(`sticker:${id}:${metal}:${JSON.stringify(look)}`, () => ({ ms: 0, frames: [drawSticker(id, look, metal)] }));

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, CATEGORY, Callout, Icon, PixelItem, SaveStatus, Sheet, Spinner, TextField } from "../design-system";
+import { PixelItem } from "../design-system";
+import { Button, Callout, CommentBubble, FeedEntry as Entry, Field, Loader, Panel, Pix, SaveLight, Sheet, catColor } from "../design-system/pocket";
 import { addDays, fmtDate, fmtShort, iso, parseISO } from "../lib/dates";
 import { DEMO } from "../lib/mode";
 import { COMMENT_MAX, type Comment, type Feed, type FeedEntry } from "../lib/feed";
@@ -7,7 +8,9 @@ import { addComment, highFive, removeComment } from "../state/feed";
 import { loadPet, myId, type PetView } from "../state/pet";
 import { markFeedSeen } from "../state/seenFeed";
 import { isIdle, retryAll, useSaveStatus } from "../state/sync";
+import { BirthdayLine } from "./Birthdays";
 import { SyncIndicator } from "./SyncIndicator";
+import { PetFace } from "./pet/PetTab";
 
 interface Props {
   open: boolean;
@@ -21,7 +24,7 @@ interface Props {
 /** The bell's sheet: what you two finished and how the pet is doing, with high-fives and comments. */
 export function FeedSheet({ open, onClose, ...rest }: Props) {
   return (
-    <Sheet open={open} onClose={onClose} eyebrow="Activity" label="Activity" actions={<SyncIndicator />}>
+    <Sheet open={open} onClose={onClose} title="Activity" actions={<SyncIndicator />}>
       <FeedBody onClose={onClose} {...rest} />
     </Sheet>
   );
@@ -43,14 +46,14 @@ function FeedBody({ onClose, pet, feed, news }: Omit<Props, "open">) {
   const { status, error } = pet.data;
   if (status === "loading")
     return (
-      <p className="feed-empty">
-        <Spinner label="Loading" />
-      </p>
+      <div className="feed-empty">
+        <Loader label="Loading" />
+      </div>
     );
   if (status === "error")
     return (
       <>
-        <Callout tone="error" icon={<Icon.Info />}>
+        <Callout tone="error" icon={<Pix name="info" />}>
           {error ?? "Couldn't load this. Try again."}
         </Callout>
         <Button onClick={() => void loadPet()}>Try again</Button>
@@ -59,9 +62,10 @@ function FeedBody({ onClose, pet, feed, news }: Omit<Props, "open">) {
   if (!feed)
     return (
       <div className="feed-empty">
+        <PixelItem id="hand" scale={3} />
         <b>Nothing here yet</b>
-        <p className="t-secondary">{DEMO ? "Finished workouts and pet news show up here once you have a pet." : "This is where you two can cheer each other on. It starts once there's a pet you share."}</p>
-        <Button variant="soft" onClick={() => (onClose(), (location.hash = "#pet"))}>
+        <p>{DEMO ? "Finished workouts and pet news show up here once you have a pet." : "This is where you two can cheer each other on. It starts once there's a pet you share."}</p>
+        <Button variant="primary" onClick={() => (onClose(), (location.hash = "#pet"))}>
           Go to the Pet tab
         </Button>
       </div>
@@ -71,29 +75,33 @@ function FeedBody({ onClose, pet, feed, news }: Omit<Props, "open">) {
   const days = [...new Set(feed.entries.map((e) => e.day))];
   return (
     <>
+      <BirthdayLine />
       {feed.care && (
         <a className="feed-care" href="#pet" onClick={onClose}>
           <PixelItem id="tummy" scale={2} />
           <span>{feed.care.text}</span>
-          <Icon.Next />
+          <Pix name="next" />
         </a>
       )}
       {!days.length && (
         <div className="feed-empty">
+          <PixelItem id="hand" scale={3} />
           <b>All quiet</b>
-          <p className="t-secondary">Finished workouts and pet news show up here.</p>
+          <p>Finished workouts and pet news show up here.</p>
         </div>
       )}
       {days.map((day) => (
         <section key={day} className="feed-day">
-          <h3 className="t-eyebrow">{dayLabel(day, pet.today)}</h3>
-          <ul>
-            {feed.entries
-              .filter((e) => e.day === day)
-              .map((e) => (
-                <Entry key={e.id} entry={e} today={pet.today} fresh={fresh} name={name} writing={writing === e.id} onWrite={(on) => setWriting(on ? e.id : null)} />
-              ))}
-          </ul>
+          <h3 className="pk-label">{dayLabel(day, pet.today)}</h3>
+          <Panel size="sm" as="div">
+            <ul className="pk-entries">
+              {feed.entries
+                .filter((e) => e.day === day)
+                .map((e) => (
+                  <One key={e.id} entry={e} pet={pet} fresh={fresh} name={name} writing={writing === e.id} onWrite={(on) => setWriting(on ? e.id : null)} />
+                ))}
+            </ul>
+          </Panel>
         </section>
       ))}
     </>
@@ -102,62 +110,57 @@ function FeedBody({ onClose, pet, feed, news }: Omit<Props, "open">) {
 
 const dayLabel = (day: string, today: string) => (day === today ? "Today" : day === iso(addDays(parseISO(today), -1)) ? "Yesterday" : fmtDate(parseISO(day)));
 
-function Badge({ entry: e }: { entry: FeedEntry }) {
-  const pixel = { egg: "heart", grown: "glow", left: "bag" }[e.kind as "egg" | "grown" | "left"];
-  if (pixel)
-    return (
-      <span className="feed-badge">
-        <PixelItem id={pixel} scale={1} />
-      </span>
-    );
-  const cat = e.cat && CATEGORY[e.cat];
-  return (
-    <span className="feed-badge" style={cat && { background: cat.soft, color: cat.ink }}>
-      {e.kind === "race" ? <Icon.Flag /> : e.kind === "week" ? <Icon.Calendar /> : e.kind === "steps" ? <PixelItem id="shoe" scale={1} /> : <Icon.Check />}
-    </span>
-  );
+/** A stamp in the workout's color; the pet's own face for its news. */
+function markOf(e: FeedEntry, pet: PetView) {
+  if (e.kind === "birthday") return { mark: <Pix name="cake" />, color: "var(--pk-new)" };
+  if (e.kind === "race") return { mark: <Pix name="flag" />, color: catColor("race").dot };
+  if (e.kind === "week") return { mark: <Pix name="calendar" />, color: "var(--pk-shell)" };
+  if (e.kind === "steps") return { mark: <PixelItem id="shoe" scale={1} />, color: "var(--pk-shell-soft)" };
+  if (e.kind === "workout") return { mark: <Pix name="check" />, color: e.cat ? catColor(e.cat).dot : "var(--pk-shell)" };
+  return { mark: <PetFace view={pet} /> };
 }
 
-function Entry({ entry: e, today, fresh, name, writing, onWrite }: { entry: FeedEntry; today: string; fresh: Set<string>; name: (id: string) => string; writing: boolean; onWrite: (on: boolean) => void }) {
+function One({ entry: e, pet, fresh, name, writing, onWrite }: { entry: FeedEntry; pet: PetView; fresh: Set<string>; name: (id: string) => string; writing: boolean; onWrite: (on: boolean) => void }) {
   const me = myId()!;
+  const [clapped, setClapped] = useState(0);
   const given = e.fives.includes(me);
   return (
-    <li className="feed-item" data-new={fresh.has(e.id) || undefined}>
-      <Badge entry={e} />
-      <div>
-        <b>
-          {e.text}
-          {fresh.has(e.id) && <span className="sr-only"> (new)</span>}
-        </b>
-        {e.detail && <small className="t-secondary">{e.detail}</small>}
-        {e.fives.length > 0 && (
-          <small className="feed-fives">
+    <Entry
+      {...markOf(e, pet)}
+      title={e.text}
+      detail={e.detail}
+      fresh={fresh.has(e.id)}
+      clapped={clapped}
+      fives={
+        e.fives.length > 0 && (
+          <>
             <PixelItem id="hand" scale={1} /> High-five from {e.fives.map((id) => (id === me ? "you" : name(id))).join(" and ")}
-          </small>
-        )}
-        {e.comments.length > 0 && (
-          <ul className="feed-comments">
-            {e.comments.map((c) => (
-              <Said key={c.id} comment={c} who={name(c.by)} mine={c.by === me} today={today} fresh={fresh.has(c.id)} />
-            ))}
-          </ul>
-        )}
-        {writing ? (
-          <CommentForm entry={e} onDone={() => onWrite(false)} />
-        ) : (
-          <div className="feed-actions">
-            {e.who !== me && !given && (
-              <Button size="sm" variant="soft" onClick={() => highFive(e)}>
-                High-five
-              </Button>
-            )}
-            <Button size="sm" variant="ghost" onClick={() => onWrite(true)}>
-              Comment
+          </>
+        )
+      }
+    >
+      {e.comments.length > 0 && (
+        <ul className="pk-comments">
+          {e.comments.map((c) => (
+            <Said key={c.id} comment={c} who={name(c.by)} mine={c.by === me} today={pet.today} fresh={fresh.has(c.id)} />
+          ))}
+        </ul>
+      )}
+      {writing ? (
+        <CommentForm entry={e} onDone={() => onWrite(false)} />
+      ) : (
+        <div className="feed-actions">
+          {e.who !== me && !given && (
+            <Button size="sm" icon={<Pix name="clap" />} onClick={() => (highFive(e), setClapped(clapped + 1))}>
+              High-five
             </Button>
-          </div>
-        )}
-      </div>
-    </li>
+          )}
+          <Button size="sm" variant="quiet" onClick={() => onWrite(true)}>
+            Comment
+          </Button>
+        </div>
+      )}
+    </Entry>
   );
 }
 
@@ -165,18 +168,23 @@ function Said({ comment: c, who, mine, today, fresh }: { comment: Comment; who: 
   const { state } = useSaveStatus(`petev:${c.id}`);
   const when = c.day === today ? new Date(c.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : fmtShort(parseISO(c.day));
   return (
-    <li data-new={fresh || undefined}>
-      <span>
-        <b>{who}</b> <small className="t-muted">{when}</small>
-      </span>
-      <p>{c.text}</p>
-      {mine && (
-        <Button size="sm" variant="ghost" aria-label={`Remove your comment: ${c.text}`} onClick={() => removeComment(c.id)}>
-          Remove
-        </Button>
-      )}
-      {(state === "error" || state === "offline") && <SaveStatus state={state} onRetry={retryAll} />}
-    </li>
+    <CommentBubble
+      mine={mine}
+      fresh={fresh}
+      foot={
+        <>
+          {who} · {when}
+          {mine && (
+            <button type="button" className="feed-remove" aria-label={`Remove your comment: ${c.text}`} onClick={() => removeComment(c.id)}>
+              Remove
+            </button>
+          )}
+          {(state === "error" || state === "offline") && <SaveLight state={state} onRetry={retryAll} />}
+        </>
+      }
+    >
+      {c.text}
+    </CommentBubble>
   );
 }
 
@@ -190,12 +198,12 @@ function CommentForm({ entry, onDone }: { entry: FeedEntry; onDone: () => void }
   };
   return (
     <form className="feed-form" onSubmit={submit}>
-      <TextField label="Your comment" value={text} maxLength={COMMENT_MAX} autoFocus autoComplete="off" enterKeyHint="send" onChange={(e) => setText(e.target.value)} />
+      <Field label="Your comment" value={text} maxLength={COMMENT_MAX} autoFocus autoComplete="off" enterKeyHint="send" onChange={(e) => setText(e.target.value)} />
       <div className="feed-actions">
-        <Button size="sm" variant="primary" type="submit" disabled={!text.trim()}>
+        <Button size="sm" variant="primary" type="submit" icon={<Pix name="send" />} disabled={!text.trim()}>
           Send
         </Button>
-        <Button size="sm" variant="ghost" onClick={onDone}>
+        <Button size="sm" variant="quiet" onClick={onDone}>
           Cancel
         </Button>
       </div>

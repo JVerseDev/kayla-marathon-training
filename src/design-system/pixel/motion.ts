@@ -19,6 +19,10 @@ export type AnimId =
   // moments
   | "look" | "curious" | "yawn" | "hiccup" | "tumble" | "pounce" | "ball" | "chase" | "stretch" | "scratch" | "shake" | "window"
   | "warmup" | "sidebend" | "victory" | "proud" | "tailwag" | "laze" | "glance" | "sigh" | "tummy" | "twitch" | "signature"
+  // with its toys (which toy, where it stands and how often: data/petToys.ts)
+  | "leap" | "peek" | "bat" | "yarn" | "splash" | "pit" | "sniff" | "jog" | "admire" | "nap"
+  // its tricks: what they're called and when it learns them is in data/petGoals.ts
+  | "wave" | "twirl" | "bow" | "dance" | "dead" | "moonwalk"
   // eggs
   | "wiggle" | "hop" | "tap" | "hatching";
 
@@ -56,6 +60,14 @@ const SPLASH: Prop[] = [{ id: "drops", x: 2, y: 14 }, { id: "drops2", x: 37, y: 
 const SPLASH2: Prop[] = [{ id: "drops2", x: 0, y: 19 }, { id: "drops", x: 38, y: 15 }, { id: "drops2", x: 4, y: 9 }, { id: "drops2", x: 36, y: 26 }];
 const HIC: Frame = { y: -2, squash: -1, eyes: "wow", mouth: "none", prop: { id: "hic", x: -4, y: -4, on: "head" } };
 const HIC2: Frame = { y: -1, squash: -1, eyes: "wow", mouth: "none" };
+/** Balls in the air over the ball pit. */
+const PIT: Prop[] = [{ id: "pit", x: -4, y: 12 }, { id: "pit2", x: 38, y: 14 }];
+const PIT2: Prop[] = [{ id: "pit2", x: -5, y: 6 }, { id: "pit", x: 39, y: 8 }];
+const PIT3: Prop[] = [{ id: "pit", x: -5, y: 17 }, { id: "pit2", x: 39, y: 19 }];
+/** Its own toy on the move: `places` as in `path`. Lying still, it shows its first picture, the one from the room. */
+const roll = (id: "toyball" | "yarn", places: Array<[number, number]>, pose: Frame): Frame[] => {
+  return places.map(([x, y], i) => ({ ...pose, prop: { id: (x === 35 && y === 33) || i % 2 ? id : (`${id}2` as const), x, y } }));
+};
 /** Something moving past, one place per frame, while the pet keeps `pose`. */
 const path = (id: "ball" | "fly", places: Array<[number, number]>, pose: Frame): Frame[] => places.map(([x, y], i) => ({ ...pose, prop: { id: id === "fly" && i % 2 ? "fly2" : id, x, y } }));
 /** Perfect calm, with a bird at (x, y) from the top of the head. */
@@ -138,7 +150,7 @@ const MOVES: Record<Exclude<AnimId, "idle" | "sleep" | "walk" | "signature">, Mo
   // Leans into your hand.
   cuddle: { ms: 150, frames: [{ eyes: "happy", low: 1 }, { eyes: "happy", low: 1, tilt: 1, lean: 1 }, { eyes: "happy", low: 1, tilt: 1, lean: 2, wag: 1 }, { eyes: "happy", low: 1, tilt: 1, lean: 2 }, { eyes: "happy", low: 1, tilt: 1, lean: 1, wag: 1 }, { eyes: "happy", low: 1 }, { eyes: "happy", low: 1, wag: 1 }, { eyes: "happy", low: 1, tilt: -1, lean: -1 }, { eyes: "happy", low: 1, tilt: -1, lean: -1, wag: 1 }] },
   spin: { ms: 85, frames: [{ squash: 1, ...HAPPY }, ...times(2, [{ ...HAPPY, y: -2, flip: 1 }, { ...HAPPY, y: -3, flip: 0.6 }, { ...HAPPY, y: -3, flip: 0.3 }, { ...HAPPY, y: -3, flip: -0.6 }, { ...HAPPY, y: -2, flip: -1 }, { ...HAPPY, y: -2, flip: -0.6 }, { ...HAPPY, y: -2, flip: 0.3 }, { ...HAPPY, y: -1, flip: 0.6 }]), { ...HAPPY, squash: 2 }, HAPPY] },
-  // 14 ticks = 2.1 s, in time with the falling food (`pet-eat`).
+  // 14 ticks = 2.1 s, as long as the food in the bowl takes to go (`home-eaten`).
   eat: {
     ms: 150,
     frames: [
@@ -227,10 +239,103 @@ const MOVES: Record<Exclude<AnimId, "idle" | "sleep" | "walk" | "signature">, Mo
   // Something is waiting over there, on the right.
   glance: { ms: 170, frames: mix(16, at([1], { turn: 2 }, 6), at([8], { tilt: 1, turn: 2, eyes: "wow" }, 6), at([5], BLINK), at([9, 11, 13], { wag: 1 }), at([3], { ear: 1 }, 2)) },
 
+  /** One jump, in or out of something. It lands in the time it takes to play. */
+  leap: { ms: 70, right: true, frames: [{ turn: -2, squash: 2 }, { turn: -2, y: -3, squash: -2, eyes: "happy", step: 1 }, { turn: -2, y: -6, squash: -2, eyes: "happy", step: 1, ear: 1 }, { turn: -2, y: -7, squash: -1, eyes: "happy", step: 2, ear: 1 }, { turn: -2, y: -4, eyes: "happy", ear: 1 }, { turn: -2, squash: 2 }] },
+  // In a box: ducks down, waits… and there it is again.
+  peek: {
+    ms: 130,
+    frames: [HAPPY, { low: 2 }, { low: 4, eyes: "wow", mouth: "none" }, ...hold(5, { low: 5, eyes: "wow", mouth: "none", ear: 1 }), { low: 5, eyes: "wow", mouth: "none", turn: -2 }, { low: 5, eyes: "wow", mouth: "none", turn: -2 }, { low: 5, eyes: "wow", mouth: "none", turn: 2 }, { low: 5, eyes: "wow", mouth: "none", turn: 2 }, ...hold(3, { low: 5, eyes: "wow", mouth: "none" }), { ...HAPPY, y: -3, squash: -2, left: 3, right: 3, ear: 1 }, { ...HAPPY, y: -1, squash: -1, left: 3, right: 3 }, { ...HAPPY, left: 3, right: 3, wag: 1 }, { ...HAPPY, left: 3, right: 3 }, HAPPY, { eyes: "happy", wag: 1 }, { eyes: "happy" }, { ...BLINK }, {}],
+  },
+  // Its own ball: up, over, and back to where it lay.
+  bat: {
+    ms: 95,
+    frames: [
+      ...roll("toyball", [[35, 33], [35, 33], [35, 33]], { turn: 2, eyes: "wow" }),
+      ...roll("toyball", [[35, 33], [35, 33]], { turn: 2, low: 1, eyes: "wow" }),
+      ...roll("toyball", [[35, 28], [34, 12]], { turn: 2, right: 1, wag: 1, squash: 1 }),
+      ...roll("toyball", [[30, -2], [24, -12], [17, -15], [9, -12]], { head: -1, eyes: "wow", wag: 1 }),
+      ...roll("toyball", [[2, -2], [-3, 14], [-4, 33], [-4, 27], [-4, 33], [-4, 33]], { turn: -2, eyes: "wow" }),
+      ...roll("toyball", [[-4, 26], [-2, 10]], { turn: -2, left: 1, wag: 1, squash: 1 }),
+      ...roll("toyball", [[3, -4], [10, -13], [17, -15], [25, -11]], { head: -1, eyes: "wow", wag: 1 }),
+      ...roll("toyball", [[31, 0], [35, 16], [35, 33], [35, 28], [35, 33], [35, 33]], { turn: 2, eyes: "wow" }),
+      ...roll("toyball", [[35, 33], [35, 33], [35, 33]], HAPPY),
+    ],
+  },
+  // Yarn rolls past, and has to be caught.
+  yarn: {
+    ms: 105,
+    frames: [
+      ...roll("yarn", [[35, 33], [35, 33], [35, 33]], { turn: 2, low: 1, eyes: "wow" }),
+      ...roll("yarn", [[35, 33], [33, 33]], { turn: 2, low: 1, right: 1, wag: 1 }),
+      ...roll("yarn", [[27, 33], [20, 33], [13, 33], [6, 33], [1, 33], [-3, 33], [-5, 33]], { eyes: "wow", y: -2, squash: -1, ear: 1 }),
+      ...roll("yarn", [[-5, 33], [-5, 33], [-5, 33], [-5, 33]], { turn: -2, low: 4, eyes: "wow", mouth: "none", wag: 2 }),
+      ...roll("yarn", [[-5, 33], [-4, 33]], { turn: -2, y: -4, squash: -2, left: 1, eyes: "wow", mouth: "open" }),
+      ...roll("yarn", [[0, 33], [6, 33], [13, 33], [20, 33], [26, 33], [31, 33], [34, 33], [35, 33]], { ...HAPPY, squash: 1, wag: 1 }),
+      ...roll("yarn", [[35, 33], [35, 33], [35, 33]], { turn: 2, eyes: "happy" }),
+    ],
+  },
+  // Up to its tummy in the pool.
+  splash: {
+    ms: 120,
+    frames: [{ ...HAPPY, squash: 2 }, ...times(3, [{ ...HAPPY, y: -2, squash: -1, left: 3, right: 3, prop: SPLASH }, { ...HAPPY, squash: 1, left: 3, right: 3, prop: SPLASH2 }, { ...HAPPY, left: 1, right: 1 }]), ...hold(4, { eyes: "happy", low: 1 }), { eyes: "happy", low: 1, wag: 1 }, { eyes: "happy", low: 1, tilt: 1 }, { eyes: "happy", low: 1, tilt: 1, wag: 1 }, ...times(2, [{ ...HAPPY, y: -2, squash: -1, left: 3, right: 3, prop: SPLASH }, { ...HAPPY, squash: 1, left: 3, right: 3, prop: SPLASH2 }]), HAPPY, { eyes: "happy" }, {}],
+  },
+  // Under, and up again in a shower of balls.
+  pit: {
+    ms: 120,
+    frames: [{ ...HAPPY, squash: 2 }, { eyes: "happy", low: 3 }, ...hold(4, { eyes: "happy", low: 5, mouth: "none" }), { eyes: "happy", low: 5, mouth: "none", hip: 1 }, { eyes: "happy", low: 5, mouth: "none", hip: -1 }, { ...HAPPY, y: -5, squash: -2, left: 3, right: 3, ear: 1, prop: PIT }, { ...HAPPY, y: -4, squash: -1, left: 3, right: 3, ear: 1, prop: PIT2 }, { ...HAPPY, squash: 1, left: 3, right: 3, prop: PIT3 }, ...times(3, [{ ...HAPPY, lean: 1, hip: 1, left: 3, wag: 1 }, { ...HAPPY, lean: -1, hip: -1, right: 3 }] as Frame[]), HAPPY, { eyes: "happy" }, {}],
+  },
+  // Something smells good, on the right.
+  sniff: { ms: 130, frames: [{ turn: 2 }, { turn: 2, low: 2 }, ...times(4, [{ turn: 2, low: 3, head: 1, lean: 2, nose: 1, mouth: "none" }, { turn: 2, low: 3, head: 1, lean: 1, mouth: "none" }] as Frame[]), { turn: 2, low: 1, eyes: "happy", puff: 2 }, { turn: 2, low: 1, eyes: "happy", puff: 2, wag: 1 }, { eyes: "happy", puff: 1 }, { eyes: "happy", wag: 1 }, { eyes: "happy" }, {}] },
+  // On the treadmill.
+  jog: { ms: 85, right: true, frames: times(5, [{ turn: -2, step: 1, y: -2, squash: -1, wag: 1, ear: 1 }, { turn: -2, step: 1, y: -1, wag: 1 }, { turn: -2, squash: 1 }, { turn: -2, step: 2, y: -2, squash: -1, wag: 1, ear: 1 }, { turn: -2, step: 2, y: -1, wag: 1 }, { turn: -2, squash: 1 }]) },
+  // Looks up at something nice, on the right.
+  admire: { ms: 190, frames: mix(16, at([1], { turn: 2 }, 13), at([3], { turn: 2, head: -1, eyes: "wow" }, 4), at([8], { turn: 2, tilt: 1, eyes: "happy" }, 6), at([2, 7], BLINK), at([9, 11, 13], { wag: 1 }), at([4], { ear: 1 }, 2)) },
+  // A few winks on something soft.
+  nap: { ms: 420, frames: [{ low: 2, eyes: "happy" }, { low: 4, ...BLINK }, ...times(3, [CURLED, { ...CURLED, puff: 1 }, { ...CURLED, puff: 2, head: 1 }, { ...CURLED, puff: 1 }]), { ...CURLED, ear: 1 }, { low: 3, ...BLINK }, { low: 1, eyes: "happy" }] },
+
   sigh: { ms: 260, frames: [{ ...SAD, head: 1 }, { ...SAD, puff: 2, squash: -1 }, { ...SAD, puff: 2, squash: -1 }, { eyes: "sleep", mouth: "none", squash: 1, prop: { id: "puff", x: 31, y: 32 } }, { eyes: "sleep", mouth: "none", squash: 2, prop: { id: "puff2", x: 34, y: 29 } }, { ...SAD, head: 2 }, { ...SAD, head: 2 }, { ...SAD, head: 1 }] },
   tummy: { ms: 200, frames: [{ ...SAD, head: 1 }, { ...SAD, head: 2 }, { ...SAD, head: 2, hip: 1, prop: RUMBLE }, { ...SAD, head: 2, hip: -1, prop: RUMBLE }, { ...SAD, head: 2, hip: 1, prop: RUMBLE }, { ...SAD, head: 2 }, { eyes: "wow", mouth: "none", turn: 2 }, { eyes: "wow", mouth: "none", turn: 2 }, { eyes: "sad", mouth: "open", turn: 2 }, { eyes: "sad", mouth: "open", turn: 2 }, { ...SAD, head: 1 }] },
   // In its sleep.
   twitch: { ms: 240, frames: [CURLED, { ...CURLED, ear: 1 }, CURLED, { ...CURLED, ear: 1 }, { ...CURLED, puff: 1 }, { ...CURLED, puff: 1, wag: 1 }, { ...CURLED, puff: 1 }, CURLED] },
+
+  /* ---- tricks ---- */
+
+  // Hello! A paw goes up, and swings.
+  wave: { ms: 125, frames: [{ squash: 1 }, { ...HAPPY, right: 1 }, { ...HAPPY, right: 3, squash: -1 }, ...times(4, [{ ...HAPPY, right: 4, tilt: 1, squash: -1 }, { ...HAPPY, right: 4, tilt: 1, squash: -1, wag: 1 }, { ...HAPPY, right: 3, squash: -1 }, { ...HAPPY, right: 3, squash: -1, wag: 1 }] as Frame[]), { ...HAPPY, right: 1 }, { eyes: "happy", squash: 1 }, {}] },
+  // The real thing: down, three turns in the air, and it sticks the landing.
+  twirl: {
+    ms: 65,
+    frames: [
+      { low: 1, ...BLINK }, { low: 2, eyes: "wow", mouth: "none" }, { low: 3, eyes: "wow", mouth: "none", wag: 1 }, { low: 3, eyes: "wow", mouth: "none", wag: 2 }, { low: 2, eyes: "wow", mouth: "none", wag: 1 }, { ...HAPPY, y: -1, squash: -1 },
+      ...[-3, -5, -6, -6, -5, -3].flatMap((y, i): Frame[] => (i % 2 ? [{ ...HAPPY, y, squash: -2, flip: -1 }, { ...HAPPY, y, squash: -2, flip: -0.6 }, { ...HAPPY, y, squash: -2, flip: 0.3 }, { ...HAPPY, y, squash: -2, flip: 0.6 }] : [{ ...HAPPY, y, squash: -2, flip: 1 }, { ...HAPPY, y, squash: -2, flip: 0.6 }, { ...HAPPY, y, squash: -2, flip: 0.3 }, { ...HAPPY, y, squash: -2, flip: -0.6 }])),
+      { ...HAPPY, y: -1 }, ...hold(2, { ...HAPPY, squash: 3 }), { ...HAPPY, squash: 1, left: 1, right: 1 }, ...hold(8, { ...HAPPY, squash: -1, left: 3, right: 3 }), { ...HAPPY, squash: -1, left: 3, right: 3, ...glint(8, 0, true) }, ...hold(3, { ...HAPPY, squash: -1, left: 3, right: 3 }), { ...HAPPY, left: 1, right: 1 }, HAPPY,
+    ],
+  },
+  // Thank you, thank you. One paw out, nose to the floor, tail in the air.
+  bow: { ms: 150, frames: [{ squash: -1 }, { squash: -1, eyes: "happy", right: 1 }, { eyes: "happy", right: 1, low: 2, wag: 1 }, { ...BLINK, right: 1, low: 4, head: 1, wag: 2 }, ...hold(5, { eyes: "sleep", right: 1, low: 5, head: 2, wag: 2 }), { eyes: "sleep", right: 1, low: 5, head: 2, wag: 1 }, { eyes: "sleep", right: 1, low: 5, head: 2, wag: 2 }, { ...BLINK, right: 1, low: 3, head: 1, wag: 1 }, { eyes: "happy", low: 1 }, { ...HAPPY, squash: -1, wag: 1 }, { ...HAPPY, squash: -1 }, { eyes: "happy" }, {}] },
+  // Side, side, up, up. Four beats, twice, and a last pose.
+  dance: {
+    ms: 115,
+    frames: [
+      ...times(2, [
+        { ...HAPPY, hip: -1, lean: 1, tilt: 1, squash: 1, left: 1 }, { ...HAPPY, hip: -2, lean: 2, tilt: 1, left: 3 }, { ...HAPPY, hip: -1, lean: 1, tilt: 1, squash: 1, left: 1, wag: 1 }, { ...HAPPY, hip: -1, lean: 1, left: 3 },
+        { ...HAPPY, hip: 1, lean: -1, tilt: -1, squash: 1, right: 1 }, { ...HAPPY, hip: 2, lean: -2, tilt: -1, right: 3, wag: 1 }, { ...HAPPY, hip: 1, lean: -1, tilt: -1, squash: 1, right: 1 }, { ...HAPPY, hip: 1, lean: -1, right: 3, wag: 1 },
+        { ...HAPPY, squash: 2 }, { ...HAPPY, y: -3, squash: -1, left: 3, right: 3, ear: 1 }, { ...HAPPY, squash: 2, left: 1, right: 1 }, { ...HAPPY, y: -3, squash: -1, left: 3, right: 3, ear: 1 },
+      ] as Frame[]),
+      { ...HAPPY, squash: 2 }, ...hold(5, { ...HAPPY, squash: -1, hip: 1, lean: -1, tilt: -1, right: 3, left: 1 }), HAPPY, {},
+    ],
+  },
+  // Farewell, cruel world… is anyone looking?
+  dead: {
+    ms: 150,
+    frames: [
+      { eyes: "wow", mouth: "open", right: 2 }, { eyes: "wow", mouth: "open", right: 2 }, { eyes: "sad", mouth: "open", right: 2, tilt: -1, lean: -1 }, { eyes: "sad", mouth: "open", right: 2, tilt: -1, lean: -1, hip: 1 }, { eyes: "sad", mouth: "open", right: 2, tilt: 1, lean: 1 }, { eyes: "sad", mouth: "open", tilt: 1, lean: 1, hip: 2, step: 1 },
+      ...hold(9, { roll: 1, eyes: "sleep", mouth: "none" }), ...hold(4, { roll: 1, eyes: "wink", mouth: "none" }), ...hold(4, { roll: 1, eyes: "sleep", mouth: "none" }), ...hold(2, { roll: 1, eyes: "wink", mouth: "none" }), { roll: 1, eyes: "wink", mouth: "none", step: 1 },
+      { ...HAPPY, tilt: 1, lean: 2 }, { ...HAPPY, y: -3, squash: -1 }, { ...HAPPY, squash: 2 }, { ...HAPPY, wag: 1 }, {},
+    ],
+  },
+  // Its feet say forward. The floor says otherwise: the room slides it the other way.
+  moonwalk: { ms: 105, right: true, frames: times(5, [{ turn: -2, step: 1, hip: 1, puff: 1, eyes: "happy" }, { turn: -2, step: 1, hip: 1, puff: 1, eyes: "happy" }, { turn: -2, head: 1, puff: 1, eyes: "happy" }, { turn: -2, step: 2, hip: -1, puff: 1, eyes: "happy" }, { turn: -2, step: 2, hip: -1, puff: 1, eyes: "happy", wag: 1 }, { turn: -2, head: 1, puff: 1, eyes: "happy" }] as Frame[]) },
 
   wiggle: { ms: 95, frames: [{}, { turn: -1 }, { turn: 1 }, { turn: -2 }, { turn: 2 }, { turn: -1 }, { turn: 1 }, {}, {}, {}] },
   hop: { ms: 100, frames: [{}, { squash: 1 }, { squash: 2 }, { y: -2, squash: -1 }, { y: -3, squash: -1, turn: 1 }, { y: -2, turn: 1 }, { squash: 2 }, { squash: 1 }, { turn: -1 }, {}, { squash: 2 }, { y: -2, squash: -1, turn: -1 }, { y: -1, turn: -1 }, { squash: 1 }, {}] },

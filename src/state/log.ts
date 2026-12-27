@@ -6,6 +6,8 @@ import { DEMO, PLAYGROUND } from "../lib/mode";
 import { setPlan } from "../lib/plan";
 import { petStore } from "./petStore";
 import type { PlanDay } from "../data/types";
+import type { Shell } from "../design-system/pocket/components/Foundations";
+import { cachedShell, isShell } from "./look";
 
 export interface LogEntry {
   done?: boolean;
@@ -23,7 +25,10 @@ export interface CheckIn {
 }
 export type Theme = "light" | "dark";
 export interface Profile {
+  /** `null`: follow the phone. */
   theme: Theme | null;
+  /** The handheld's color. `null`: teal. */
+  shell: Shell | null;
   /** Garden flower states seen on the last Garden visit, keyed by ISO date — drives the new-bloom celebration. */
   gardenSeen: Record<string, string>;
   /** Week bouquets already celebrated: { [week]: "bouquet" | "gold" }. `null` until first Garden visit (then seeded silently). */
@@ -36,8 +41,12 @@ export interface Profile {
 export const logStore = createStore<Record<string, LogEntry>>({});
 /** Daily mood & energy keyed by ISO date — table `checkins`. */
 export const checkinStore = createStore<Record<string, CheckIn>>({});
-/** Theme + garden memory — table `profiles`. */
-export const profileStore = createStore<Profile>({ theme: null, gardenSeen: {}, bouquetsSeen: null, welcomeSeen: null });
+/** Theme, shell color + garden memory — table `profiles`. */
+export const profileStore = createStore<Profile>({ theme: null, shell: cachedShell(), gardenSeen: {}, bouquetsSeen: null, welcomeSeen: null });
+/** Is `profiles.shell` there (migration 0008)? Until a loaded row shows it, the app doesn't send it, so saving keeps working. */
+let shellColumn = false;
+/** Does the shell color reach the account, or only this phone for now? */
+export const shellSaves = () => shellColumn;
 
 export const useLog = () => logStore.use();
 export const useCheckins = () => checkinStore.use();
@@ -86,6 +95,7 @@ const profileToRow = (userId: string, p: Profile): Row => ({
   bouquets_seen: p.bouquetsSeen,
   // Only ever switched on, so another phone that hasn't refreshed can't bring the guide back.
   ...(p.welcomeSeen && { welcome_seen: true }),
+  ...(shellColumn && { shell: p.shell }),
 });
 
 /* ---------- demo (public page): this browser only ---------- */
@@ -98,7 +108,7 @@ export function loadDemo() {
     const o = JSON.parse(localStorage.getItem(DEMO_KEY) || "{}");
     logStore.set(o.log ?? {});
     checkinStore.set(o.checkins ?? {});
-    profileStore.set({ theme: null, gardenSeen: {}, bouquetsSeen: null, welcomeSeen: null, ...o.profile });
+    profileStore.set({ theme: null, shell: null, gardenSeen: {}, bouquetsSeen: null, welcomeSeen: null, ...o.profile });
     if (o.pet) petStore.set(o.pet);
   } catch {
     /* unreadable — start fresh */
@@ -137,10 +147,13 @@ export async function loadAll(): Promise<void> {
   (c.data as Row[]).forEach((r) => (checkins[r.date as string] = rowToCheckin(r)));
   const pr = p.data as Row | null;
   setPlan(pr?.plan); // read-only here: the app never writes `plan`
+  shellColumn = !!pr && "shell" in pr;
   logStore.set(log);
   checkinStore.set(checkins);
   profileStore.set({
     theme: pr?.theme === "light" || pr?.theme === "dark" ? pr.theme : null,
+    // The account's pick wins. Without one (or without the column), this phone's own last pick stays.
+    shell: isShell(pr?.shell) ? pr.shell : cachedShell(),
     gardenSeen: (pr?.garden_seen as Record<string, string>) ?? {},
     bouquetsSeen: (pr?.bouquets_seen as Record<string, string> | null) ?? null,
     // Closed on this phone while this was loading? Then it stays closed.
@@ -160,11 +173,14 @@ export function clearLocal() {
 
 /* ---------- writes (optimistic, queued) ---------- */
 
-export function entry(log: Record<string, LogEntry>, d: PlanDay): LogEntry {
+export function entry(log: Record<string, LogEntry>, d: Pick<PlanDay, "date">): LogEntry {
   return log[d.date] || {};
 }
 
-export function setEntry(d: PlanDay, patch: Partial<LogEntry>) {
+/** Any day with a date: one of the plan, or one after it (lib/freeDays.ts). */
+type LogDay = Pick<PlanDay, "date">;
+
+export function setEntry(d: LogDay, patch: Partial<LogEntry>) {
   const log = logStore.get();
   const next = clean<LogEntry>({ ...(log[d.date] || {}), ...patch, updatedAt: new Date().toISOString() });
   logStore.set({ ...log, [d.date]: next });
@@ -175,7 +191,7 @@ export function setEntry(d: PlanDay, patch: Partial<LogEntry>) {
   }));
 }
 
-export function toggleDone(d: PlanDay) {
+export function toggleDone(d: LogDay) {
   setEntry(d, { done: !logStore.get()[d.date]?.done });
 }
 
@@ -241,7 +257,7 @@ export async function importAll(text: string): Promise<{ days: number }> {
   return { days: log.length };
 }
 
-/** Erase every logged day, check-in and garden memory for this account (keeps the theme). */
+/** Erase every logged day, check-in and garden memory for this account (keeps the theme and shell color). */
 export async function resetAll(): Promise<void> {
   if (DEMO) {
     logStore.set({});

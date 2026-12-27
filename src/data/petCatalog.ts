@@ -1,5 +1,7 @@
 import type { SpeciesId } from "../design-system/pixel/species";
 import type { Slot } from "../design-system/pixel/accessories";
+import { GAMES } from "./petGames";
+import { GOLD_SHELL } from "./petRibbons";
 
 /** Everything the pet game sells, feeds or awards. Prices are in coins. Art lives in design-system/pixel. */
 
@@ -33,6 +35,12 @@ export interface Food {
   price: number;
   tummy: number;
   heart: number;
+  /** Only sold once the road has reached this stop (petRoad.ts). */
+  from?: string;
+  /** Calls a rare guest (petFriends.ts): what the shop says about it. */
+  calls?: string;
+  /** Only sold around New Year. The others that call somebody are sold once the yard is yours. */
+  newYear?: boolean;
 }
 
 /** Free, once a day for each person. */
@@ -58,8 +66,25 @@ export const FOODS: Food[] = [
   { id: "dumplings", name: "Dumplings", price: 20, tummy: 60, heart: 10 },
   { id: "icecream", name: "Ice cream", price: 20, tummy: 25, heart: 20 },
   { id: "burrito", name: "Mission burrito", price: 28, tummy: 95, heart: 10 },
+  // What the road friends come for, one from each region.
+  { id: "seeds", name: "Sunflower seeds", price: 14, tummy: 30, heart: 6, from: "goldengate" },
+  { id: "mushrooms", name: "Mushrooms", price: 14, tummy: 35, heart: 5, from: "redwoods" },
+  { id: "clover", name: "Clover salad", price: 15, tummy: 40, heart: 5, from: "reyes" },
+  { id: "fish", name: "Little fish", price: 16, tummy: 45, heart: 6, from: "mendocino" },
+  { id: "trailmix", name: "Trail mix", price: 16, tummy: 45, heart: 7, from: "shasta" },
+  { id: "honeycake", name: "Honey cake", price: 20, tummy: 40, heart: 16, from: "tahoe" },
+  { id: "grapejuice", name: "Grape juice", price: 18, tummy: 25, heart: 14, from: "napa" },
+  { id: "acorns", name: "Acorns", price: 16, tummy: 40, heart: 6, from: "yosemite" },
+  { id: "sardines", name: "Sardines", price: 20, tummy: 60, heart: 8, from: "bigsur" },
+  { id: "nectar", name: "Flower nectar", price: 24, tummy: 30, heart: 20, from: "monterey" },
+  // What some rare guests come for, for certain.
+  { id: "tteokguk", name: "Rice cake soup", price: 30, tummy: 90, heart: 15, calls: "For two guests in the yard, until January 7", newYear: true },
+  { id: "elote", name: "Street corn", price: 28, tummy: 50, heart: 14, calls: "For a guest in the yard, on a Friday evening" },
+  { id: "honeypot", name: "Wildflower honey", price: 60, tummy: 60, heart: 25, calls: "For a guest in the yard" },
 ];
-export const foodById = (id: string): Food | undefined => (id === KIBBLE.id ? KIBBLE : FOODS.find((f) => f.id === id));
+/** Only at birthday parties. */
+export const CAKE: Food = { id: "bdaycake", name: "Birthday cake", price: 0, tummy: 60, heart: 30 };
+export const foodById = (id: string): Food | undefined => (id === KIBBLE.id ? KIBBLE : id === CAKE.id ? CAKE : FOODS.find((f) => f.id === id));
 
 export interface Accessory {
   id: string;
@@ -67,9 +92,12 @@ export interface Accessory {
   slot: Slot;
   /** Price in coins; earned-only items have `earn` instead. */
   price?: number;
-  /** How to earn it, shown in the closet. */
+  /** How to earn it, shown while dressing. */
   earn?: string;
 }
+
+/** What it says under things that only ribbons buy (see petRibbons.ts for the prices). */
+const FOR_RIBBONS = "On the ribbon shelf";
 
 export const ACCESSORIES: Accessory[] = [
   { id: "yuzu", name: "Head yuzu", slot: "head", price: 40 },
@@ -123,6 +151,9 @@ export const ACCESSORIES: Accessory[] = [
   { id: "medal-napa", name: "Napa medal", slot: "neck", earn: "Jan finishes the Napa Valley Marathon" },
   { id: "medal-sf", name: "SF medal", slot: "neck", earn: "Kayla finishes the San Francisco Marathon" },
   { id: "laurel", name: "Champion laurel", slot: "head", earn: "Raise a champion" },
+  { id: "rosette", name: "Ribbon rosette", slot: "neck", earn: FOR_RIBBONS },
+  { id: "wingband", name: "Winged headband", slot: "head", earn: FOR_RIBBONS },
+  { id: "goldshoes", name: "Golden shoes", slot: "feet", earn: FOR_RIBBONS },
 ];
 export const accessoryById = (id: string) => ACCESSORIES.find((a) => a.id === id);
 export const SLOT_LABEL: Record<Slot, string> = { head: "Head", face: "Face", neck: "Neck", body: "Top", back: "Back", feet: "Shoes" };
@@ -141,13 +172,32 @@ export const SETS: Array<{ id: string; name: string; items: string[] }> = [
 
 /* ---------- the room ---------- */
 
-/** Places in the room. The shelf holds three things. */
-export type Spot = "wallpaper" | "floor" | "rug" | "wall" | "lights" | "corner" | "shelf";
-export type Place = Exclude<Spot, "shelf"> | "shelf1" | "shelf2" | "shelf3";
-export const SPOT_LABEL: Record<Spot, string> = { wallpaper: "Wallpaper", floor: "Floor", rug: "Rug", wall: "Wall", lights: "Lights", corner: "Corner", shelf: "Shelf" };
+/** Places in the room. The shelf holds three things, and so does the free floor (`toy`). */
+export type Spot = "wallpaper" | "floor" | "rug" | "wall" | "lights" | "corner" | "shelf" | "toy" | "sill";
+/** The two screens of Home: the room, and the yard beside it. */
+export type SceneId = "room" | "yard";
+/**
+ * Where a piece can stand. `corner` and `big2` are the two big spots on the floor; `wall` and `wall2` the two on the wall;
+ * `toy1`–`toy3` the small ones on the floor. The yard has the same two kinds: `ybig1`, `ybig2` and `ytoy1`–`ytoy3`.
+ */
+export type Place = Exclude<Spot, "shelf" | "toy"> | "shelf1" | "shelf2" | "shelf3" | "wall2" | "big2" | "toy1" | "toy2" | "toy3" | YardPlace;
+export type YardPlace = "ybig1" | "ybig2" | "ytoy1" | "ytoy2" | "ytoy3";
+export const SPOT_LABEL: Record<Spot, string> = { wallpaper: "Wallpaper", floor: "Floor", rug: "Rug", wall: "Wall", lights: "Lights", corner: "Big things", shelf: "Shelf", toy: "Toys", sill: "Window sill" };
 export const SPOTS = Object.keys(SPOT_LABEL) as Spot[];
 export const SHELF: Place[] = ["shelf1", "shelf2", "shelf3"];
-export const spotOf = (p: Place): Spot => (p.startsWith("shelf") ? "shelf" : (p as Spot));
+export const spotOf = (p: Place): Spot => (p.startsWith("shelf") ? "shelf" : /^y?toy/.test(p) ? "toy" : p === "wall2" ? "wall" : p === "big2" || p.startsWith("ybig") ? "corner" : (p as Spot));
+export const sceneOf = (p: Place): SceneId => (p[0] === "y" ? "yard" : "room");
+/** Every place, in the order Decorate walks through them. */
+export const PLACES: Place[] = ["wallpaper", "floor", "rug", "lights", "wall", "wall2", "shelf1", "shelf2", "shelf3", "sill", "corner", "big2", "toy1", "toy2", "toy3", "ybig1", "ybig2", "ytoy1", "ytoy2", "ytoy3"];
+export const placesIn = (scene: SceneId) => PLACES.filter((p) => sceneOf(p) === scene);
+export const PLACE_LABEL: Record<Place, string> = {
+  wallpaper: "Wallpaper", floor: "Floor", rug: "Rug", lights: "Lights", wall: "Wall, left", wall2: "Wall, right",
+  shelf1: "Shelf, left", shelf2: "Shelf, middle", shelf3: "Shelf, right", corner: "Big spot, left", big2: "Big spot, right",
+  sill: "Window sill", toy1: "Floor, left", toy2: "Floor, right", toy3: "Floor, front",
+  ybig1: "Big spot, left", ybig2: "Big spot, right", ytoy1: "Grass, left", ytoy2: "Grass, right", ytoy3: "Grass, front",
+};
+/** A room is never without these two. */
+export const keepsPlace = (p: Place) => p === "wallpaper" || p === "floor";
 export type RoomPlaces = Partial<Record<Place, string>>;
 
 export interface Decor {
@@ -158,7 +208,13 @@ export interface Decor {
   /** How to get it, when it isn't for sale on its own. */
   earn?: string;
   theme?: string;
+  /** Only for the yard, and only for sale once that's yours. */
+  outdoor?: true;
 }
+/** The second screen, bought once. */
+export const YARD = { id: "yard", name: "The yard", price: 2400 };
+/** Holds the flowers of a week you finished (lib/bouquets.ts). */
+export const VASE = "sh-vase";
 export interface Theme {
   id: string;
   name: string;
@@ -184,6 +240,11 @@ const themed = (theme: string, wallpaper: string, floor: string, rug: string, co
 };
 const souvenir = (id: string, name: string, spot: Spot, from: string): Decor => ({ id, name, spot, earn: `From ${from}, on the Road` });
 const keepsake = (id: string, name: string, from: string): Decor => ({ id, name, spot: "shelf", earn: `A thank-you from ${from}` });
+const photo = (id: string, name: string): Decor => ({ id, name, spot: "wall", earn: `Signed by ${name.replace("Photo of ", "")}, after a few visits` });
+/** What a trophy is made of, by how many times it was won. */
+export const METALS = ["bronze", "silver", "gold"];
+const trophies = (): Decor[] => GAMES.flatMap((g) => METALS.map((metal, i): Decor => ({ id: `tr-${g.id}-${i + 1}`, name: `${g.name}, ${metal}`, spot: "shelf", earn: "Fill it with stars in the Arcade" })));
+const find = (id: string, name: string, where = ""): Decor => ({ id, name, spot: "shelf", earn: `Found on a walk${where}` });
 
 /** What a new room starts with: free, and always yours. */
 export const HOME_ROOM: RoomPlaces = { wallpaper: "wp-home", floor: "fl-home", rug: "rg-home", wall: "wa-bib", shelf1: "sh-plant", shelf3: "sh-cup" };
@@ -235,6 +296,32 @@ export const DECOR: Decor[] = [
   { id: "co-fridge", name: "Snack fridge", spot: "corner", price: 200 },
   { id: "co-tent", name: "Play tent", spot: "corner", price: 320 },
   { id: "co-treadmill", name: "Treadmill", spot: "corner", price: 500 },
+  { id: "co-pool", name: "Kiddie pool", spot: "corner", price: 260 },
+  { id: "co-bookcase", name: "Bookcase", spot: "corner", price: 300 },
+  { id: "co-ballpit", name: "Ball pit", spot: "corner", price: 400 },
+
+  { id: "ty-box", name: "Cardboard box", spot: "toy", price: 20 },
+  { id: "ty-ball", name: "Bouncy ball", spot: "toy", price: 40 },
+  { id: "ty-fern", name: "Potted fern", spot: "toy", price: 45 },
+  { id: "ty-yarn", name: "Ball of yarn", spot: "toy", price: 50 },
+  { id: "ty-pot", name: "Flower pot", spot: "toy", price: 55 },
+  { id: "ty-cushion", name: "Cushion", spot: "toy", price: 60 },
+  { id: "yd-can", name: "Watering can", spot: "toy", price: 35, outdoor: true },
+  { id: "yd-pinwheel", name: "Pinwheel", spot: "toy", price: 45, outdoor: true },
+  { id: "yd-gnome", name: "Garden gnome", spot: "toy", price: 90, outdoor: true },
+  { id: "yd-sandbox", name: "Sandbox", spot: "corner", price: 160, outdoor: true },
+  { id: "yd-birdbath", name: "Bird bath", spot: "corner", price: 220, outdoor: true },
+  { id: "yd-hammock", name: "Hammock", spot: "corner", price: 280, outdoor: true },
+  { id: "si-chime", name: "Wind chime", spot: "sill", price: 90 },
+  { id: "si-feeder", name: "Window feeder", spot: "sill", price: 120 },
+
+  { id: VASE, name: "Vase of the week", spot: "shelf", earn: "From the first week you finish" },
+  { id: "rb-umbrella", name: "Umbrella stand", spot: "toy", earn: FOR_RIBBONS },
+  { id: "rb-lantern", name: "Star lantern", spot: "toy", earn: FOR_RIBBONS },
+  { id: "rb-garland", name: "Medal garland", spot: "lights", earn: FOR_RIBBONS },
+  { id: "rb-picnic", name: "Picnic set", spot: "toy", earn: FOR_RIBBONS },
+  { id: "rb-arch", name: "Finish arch", spot: "corner", earn: FOR_RIBBONS },
+  { id: "rb-trophy", name: "Trophy case", spot: "corner", earn: FOR_RIBBONS },
 
   ...themed("th-beach", "Beach boards", "Sand", "Beach towel", "Palm tree"),
   ...themed("th-cabin", "Log wall", "Cabin planks", "Plaid rug", "Wood stove"),
@@ -267,9 +354,65 @@ export const DECOR: Decor[] = [
   keepsake("kp-egg", "Speckled egg", "Pip the quail"),
   keepsake("kp-bobber", "Fishing bobber", "Captain the pelican"),
   keepsake("kp-wing", "Paper butterfly", "Flutter the monarch"),
+  keepsake("kp-fog", "Jar of fog", "Karl the fog"),
+  keepsake("kp-boot", "Tiny rain boot", "Puddles the duck"),
+  keepsake("kp-moon", "Little moon", "Luna the owl"),
+  keepsake("kp-stones", "Three calm stones", "Sage the tortoise"),
+  keepsake("kp-clam", "Lucky clam", "Otis the otter"),
+  keepsake("kp-citykey", "Key to the city", "the Mayor"),
+  keepsake("kp-seal", "Royal seal", "Horang the tiger king"),
+  keepsake("kp-cookbook", "Little cookbook", "Kkachi the magpie chef"),
+  keepsake("kp-watch", "Borrowed pocket watch", "Hana the red fox"),
+  keepsake("kp-ticket", "Train tickets for two", "Baek the silver fox"),
+  keepsake("kp-belt", "Champion's belt", "Nacho the wrestling guinea pig"),
+  keepsake("kp-pot", "Empty honey pot", "Pooh"),
+
+  ...trophies(),
+
+  photo("ph-scout", "Photo of Scout"),
+  photo("ph-rosie", "Photo of Rosie"),
+  photo("ph-dumpling", "Photo of Dumpling"),
+  photo("ph-angus", "Photo of Angus"),
+  photo("ph-tubs", "Photo of Tubs"),
+  photo("ph-noodle", "Photo of Noodle"),
+  photo("ph-chai", "Photo of Chai"),
+  photo("ph-juniper", "Photo of Juniper"),
+
+  find("fd-pebble", "Smooth pebble"),
+  find("fd-cap", "Bottle cap"),
+  find("fd-button", "Blue button"),
+  find("fd-leaf", "Red leaf"),
+  find("fd-marble", "Marble"),
+  find("fd-key", "Old key"),
+  find("fd-penny", "Lucky penny"),
+  find("fd-lace", "Shoelace bow"),
+  find("fd-stick", "A very good stick"),
+  find("fd-snail", "Empty snail shell"),
+  find("fd-pin", "Race bib pin"),
+  find("fd-star", "Paper star"),
+  find("fd-ticket", "Ferry ticket", " near the Golden Gate"),
+  find("fd-frond", "Fern frond", " to the redwoods"),
+  find("fd-oyster", "Oyster shell", " to Point Reyes"),
+  find("fd-driftwood", "Driftwood", " to Mendocino"),
+  find("fd-obsidian", "Shiny black rock", " to Mount Shasta"),
+  find("fd-pine", "Pine sprig", " to Lake Tahoe"),
+  find("fd-cork", "Cork", " to Napa Valley"),
+  find("fd-granite", "Sparkly granite", " to Yosemite"),
+  find("fd-jade", "Bit of jade", " to Big Sur"),
+  find("fd-urchin", "Sea urchin", " to Monterey"),
+  find("fd-wax", "Surf wax", " to Santa Cruz"),
+  find("fd-seeds", "Pumpkin seeds", " to Half Moon Bay"),
+  find("fd-token", "Cable car token", " to San Francisco"),
 ];
 const decor = new Map(DECOR.map((d) => [d.id, d]));
-export const decorById = (id: string) => decor.get(id);
+/** A birthday photo (`bp-2027-1a2b3c4d`) is made on the day, so it isn't in the list. Its real name: `photos` in the pet's state. */
+export const isPartyPhoto = (id: string) => id.startsWith("bp-");
+export const partyPhoto = (id: string, name = `Birthday ${id.split("-")[1]}`): Decor => ({ id, name, spot: "wall", earn: "From a birthday party" });
+export const decorById = (id: string) => decor.get(id) ?? (isPartyPhoto(id) ? partyPhoto(id) : undefined);
+/** Things friends leave and walks bring home are many and small: they sit in groups of their own while you decorate. */
+export type DecorGroup = "photos" | "keepsakes" | "finds" | "trophies";
+const GROUPS: Record<string, DecorGroup> = { ph: "photos", bp: "photos", kp: "keepsakes", fd: "finds", tr: "trophies" };
+export const groupOf = (id: string): DecorGroup | undefined => GROUPS[id.slice(0, 2)];
 export const themeById = (id: string) => THEMES.find((t) => t.id === id);
 export const themePieces = (id: string) => DECOR.filter((d) => d.theme === id);
 /** Free from the start. */
@@ -296,3 +439,7 @@ export const FEATURED: Record<number, string[]> = {
   11: ["vest", "toque", "co-fridge", "fl-tatami"],
   12: ["scarf", "fogslippers", "li-bunting", "th-cabin"],
 };
+
+/** The full price of anything that's sold for coins. */
+export const priceOf = (id: string): number | undefined => accessoryById(id)?.price ?? decorById(id)?.price ?? themeById(id)?.price ?? (id === YARD.id ? YARD.price : undefined);
+export const nameOf = (id: string): string | undefined => accessoryById(id)?.name ?? decorById(id)?.name ?? themeById(id)?.name ?? foodById(id)?.name ?? (id === GOLD_SHELL ? "Gold shell" : id === YARD.id ? YARD.name : undefined);

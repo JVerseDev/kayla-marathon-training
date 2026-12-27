@@ -6,7 +6,7 @@ import { STAGES, petState, type Activity, type Boost, type EventKind, type PetEv
  * For the playground: a made-up past that puts the pet exactly where you want it. From there the real rules take over.
  * Pure, so `npm test` can check every combination.
  */
-export type TestMood = "happy" | "ok" | "hungry" | "sad" | "weak" | "leaving" | "gone";
+export type TestMood = "happy" | "ok" | "hungry" | "sad" | "weak" | "leaving" | "away";
 export interface Wanted {
   species: SpeciesId;
   name: string;
@@ -27,9 +27,9 @@ const START: Record<TestMood, { tummy: number; heart: number; hours: number }> =
   sad: { tummy: 70, heart: 12, hours: 0.02 },
   weak: { tummy: 0, heart: 80, hours: 26 },
   leaving: { tummy: 0, heart: 90, hours: 50 },
-  gone: { tummy: 0, heart: 90, hours: 73 },
+  away: { tummy: 0, heart: 90, hours: 73 },
 };
-const CARE: EventKind[] = ["evolve", "feed", "pet", "bath", "play", "sitter"];
+const CARE: EventKind[] = ["evolve", "feed", "pet", "bath", "play", "arcade", "sitter"];
 const DAYS_TOGETHER = 9;
 
 /** Keeps what was bought and worn; forgets care and growth. */

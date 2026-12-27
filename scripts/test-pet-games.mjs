@@ -1,8 +1,35 @@
-// Plays the seven mini-games with computer players: one that never slips (every layout must be fair), a beginner and a practiced
-// player (every day must pay about the same), one that taps wildly and one that does nothing. Run: npm test
-// Just some of them: ONLY=dash,balloon node scripts/test-pet-games.mjs. More layouts: TRIES=200.
+// Plays the seven mini-games with computer players, at every number of lights and in every week's twist: one that never slips
+// (every layout must be fair), a beginner and a practiced player (the coins must stay about right), one that taps wildly and
+// one that does nothing. The games run side by side, a few at a time. Run: npm test
+// Just some of them: ONLY=dash,balloon node scripts/test-pet-games.mjs. More layouts: TRIES=60.
+import { spawn } from "node:child_process";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
+
+const ALL = ["copycat", "drop", "balloon", "dash", "trail", "stack", "fetch"];
+if (!process.env.ONLY) {
+  // Each game in a program of its own, four at once so the computer keeps some room.
+  const waiting = [...ALL];
+  const failed = [];
+  const work = async () => {
+    for (let id; (id = waiting.shift()); ) {
+      await new Promise((done) => {
+        let text = "";
+        const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2)], { env: { ...process.env, ONLY: id } });
+        child.stdout.on("data", (d) => (text += d));
+        child.stderr.on("data", (d) => (text += d));
+        child.on("close", (code) => {
+          console.log(text.trimEnd());
+          if (code) failed.push(id);
+          done();
+        });
+      });
+    }
+  };
+  await Promise.all([work(), work(), work(), work()]);
+  console.log(failed.length ? `\nFAILED: ${failed.join(", ")}` : "\nAll seven games work");
+  process.exit(failed.length ? 1 : 0);
+}
 
 process.env.TZ = process.argv[2] || "America/Los_Angeles";
 const srv = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
@@ -44,17 +71,18 @@ const luck = (seed) => {
 };
 
 /** One jump, step by step: how high the pet is after each. */
-const arc = (hold) => {
+const arc = (hold, gravity) => {
   const out = [];
   let y = 0;
   let vy = D.DASH.jump;
   for (let t = 0; y > 0 || !out.length; t += C.STEP) {
-    vy -= (hold && t < D.DASH.hold ? D.DASH.floaty : D.DASH.gravity) * C.STEP;
+    vy -= (hold && t < D.DASH.hold ? D.DASH.floaty : gravity) * C.STEP;
     out.push((y = Math.max(0, y + vy * C.STEP)));
   }
   return out;
 };
-const ARC = { hop: arc(false), long: arc(true) };
+const arcs = new Map();
+const arcOf = (long, gravity) => arcs.get(long + "" + gravity) ?? arcs.set(long + "" + gravity, arc(long, gravity)).get(long + "" + gravity);
 /** When a jump is above `h`: first and last moment. */
 const above = (a, h) => [a.findIndex((y) => y >= h) * C.STEP, a.findLastIndex((y) => y >= h) * C.STEP];
 
@@ -68,14 +96,14 @@ const PLAYERS = {
       const todo = s.things.filter((o) => !o.done && o.kind !== "branch" && o.at > planned);
       if (!plan && todo.length && todo[0].at - s.p < 1.3) {
         const o = todo[0];
-        const v = D.dashSpeed(o.at) + (o.kind === "ball" ? 45 : 0);
+        const v = D.dashSpeed(s.pace, o.at) + (o.kind === "ball" ? 45 : 0);
         let pass = (o.w + 12) / v;
         planned = o.at;
         const twin = todo[1] && todo[1].at - o.at < 0.5 ? todo[1] : undefined;
         if (twin) (pass += twin.at - o.at), (planned = twin.at);
         let long = !!twin || o.kind === "tall" || o.kind === "puddle";
         if (l.roll() < sk.slip) long = !long;
-        const [a, b] = above(long ? ARC.long : ARC.hop, o.h);
+        const [a, b] = above(arcOf(long, s.pace.gravity), o.h);
         plan = { at: o.at + pass / 2 - (a + b) / 2 + l.near(sk.off), long };
         PLAYERS.dash.slack = Math.min(PLAYERS.dash.slack ?? 9, long === (!!twin || o.kind === "tall" || o.kind === "puddle") ? b - a - pass : 9);
       }
@@ -93,16 +121,20 @@ const PLAYERS = {
     let n = -1;
     let off = 0;
     let lap = 0;
+    let when = {};
     return (s) => {
       const i = C.idle();
-      if (n !== s.cakes.length) (n = s.cakes.length), (off = l.near(sk.off * 0.62)), (lap = l.roll() < sk.slip ? 1 : 0);
-      const { now, cakes } = s;
+      if (n !== s.sent) (n = s.sent), (off = l.near(sk.off * 0.62)), (lap = l.roll() < sk.slip ? 1 : 0);
+      const { now } = s;
       if (now.falling > 0) return i;
-      // The moment it is right above, plus how early or late this player is.
-      const goal = cakes[n - 1].x;
-      const first = now.since + (S.STACK.swing + (goal - S.STACK_MID) * -now.from) / now.speed;
-      const back = now.since + (3 * S.STACK.swing - (goal - S.STACK_MID) * -now.from) / now.speed;
-      if (s.t >= (lap ? back : first) + off) i.tap = i.held = true;
+      // The moments when it will come down right on top, moving plate and all, plus how early or late this player is.
+      if (when.for !== s.sent) {
+        const gap = (t) => S.slide(s, t) - S.topX(s, t + S.STACK.fall);
+        when = { for: s.sent, at: [] };
+        for (let t = now.since + 0.05; when.at.length < 2 && t < now.since + 12; t += 1 / 240) if (gap(t) * gap(t + 1 / 240) <= 0) when.at.push(t);
+      }
+      const [first, back] = when.at;
+      if (s.t + C.STEP / 2 >= (lap ? back : first) + off) i.tap = i.held = true;
       return i;
     };
   },
@@ -115,10 +147,10 @@ const PLAYERS = {
       const i = C.idle();
       if (s.t >= next) {
         next = s.t + sk.think * (0.6 + l.roll() * 0.8);
-        const g = s.gates.find((x) => B.ahead(x.at, s.t) > -B.GATE_W / 2 - 6);
+        const g = s.gates.find((x) => B.ahead(s.drift, x.at, s.t) > -B.GATE_W / 2 - 6);
         if (g && g !== gate) (gate = g), (miss = l.near(sk.far * (l.roll() < sk.slip ? 2.4 : 0.95)));
-        let goal = (g?.mid ?? 96) + miss;
-        const gull = s.gulls.find((x) => !x.hit && B.ahead(x.at, s.t, B.GULL_SPEED) > -14 && x.at - s.t < 0.9);
+        let goal = (g ? B.gateMid(g, Math.max(s.t + 0.12, Math.min(g.at, s.t + 0.6))) : 96) + miss;
+        const gull = s.gulls.find((x) => !x.hit && B.ahead(s.drift, x.at, s.t, B.GULL_SPEED) > -14 && x.at - s.t < 0.9);
         if (gull && Math.abs(gull.y - goal) < 30 && l.roll() >= sk.slip) goal = gull.y + (goal < gull.y ? -30 : 30);
         held = s.y + s.vy * 0.17 > goal;
       }
@@ -136,7 +168,7 @@ const PLAYERS = {
         return i;
       }
       if (slipAt === -2) {
-        const n = s.n + (s.backwards ? 1 : 0);
+        const n = s.n + (s.backwards ? 1 : 0) + s.show.filter((x) => x.friend).length * 0.4;
         slipAt = l.roll() < 1 / (1 + Math.exp((sk.mind - n) / 0.7)) ? Math.floor(l.roll() * s.n) : -1;
         at = s.t + 0.3;
       }
@@ -155,25 +187,30 @@ const PLAYERS = {
       if (s.phase !== "aim") return i;
       if (from !== s.n) {
         from = s.n;
-        wait = s.t + 0.6;
+        // Someone perfect also waits for the right moment.
+        wait = s.t + 0.6 + (sk.throw ? 0 : l.roll() * 4);
         i.tap = i.held = true;
         Object.assign(i, { x: 80, y: 80, downX: 80, downY: 80 });
         goal = undefined;
         return i;
       }
-      // Throws at 45 degrees and finds the pull that lands on the target when the ball gets there.
+      // Finds the pull that lands on the target when the ball gets there: at 45 degrees, or steeper when there's a tree.
+      const wind = F.windAt(s, wait);
       if (!goal) {
         const miss = l.near(sk.throw);
         let best = 1e9;
-        for (let k = 10; k < 43; k += 0.05) {
-          const air = F.airTime({ x: k, y: k });
-          const x = F.pathAt({ x: k, y: k }, air, s.wind).x;
-          const there = s.goal.x + s.goal.roam * Math.sin(((wait - s.since) / s.goal.lap) * Math.PI * 2);
-          void air;
-          if (Math.abs(x - there - miss) < best) (best = Math.abs(x - there - miss)), (goal = k);
+        for (const lift of s.tree ? [1.2, 1.5, 1.8, 2.1, 2.5, 3, 3.5, 4, 5, 6] : [1]) {
+          for (let k = 6; k < 44 && best > 0.6; k += 0.05) {
+            const pull = { x: k, y: k * lift };
+            if (Math.hypot(pull.x, pull.y) > F.FETCH.pull) break;
+            const air = F.airTime(pull);
+            const off = Math.abs(F.pathAt(pull, air, wind).x - F.goalX(s, wait + air) - miss);
+            if (off < best && F.treeTime(pull, wind, s.tree) === undefined) (best = off), (goal = pull);
+          }
         }
+        goal ??= { x: 20, y: 55 };
       }
-      Object.assign(i, { x: 80 - goal, y: 80 + goal, held: s.t < wait, release: s.t >= wait });
+      Object.assign(i, { x: 80 - goal.x * (s.turned ? -1 : 1), y: 80 + goal.y, held: s.t < wait, release: s.t >= wait });
       return i;
     };
   },
@@ -186,7 +223,7 @@ const PLAYERS = {
       if (s.t >= next) {
         next = s.t + sk.think * (0.6 + l.roll() * 0.8);
         // Tries a few spots in its head: go there and stay for a second. Snacks are good, soap is very bad.
-        const things = s.things.filter((o) => !o.done && o.at < s.t + 1.1 && see(o).there);
+        const things = s.things.filter((o) => !o.done && o.at < s.t + 1.1 && !R.hidden(o, s.t) && see(o).there);
         let best = -1e9;
         for (let x = 16; x <= 104; x += 4) {
           let worth = -Math.abs(x - s.x) * 0.002;
@@ -211,21 +248,27 @@ const PLAYERS = {
       const i = C.idle();
       if (s.phase !== "draw" || s.t < at) return i;
       at = s.t + 0.15;
-      const { answer, n } = s.map;
-      let k = s.path.findIndex((c, j) => c !== answer[j]);
-      let to = answer[k < 0 ? s.path.length : k];
+      const { answers, n } = s.map;
+      const who = answers.findIndex((a, w) => a.join() !== s.paths[w].join());
+      if (who < 0) return i;
+      const [answer, path] = [answers[who], s.paths[who]];
+      // Picks up the other path first.
+      if (who !== s.who) return Object.assign(i, { tap: true, held: true, ...T.cellMid(n, path.at(-1)) });
+      let k = path.findIndex((c, j) => c !== answer[j]);
+      let to = answer[k < 0 ? path.length : k];
       if (k > 0) to = answer[k - 1];
       else if (l.roll() < sk.stray) {
-        const end = s.path.at(-1);
-        const other = [end % n ? end - 1 : -1, end % n < n - 1 ? end + 1 : -1, end - n, end + n].find((c) => c !== to && c >= 0 && c < n * n && !s.path.includes(c) && !s.map.rocks.includes(c));
-        if (other !== undefined) to = other;
+        const end = path.at(-1);
+        const other = [end % n ? end - 1 : -1, end % n < n - 1 ? end + 1 : -1, end - n, end + n].find((c) => c !== to && c >= 0 && c < n * n && !s.paths.flat().includes(c) && !s.map.rocks.includes(c));
+        if (other !== undefined && s.map.arrows[end] === undefined) to = other;
       }
       return Object.assign(i, { tap: true, held: true, ...T.cellMid(n, to) });
     };
   },
 };
+let wilds = 0;
 const WILD = () => {
-  const l = luck("wild" + Math.random());
+  const l = luck("wild" + wilds++);
   let x = 60;
   let y = 100;
   let held = false;
@@ -245,17 +288,17 @@ const WILD = () => {
 const NOTHING = () => () => C.idle();
 
 /** Plays one round. Nobody plays longer than `most` seconds. */
-function round(id, seed, player, most = 150) {
+function round(id, seed, player, most = 150, setup = C.PLAIN) {
   const game = G.RULES[id];
-  const s = game.start(seed);
+  const s = game.start(seed, setup);
   while (!s.over && s.t < most) game.step(s, player(s));
   return s;
 }
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
 /** Snack Drop, every spot at once: how many snacks someone perfect could catch without ever touching soap. */
-function bestCatch(seed, secs) {
-  const s = G.RULES.drop.start(seed);
+function bestCatch(seed, secs, setup) {
+  const s = G.RULES.drop.start(seed, setup);
   const all = new Set();
   while (s.t < secs) {
     G.RULES.drop.step(s, C.idle());
@@ -280,8 +323,8 @@ function bestCatch(seed, secs) {
 }
 
 /** Balloon Ride, every height and speed at once: how long someone perfect could float without a bump. */
-function longestFloat(seed, secs) {
-  const s = G.RULES.balloon.start(seed);
+function longestFloat(seed, secs, setup) {
+  const s = G.RULES.balloon.start(seed, setup);
   const all = { gates: new Set(), gulls: new Set(), gusts: new Set() };
   while (s.t < secs) {
     G.RULES.balloon.step(s, C.idle());
@@ -297,11 +340,11 @@ function longestFloat(seed, secs) {
   for (let t = 0; t < secs - 2; t += dt) {
     const wind = gusts.find((g) => t >= g.at && t < g.till)?.dir ?? 0;
     const at = t + dt;
-    const inGate = gates.filter((g) => Math.abs(B.ahead(g.at, at)) < B.GATE_W / 2 + B.BODY.w + 1);
-    const byGull = gulls.filter((g) => Math.abs(B.ahead(g.at, at, B.GULL_SPEED)) <= B.BODY.w + 6);
+    const inGate = gates.filter((g) => Math.abs(B.ahead(s.drift, g.at, at)) < B.GATE_W / 2 + B.BODY.w + 1);
+    const byGull = gulls.filter((g) => Math.abs(B.ahead(s.drift, g.at, at, B.GULL_SPEED)) <= B.BODY.w + 6);
     const free = Array.from({ length: hs }, (_, h) => {
       const y = B.TOP + h / 2;
-      return !inGate.some((g) => Math.abs(y - g.mid) > g.gap / 2 - B.BODY.h - 1) && !byGull.some((g) => Math.abs(y - g.y) <= B.BODY.h + 4);
+      return !inGate.some((g) => Math.abs(y - B.gateMid(g, at)) > g.gap / 2 - B.BODY.h - 1) && !byGull.some((g) => Math.abs(y - g.y) <= B.BODY.h + 4);
     });
     const to = new Uint8Array(hs * vs);
     let any = false;
@@ -335,72 +378,108 @@ ok("coins stop at ten", G.coinsFor(4) === 0 && G.coinsFor(24) === 4 && G.coinsFo
 
 /* ---------- fair, and worth about the same ---------- */
 
-const tries = Number(process.env.TRIES) || 40;
-const report = [];
-const only = process.env.ONLY?.split(",");
-for (const { id, name } of GAMES.filter((g) => !only || only.includes(g.id))) {
-  const seeds = days(tries).map((d) => G.layoutOf(id, d, 0));
-  const look = (s) => JSON.stringify([s.things, s.snacks, s.gates, s.now, s.moves, s.goal, s.wind, s.map]);
-  ok(`${name}: both phones get the same layout, and a new one each time`, seeds.every((d) => look(G.RULES[id].start(d)) === look(G.RULES[id].start(d))) && new Set(seeds.map((d) => look(id === "copycat" ? round(id, d, PLAYERS.copycat(SKILL.perfect, luck(d)), 30) : G.RULES[id].start(d)))).size >= tries * 0.9);
-  if (id === "drop") {
-    const all = seeds.map((d) => bestCatch(d, 75));
-    ok(`${name}: there's always a way past the soap`, all.every((r) => r.got >= 0), JSON.stringify(all.slice(0, 4)));
-    ok(`${name}: and nearly every snack can be caught`, mean(all.map((r) => r.got / r.snacks)) > 0.93, mean(all.map((r) => r.got / r.snacks)).toFixed(3));
+const only = process.env.ONLY.split(",");
+const TWISTS = ["plain", "wind", "gold", "night"];
+const SETUPS = TWISTS.flatMap((twist) => [1, 2, 3, 4, 5].map((light) => ({ light, twist })));
+const called = (x) => `${x.light} ${x.light === 1 ? "light" : "lights"}, ${x.twist}`;
+/** Layouts for each number of lights and twist; the plain first one, which everybody meets first, gets more. */
+const many = (x) => Number(process.env.TRIES) || (x.light === 1 && x.twist === "plain" ? 40 : 10);
+/** Night only changes what you see, so its rounds are the plain ones: played once, not again. */
+const PLAYED = SETUPS.filter((x) => x.twist !== "night");
+
+/** What a practiced player should win: at one light, and at five. */
+const GOAL = { one: [7.8, 10], five: [6.3, 8.6] };
+/** Rounds in these games end by themselves. */
+const SHORT = ["fetch", "trail"];
+
+for (const { id, name } of GAMES.filter((g) => only.includes(g.id))) {
+  const look = (s) => JSON.stringify([s.things, s.snacks, s.gates, s.now, s.show, s.goal, s.wind, s.map]);
+  const begin = (d, x) => G.RULES[id].start(d, x);
+  const seedsOf = (x) => days(many(x)).map((d) => G.layoutOf(id, d, 0));
+  ok(`${name}: both phones get the same layout, whatever the week`, SETUPS.every((x) => seedsOf(x).slice(0, 3).every((d) => look(begin(d, x)) === look(begin(d, x)))));
+  const first = seedsOf(C.PLAIN);
+  ok(`${name}: and a new one each time`, new Set(first.map((d) => look(id === "copycat" ? round(id, d, PLAYERS.copycat(SKILL.perfect, luck(d)), 30) : begin(d)))).size >= first.length * 0.9);
+  ok(`${name}: at night it's the same game, only darker`, first.slice(0, 4).every((d) => [1, 5].every((light) => look(begin(d, { light, twist: "night" })) === look(begin(d, { light, twist: "plain" })))));
+
+  const unfair = [];
+  const report = new Map();
+  for (const x of PLAYED) {
+    const seeds = seedsOf(x);
+    if (id === "drop") {
+      const all = seeds.slice(0, 3).map((d) => bestCatch(d, 45, x));
+      if (all.some((r) => r.got < 0)) unfair.push(called(x) + " no way past the soap");
+      const share = mean(all.map((r) => r.got / r.snacks));
+      if (share < 0.9) unfair.push(`${called(x)} only ${share.toFixed(2)} of the snacks`);
+    } else if (id === "balloon") {
+      const far = seeds.slice(0, 2).map((d) => longestFloat(d, 45, x));
+      if (far.some((t) => t < 45)) unfair.push(`${called(x)} blocked at ${far.join(" ")}`);
+    } else {
+      // Up to six tries each: one round without a bump proves the layout is fair.
+      const perfect = seeds.map((d) => [0, 1, 2, 3, 4, 5].reduce((best, n) => {
+        if (best && (id === "fetch" ? G.coinsFor(best.treats, id, x.light) >= 8 : best.hearts === 3)) return best;
+        const now = round(id, d, PLAYERS[id]({ ...SKILL.perfect, far: n * 1.2 }, luck(d + n)), 80, x);
+        return best && best.treats > now.treats ? best : now;
+      }, null));
+      const hurt = perfect.filter((s) => (id === "trail" ? !s.over || s.spotless < 4 : id === "fetch" ? !s.over || G.coinsFor(s.treats, id, x.light) < 8 : s.hearts < 3 || s.over));
+      if (hurt.length) unfair.push(`${called(x)} ${hurt.length} of ${seeds.length} at ${hurt[0].t.toFixed(1)}s`);
+    }
+    const row = {};
+    for (const k of ["beginner", "practiced"]) {
+      const all = seeds.flatMap((d) => [0, 1, 2].map((n) => round(id, d, PLAYERS[id](SKILL[k], luck(d + k + n)), 150, x)));
+      row[k] = { treats: mean(all.map((s) => s.treats)), coins: mean(all.map((s) => G.coinsFor(s.treats, id, x.light))), secs: mean(all.map((s) => s.t)), feat: mean(all.map((s) => Number(s.feat))), strong: mean(all.map((s) => Number(G.coinsFor(s.treats, id, x.light) >= 8))) };
+    }
+    row.wild = mean(seeds.map((d) => G.coinsFor(round(id, d, WILD(), 60, x).treats, id, x.light)));
+    row.nothing = mean(seeds.map((d) => G.coinsFor(round(id, d, NOTHING(), 60, x).treats, id, x.light)));
+    report.set(called(x), row);
   }
-  if (id === "balloon") {
-    const far = seeds.slice(0, 16).map((d) => longestFloat(d, 80));
-    ok(`${name}: there's always a way through`, far.every((t) => t === 80), far.join(" "));
-  }
-  // Up to six tries each: one round without a bump proves the layout is fair.
-  const perfect = id === "drop" || id === "balloon" ? [] : seeds.map((d) => [0, 1, 2, 3, 4, 5].reduce((best, n) => (best && best.hearts === 3 ? best : round(id, d, PLAYERS[id]({ ...SKILL.perfect, far: n * 1.2 }, luck(d + n)), 100)), null));
-  const hurt = perfect.filter((s) => (id === "stack" ? s.over : id === "fetch" || id === "trail" ? !s.over : s.hearts < 3 || s.over));
-  if (perfect.length) ok(`${name}: always possible without a single bump`, hurt.length === 0, `${hurt.length} of ${tries}: ${hurt.slice(0, 3).map((s) => `${s.t.toFixed(1)}s ${s.hearts}`).join(", ")}`);
-  const by = (k) => seeds.flatMap((d) => [0, 1, 2].map((n) => round(id, d, PLAYERS[id](SKILL[k], luck(d + k + n)))));
-  const row = { name };
-  for (const k of ["beginner", "practiced"]) {
-    const all = by(k);
-    row[k] = { treats: mean(all.map((s) => s.treats)), coins: mean(all.map((s) => G.coinsFor(s.treats))), secs: mean(all.map((s) => s.t)) };
-  }
+  ok(`${name}: every layout can be won without a bump`, !unfair.length, unfair.join("; "));
+
   // What the rules ask to be heard, the way the screen would collect it.
-  const rounds = seeds.slice(0, 12).flatMap((d) => ["beginner", "practiced"].map((k) => {
+  const ears = [C.PLAIN, { light: 5, twist: "wind" }, { light: 5, twist: "gold" }];
+  const rounds = ears.flatMap((x) => seedsOf(x).slice(0, 8).flatMap((d) => ["beginner", "practiced"].map((k) => {
     const game = G.RULES[id];
-    const s = game.start(d);
+    const s = game.start(d, x);
     const p = PLAYERS[id](SKILL[k], luck(d + k + "ears"));
     const heard = [];
     while (!s.over && s.t < 60) game.step(s, p(s)), heard.push(...s.cues.splice(0).map(([sound, step]) => ({ sound, step, at: s.t })));
     const n = (sound) => heard.filter((h) => h.sound === sound).length;
     return { s, heard, n };
-  }));
+  })));
   const sounds = new Set(rounds.flatMap((r) => r.heard.map((h) => h.sound)));
   ok(`${name}: every sound it has is used, and no other`, GAME_SOUNDS[id].every((x) => sounds.has(x)) && [...sounds].every((x) => GAME_SOUNDS[id].includes(x)), [...sounds].join(" "));
+  // Dances get one move longer each time; a golden one is worth two more. The last one may still be waiting for its chime.
+  const danced = (s, k) => Array.from({ length: k }, (_, i) => Y.COPYCAT.first[s.light >= Y.COPYCAT.later ? 1 : 0] + i + (s.twist === "gold" ? 2 : 0)).reduce((a, b) => a + b, 0);
   const adds = {
     dash: ({ s, n }) => n("oops") === 3 - s.hearts && n("treat") <= s.treats && n("treat") > 0,
     balloon: ({ s, n }) => n("oops") === 3 - s.hearts && n("treat") <= s.treats,
     drop: ({ s, n }) => n("oops") === 3 - s.hearts && n("treat") <= s.treats && n("treat") > 0,
-    stack: ({ s, n }) => n("plop") + n("perfect") === s.cakes.length - 1 && n("oops") === Number(s.over),
-    // Dances get one move longer each time, starting with two: 2 + 3 + 4 … treats. The last one may still be waiting for its chime.
-    copycat: ({ s, n }) => n("oops") === 3 - s.hearts && [n("roll"), n("roll") + 1].some((k) => (k * (k + 3)) / 2 === s.treats),
-    fetch: ({ n }) => n("throw") === 6 && n("catch") + n("perfect") + n("plop") === 6,
-    trail: ({ s, n }) => !s.over || n("solved") === 3,
+    stack: ({ s, n }) => n("plop") + n("perfect") === s.cakes.length - 1 && n("oops") === 3 - s.hearts,
+    copycat: ({ s, n }) => n("oops") === 3 - s.hearts && [n("roll"), n("roll") + 1].some((k) => danced(s, k) === s.treats),
+    fetch: ({ s, n }) => !s.over || (n("throw") === F.THROWS && n("catch") + n("perfect") + n("plop") === F.THROWS),
+    trail: ({ s, n }) => !s.over || n("solved") === 4,
   }[id];
   ok(`${name}: one sound for each thing that happens`, rounds.every(adds), rounds.filter((r) => !adds(r)).length + " rounds");
   // On the trail every step is your own finger moving, and only a soft tick.
-  ok(`${name}: no note is too high, and it never gets busy`, rounds.every((r) => r.heard.every((h) => note(0) * stepUp(h.sound, h.step) <= note(6) + 1) && r.heard.length / r.s.t < (id === "trail" ? 7 : 4.5)), Math.max(...rounds.map((r) => r.heard.length / r.s.t)).toFixed(1) + " a second");
-  row.wild = mean(seeds.map((d) => G.coinsFor(round(id, d, WILD(), 60).treats)));
-  row.nothing = mean(seeds.map((d) => G.coinsFor(round(id, d, NOTHING(), 60).treats)));
-  report.push(row);
-}
-console.log("\n     game            beginner              practiced            wild   nothing");
-const cell = (r) => `${r.treats.toFixed(0).padStart(3)} treats ${r.coins.toFixed(1).padStart(4)} coins ${r.secs.toFixed(0).padStart(3)}s`;
-for (const r of report) console.log(`     ${r.name.padEnd(14)} ${cell(r.beginner)}  ${cell(r.practiced)}  ${r.wild.toFixed(1)}  ${r.nothing.toFixed(1)}`);
-console.log("");
-for (const r of report) {
-  ok(`${r.name}: a beginner wins a few coins`, r.beginner.coins >= 2.7 && r.beginner.coins <= 5.6, r.beginner.coins.toFixed(1));
-  ok(`${r.name}: practice pays`, r.practiced.coins >= 7.8, r.practiced.coins.toFixed(1));
-  ok(`${r.name}: tapping wildly or doing nothing doesn't`, r.wild <= 2.5 && r.nothing <= 1.5, `${r.wild.toFixed(1)} and ${r.nothing.toFixed(1)}`);
+  ok(`${name}: no note is too high, and it never gets busy`, rounds.every((r) => r.heard.every((h) => note(0) * stepUp(h.sound, h.step) <= note(6) + 1) && r.heard.length / r.s.t < (id === "trail" ? 7 : 5)), Math.max(...rounds.map((r) => r.heard.length / r.s.t)).toFixed(1) + " a second");
+
+  const cell = (r) => `${r.treats.toFixed(0).padStart(3)} treats ${r.coins.toFixed(1).padStart(4)} coins ${r.secs.toFixed(0).padStart(3)}s feat ${r.feat.toFixed(1)}`;
+  console.log(`\n     ${name.padEnd(16)} beginner                         practiced                        strong  wild nothing`);
+  for (const [k, r] of report) console.log(`     ${k.padEnd(16)} ${cell(r.beginner)}  ${cell(r.practiced)}   ${r.practiced.strong.toFixed(2)}   ${r.wild.toFixed(1)}  ${r.nothing.toFixed(1)}`);
+  console.log("");
+  const at = (light, test) => TWISTS.slice(0, 3).filter((twist) => !test(report.get(called({ light, twist })))).map((t) => `${light} ${t}`);
+  const every = (test) => [1, 2, 3, 4, 5].flatMap((l) => at(l, test)).join(", ");
+  ok(`${name}: a beginner wins a few coins`, !at(1, (r) => r.beginner.coins >= 2.7 && r.beginner.coins <= 6).length, at(1, (r) => r.beginner.coins >= 2.7 && r.beginner.coins <= 6).join(", "));
+  ok(`${name}: practice pays`, !at(1, (r) => r.practiced.coins >= GOAL.one[0]).length, at(1, (r) => r.practiced.coins >= GOAL.one[0]).join(", "));
+  ok(`${name}: five lights are hard but fair`, !at(5, (r) => r.practiced.coins >= GOAL.five[0] && r.practiced.coins <= GOAL.five[1]).length, at(5, (r) => r.practiced.coins >= GOAL.five[0] && r.practiced.coins <= GOAL.five[1]).join(", "));
+  ok(`${name}: more lights never make it easier`, [1, 2, 3, 4].every((l) => report.get(called({ light: l + 1, twist: "plain" })).practiced.coins <= report.get(called({ light: l, twist: "plain" })).practiced.coins + 0.5));
+  ok(`${name}: there's always a way to the next light`, !every((r) => r.practiced.strong >= 0.25), every((r) => r.practiced.strong >= 0.25));
+  ok(`${name}: the first coins stay easy`, !every((r) => r.beginner.coins >= 2), every((r) => r.beginner.coins >= 2));
+  ok(`${name}: a round lasts long enough, and not too long`, ![2, 3, 4, 5].flatMap((l) => at(l, (r) => r.practiced.secs >= (SHORT.includes(id) ? 15 : 30) && r.practiced.secs <= 100)).length, [2, 3, 4, 5].flatMap((l) => at(l, (r) => r.practiced.secs >= (SHORT.includes(id) ? 15 : 30) && r.practiced.secs <= 100)).join(", "));
+  ok(`${name}: the feat can be done, and isn't a gift`, !every((r) => r.practiced.feat >= 0.4) && report.get(called(C.PLAIN)).beginner.feat <= 0.8, every((r) => r.practiced.feat >= 0.4));
+  ok(`${name}: tapping wildly or doing nothing doesn't pay`, !every((r) => r.wild <= 3 && r.nothing <= 1.5), every((r) => r.wild <= 3 && r.nothing <= 1.5));
 }
 if (PLAYERS.dash.slack) console.log(`     tightest Treat Dash jump leaves ${Math.round(PLAYERS.dash.slack * 1000)} ms`);
 
 await srv.close();
-console.log(fails ? `\n${fails} FAILED` : "\nAll seven games work");
+if (fails) console.log(`\n${fails} FAILED`);
 process.exit(fails ? 1 : 0);

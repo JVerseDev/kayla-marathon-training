@@ -1,9 +1,9 @@
-import { FRIENDS, HOMECOMING, SNACKS_FOR_KEEPSAKE, STOPS, friendById, type Friend, type Stop } from "../data/petRoad";
+import { FRIENDS, friendById } from "../data/petFriends";
+import { HOMECOMING, SNACKS_FOR_KEEPSAKE, STOPS, type Stop } from "../data/petRoad";
 import { addDays, iso, parseISO } from "./dates";
 import type { Activity, Home, PetEvent } from "./pet";
-import { seeded } from "./seeded";
 
-/** The Road to SF and the friends who visit from it. Pure, like lib/pet.ts: worked out from activity and events. */
+/** The Road to SF. Pure, like lib/pet.ts: worked out from activity and events. */
 
 const STEP_GOAL = 10000;
 
@@ -24,9 +24,9 @@ export interface Road {
   home: boolean;
 }
 
-/** Workout miles from everyone, plus 1 for each 10,000-step day. */
-export function roadOf(home: Home, activity: Activity[], today: string): Road {
-  const byDay = new Map<string, number>();
+/** Workout miles from everyone, plus 1 for each 10,000-step day. `extra`: the playground's, walked yesterday. */
+export function roadOf(home: Home, activity: Activity[], today: string, extra = 0): Road {
+  const byDay = new Map<string, number>(extra ? [[iso(addDays(parseISO(today), -1)), extra]] : []);
   let homecoming = false;
   activity.forEach((a) => {
     if (a.date < home.startedOn || a.date > today) return;
@@ -55,26 +55,13 @@ export function roadOf(home: Home, activity: Activity[], today: string): Road {
   };
 }
 
-/* ---------- friends ---------- */
-
 /** Monday of this day's week. */
 export const mondayOf = (day: string) => {
   const d = parseISO(day);
   return iso(addDays(d, -((d.getDay() + 6) % 7)));
 };
 
-/** Who drops by today: two days each week, the same on both phones, once their stop has been reached. */
-export function visitorOn(home: Home, arrivals: Arrival[], day: string): Friend | undefined {
-  const week = mondayOf(day);
-  const dow = (parseISO(day).getDay() + 6) % 7;
-  const first = Math.floor(seeded(`visit ${home.id} ${week}`) * 7);
-  const second = (first + 2 + Math.floor(seeded(`again ${home.id} ${week}`) * 4)) % 7;
-  if (dow !== first && dow !== second) return undefined;
-  const known = arrivals.filter((a) => a.date < day && a.stop.friend).map((a) => a.stop.friend!);
-  return known.length ? friendById(known[Math.floor(seeded(`who ${home.id} ${day}`) * known.length)]) : undefined;
-}
-
-/** Snacks shared with each friend: one per person per day. A `friend` event is `friend:food`. */
+/** The first way friends were going to work: snacks shared with each, one per person per day. A `friend` event is `friend:food`. No screen makes these; visits (lib/visits.ts) took their place. */
 export function snacksShared(events: PetEvent[]): Record<string, number> {
   const once = new Set<string>();
   const n: Record<string, number> = {};

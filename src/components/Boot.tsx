@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Callout, Card, Icon, Spinner } from "../design-system";
+import { Button, Callout, Handheld, Loader, Pix } from "../design-system/pocket";
 import App from "../App";
 import { SignInView } from "../views/SignInView";
 import { PLAN } from "../lib/plan";
@@ -17,27 +17,28 @@ const MIN_SPLASH = 450;
 
 type Load = { state: "idle" | "loading" | "ready" } | { state: "error"; message: string };
 
-/** First screen: logo + spinner while Supabase restores the session and fetches data. */
+/** First screen: the handheld starts up while Supabase restores the session and fetches data. */
 export function SplashScreen({ message = "Loading your plan…" }: { message?: string }) {
   return (
-    <div className="splash" role="status" aria-live="polite">
-      <div className="splash__mark">
-        <Spinner size={124} className="splash__ring" />
-        <img src={logo} alt="" width={88} height={88} />
+    <Handheld>
+      <div className="splash" role="status" aria-live="polite">
+        <img src={logo} alt="" width={96} height={96} />
+        <b>Road to SF</b>
+        <Loader size={8} />
+        <span>{message}</span>
       </div>
-      <b className="splash__title">Road to SF</b>
-      <span className="splash__msg">{message}</span>
-    </div>
+    </Handheld>
   );
 }
 
 /** Session + data gate in front of the app: splash → sign in → load error → app. */
 export function Boot() {
-  useTheme(); // applies the theme on the splash and sign-in screens too
   const session = useSession();
   const userId = session.status === "signedIn" ? session.userId : null;
   const [load, setLoad] = useState<Load>({ state: "idle" });
   const [minDone, setMinDone] = useState(false);
+  // The look goes on before the app is there: the handheld it starts up in has your shell color.
+  useTheme();
 
   useEffect(() => {
     startAuth();
@@ -87,15 +88,15 @@ export function Boot() {
 function BootError({ title, message, onRetry, email }: { title: string; message: string; onRetry?: () => void; email?: string }) {
   const [leaving, setLeaving] = useState(false);
   return (
-    <main className="wrap boot">
-      <Card size="lg" className="boot__card">
-        <img className="boot__logo" src={logo} alt="" width={64} height={64} />
-        <h1 className="boot__title">{title}</h1>
-        <Callout tone="error" icon={<Icon.Info />}>
+    <Handheld>
+      <main className="boot">
+        <img src={logo} alt="" width={64} height={64} />
+        <h1>{title}</h1>
+        <Callout tone="error" icon={<Pix name="info" />}>
           {message}
         </Callout>
-        {onRetry && <p className="t-secondary">Check your connection and try again. Nothing you logged is lost: it's stored in your account.</p>}
-        <div className="chips">
+        {onRetry && <p className="pk-second">Check your connection and try again. Nothing you logged is lost: it's stored in your account.</p>}
+        <div className="boot__row">
           {onRetry && (
             <Button variant="primary" onClick={onRetry}>
               Try again
@@ -103,7 +104,7 @@ function BootError({ title, message, onRetry, email }: { title: string; message:
           )}
           {email && (
             <Button
-              variant="soft"
+              variant="secondary"
               loading={leaving}
               onClick={() => {
                 setLeaving(true);
@@ -114,7 +115,7 @@ function BootError({ title, message, onRetry, email }: { title: string; message:
             </Button>
           )}
         </div>
-      </Card>
-    </main>
+      </main>
+    </Handheld>
   );
 }

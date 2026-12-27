@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, Callout, Card, Icon, TextField } from "../design-system";
+import { Button, Callout, Field, Handheld, Pix } from "../design-system/pocket";
 import { signInWithEmail, signInWithPassword, verifyEmailCode } from "../state/session";
 import { friendlyError } from "../lib/supabase";
 import logo from "../assets/logo.png";
@@ -69,7 +69,7 @@ export function SignInView() {
   };
 
   const emailField = (disabled: boolean) => (
-    <TextField
+    <Field
       label="Email"
       type="email"
       autoComplete="username"
@@ -83,22 +83,22 @@ export function SignInView() {
   );
   const errorBox = (text?: string) =>
     text && (
-      <Callout tone="error" icon={<Icon.Info />}>
+      <Callout tone="error" icon={<Pix name="info" />}>
         {text}
       </Callout>
     );
 
   return (
-    <main className="wrap boot">
-      <Card size="lg" className="boot__card">
-        <img className="boot__logo" src={logo} alt="" width={64} height={64} />
-        <h1 className="boot__title">Road to SF</h1>
+    <Handheld>
+      <main className="boot">
+        <img src={logo} alt="" width={64} height={64} />
+        <h1>Road to SF</h1>
 
         {step.name === "password" && (
           <form className="boot__form" onSubmit={signIn}>
-            <p className="t-secondary">Sign in to see your plan. Your progress is saved to your account, so it's the same on your phone and laptop.</p>
+            <p className="pk-second">Sign in to see your plan. Your progress is saved to your account, so it's the same on your phone and laptop.</p>
             {emailField(step.busy)}
-            <TextField
+            <Field
               label="Password"
               type="password"
               autoComplete="current-password"
@@ -112,8 +112,7 @@ export function SignInView() {
               {step.busy ? "Signing in…" : "Sign in"}
             </Button>
             <Button
-              variant="ghost"
-              size="sm"
+              variant="quiet"
               disabled={step.busy}
               onClick={() => {
                 setPassword("");
@@ -127,13 +126,13 @@ export function SignInView() {
 
         {step.name === "link" && (
           <form className="boot__form" onSubmit={send}>
-            <p className="t-secondary">We'll email you a link that signs you in. Once you're in, you can set a new password in the Kayla tab.</p>
+            <p className="pk-second">We'll email you a link that signs you in. Once you're in, you can set a new password in the Kayla tab.</p>
             {emailField(step.busy)}
             {errorBox(step.error)}
             <Button type="submit" variant="primary" size="lg" block loading={step.busy}>
               {step.busy ? "Sending…" : "Email me a sign-in link"}
             </Button>
-            <Button variant="ghost" size="sm" disabled={step.busy} onClick={() => setStep({ name: "password", busy: false })}>
+            <Button variant="quiet" disabled={step.busy} onClick={() => setStep({ name: "password", busy: false })}>
               Back to password sign-in
             </Button>
           </form>
@@ -141,10 +140,10 @@ export function SignInView() {
 
         {step.name === "sent" && (
           <form className="boot__form" onSubmit={verify}>
-            <Callout icon={<Icon.Check />}>
+            <Callout icon={<Pix name="check" />}>
               <b>Check your inbox.</b> We sent a sign-in link to {email.trim()}. Open it on this device.
             </Callout>
-            <TextField
+            <Field
               label="Or enter the 6-digit code from the email, if it has one"
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -156,20 +155,19 @@ export function SignInView() {
             />
             {errorBox(step.error)}
             {step.resent && !step.error && (
-              <span className="t-muted" aria-live="polite" style={{ fontSize: "var(--fs-sm)" }}>
+              <span className="pk-second" aria-live="polite">
                 Sent another email.
               </span>
             )}
             <Button type="submit" variant="primary" block loading={step.busy === "code"} disabled={code.length < 6 || step.busy !== null}>
               Sign in with code
             </Button>
-            <div className="chips">
-              <Button variant="ghost" size="sm" loading={step.busy === "resend"} disabled={step.busy !== null} onClick={resend}>
+            <div className="boot__row">
+              <Button variant="quiet" loading={step.busy === "resend"} disabled={step.busy !== null} onClick={resend}>
                 Resend email
               </Button>
               <Button
-                variant="ghost"
-                size="sm"
+                variant="quiet"
                 disabled={step.busy !== null}
                 onClick={() => {
                   setCode("");
@@ -181,7 +179,7 @@ export function SignInView() {
             </div>
           </form>
         )}
-      </Card>
-    </main>
+      </main>
+    </Handheld>
   );
 }

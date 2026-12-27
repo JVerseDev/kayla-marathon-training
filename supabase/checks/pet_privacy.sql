@@ -27,6 +27,7 @@ declare
   a uuid := gen_random_uuid(); -- shares a pet with b
   b uuid := gen_random_uuid();
   x uuid := gen_random_uuid(); -- a stranger with their own account
+  gone boolean;
   h uuid; hx uuid; c text; k text; msg text;
   p uuid := gen_random_uuid();
   today date := (now() at time zone 'America/Los_Angeles')::date;
@@ -78,10 +79,12 @@ begin
   perform pg_temp.be(b);
   perform pg_temp.ok(pg_temp.blocked(format('select public.join_home((select code from public.homes where id = %L), ''B'', current_date, true)', hx)), 'cannot leave a shared home');
 
-  -- a pet that left stays gone
+  -- A pet that left stays gone. With 0009 an update can't make one leave either, so the first line changes nothing
+  -- there; both ways, the second update must leave things as the first one did.
   update public.pets set departed_at = now() where id = p;
+  gone := (select departed_at is not null from public.pets where id = p);
   update public.pets set departed_at = null where id = p;
-  perform pg_temp.ok((select departed_at is not null from public.pets where id = p), 'a pet that left stays gone');
+  perform pg_temp.ok((select departed_at is not null from public.pets where id = p) = gone, 'a pet that left stays gone');
 
   -- steps from the Shortcut
   k := public.new_step_key();

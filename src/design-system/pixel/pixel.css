@@ -1,0 +1,78 @@
+/* Pixel art: its colors, and how a picture is put on the page. The only raw colors outside Pocket's and the notebook's own token files. */
+:root {
+  /* ---- Pixel pet (see DESIGN.md §6 Pet). Sprites look the same in light and dark mode. ----
+     Read by design-system/pixel/render.ts: palette key "gold" → --px-gold; "-2" is the shade. */
+  --px-ink: #4a2a18;        --px-line: #1c181d;       --px-shine: #8d7470;
+  --px-white: #fffaf1;      --px-white-2: #e5dccf;
+  --px-blush: #fba98f;      --px-tongue: #c65a55;     --px-nose: #ee8b98;
+  --px-cream: #fde8bf;      --px-cream-2: #eccb93;
+  --px-bark: #87593a;       --px-bark-2: #6d462d;     --px-mud: #8a6a4c;
+  --px-shell: #f9b3a7;      --px-shell-2: #e38b80;
+  /* Coats: "-1" is the light rim, "-2" the shade. */
+  --px-gold-1: #ffebcc;     --px-gold: #ffd699;       --px-gold-2: #e2ab70;
+  --px-ear-1: #dba67c;      --px-ear: #c6844f;        --px-ear-2: #9c6839;
+  --px-pig-1: #fff0ee;      --px-pig: #ffcbc9;        --px-pig-2: #eba6a8;
+  --px-snout-1: #ee8a84;    --px-snout: #e08688;      --px-snout-2: #c8696c;
+  --px-snow-1: #ffffff;     --px-snow: #f4eee6;       --px-snow-2: #c9bcae;
+  --px-coal-1: #666c76;     --px-coal: #44474e;       --px-coal-2: #323239;
+  --px-pad: #f0c6a8;        --px-pad-2: #b97f62;
+  --px-ginger-1: #f3b476;   --px-ginger: #dd8d4b;     --px-ginger-2: #b56632;
+  --px-horn-1: #fffaf0;     --px-horn: #f2e2c4;       --px-horn-2: #cdb38e;
+  --px-muz-1: #ffe9da;      --px-muz: #f7d0b6;        --px-muz-2: #dea888;
+  --px-capy-1: #e2bb8f;     --px-capy: #c8966a;       --px-capy-2: #a27249;
+  --px-wool-1: #fffdf8;     --px-wool: #f8ead4;       --px-wool-2: #dcc4a2;
+  --px-face-1: #ffe9cf;     --px-face: #f2cfa6;       --px-face-2: #d6aa7f;
+  --px-rust-1: #f7ab7c;     --px-rust: #e2824c;       --px-rust-2: #b85d32;
+  --px-soot-1: #7d5b58;     --px-soot: #5d4040;       --px-soot-2: #472f31;
+  --px-bun-1: #ffffff;      --px-bun: #f7ecec;        --px-bun-2: #dbc0c8;
+  /* Radiant coats: how a pet looks when it grew up with great consistency. */
+  --px-gold-r1: #fff6df;    --px-gold-r: #ffe3a6;     --px-gold-r2: #f5b876;    --px-ear-r1: #ffc9a1;   --px-ear-r: #f3a577;    --px-ear-r2: #d5814f;
+  --px-pig-r1: #fff2fb;     --px-pig-r: #ffc4e3;      --px-pig-r2: #ee96c4;
+  --px-snow-r1: #ffffff;    --px-snow-r: #fff3d6;     --px-snow-r2: #e8cb94;    --px-coal-r1: #8b8fd0;  --px-coal-r: #6469a8;   --px-coal-r2: #4b4f86;
+  --px-ginger-r1: #ffd3a8;  --px-ginger-r: #ffa978;   --px-ginger-r2: #e27a52;
+  --px-capy-r1: #ffd7bd;    --px-capy-r: #ecae8d;     --px-capy-r2: #cb856b;
+  --px-wool-r1: #fffafb;    --px-wool-r: #ffe2e8;     --px-wool-r2: #f0b4c3;
+  --px-rust-r1: #ffb5b6;    --px-rust-r: #f5808b;     --px-rust-r2: #cf5668;
+  --px-bun-r1: #f6f0ff;     --px-bun-r: #ddd0fb;      --px-bun-r2: #b7a4ea;
+  /* Accessories, food and icons */
+  --px-red: #e8635f;        --px-red-2: #c24648;      --px-orange: #f78f43;    --px-orange-2: #d86f27;
+  --px-yellow: #ffd257;     --px-yellow-2: #e5a930;   --px-green: #7cc47f;     --px-green-2: #56a063;
+  --px-teal: #4fc6cf;       --px-teal-2: #2f9fab;     --px-blue: #6d9fe6;      --px-blue-2: #4a7cc4;
+  --px-lilac: #b9a2f2;      --px-lilac-2: #947ad4;    --px-pink: #ff9dbd;      --px-pink-2: #e37199;
+  --px-straw: #f0d28c;      --px-straw-2: #d1ab5d;
+  --px-wine: #a5323f;       --px-wine-2: #7c2331;     --px-plum: #7d5480;      --px-plum-2: #5f3d63;
+  --px-suit-1: #5f93a6;     --px-suit: #37687c;       --px-suit-2: #244756;
+  --px-honey-1: #ffe07a;    --px-honey: #fdc53f;      --px-honey-2: #df9728;    --px-shirt: #e23b35;      --px-shirt-2: #b22830;
+  --px-pot-1: #a9ad8c;      --px-pot: #878c70;        --px-pot-2: #686c57;
+  /* The pet's room, day and night (-n) */
+  --px-wall: #dff1ee;       --px-wall-2: #d2e8e5;     --px-trim: #fffaf1;
+  --px-floor: #e9c79b;      --px-floor-2: #d9b182;    --px-rug: #f6b7c1;       --px-rug-2: #fbd7dc;
+  --px-frame: #fffaf1;      --px-frame-2: #a08a7c;
+  --px-sky: #a9def5;        --px-sky-g: #c4d5de;      --px-hill: #8ecb95;
+  --px-wall-n: #46507c;     --px-wall-2-n: #3f4871;   --px-trim-n: #7f86b0;
+  --px-floor-n: #6d5e7c;    --px-floor-2-n: #5d5070;  --px-rug-n: #8a6694;     --px-rug-2-n: #a583ad;
+  --px-frame-n: #a9aed2;    --px-frame-2-n: #2e3559;
+  --px-beam: rgb(255 226 140 / 0.2);     --px-beam-2: rgb(255 232 160 / 0.42);  --px-mote: rgb(255 250 226 / 0.9);
+  --px-beam-n: rgb(190 206 255 / 0.07);  --px-beam-2-n: rgb(200 214 255 / 0.2);
+  --px-sky-n: #232b52;      --px-hill-n: #2f4a5c;     --px-cloud-n: #5d678f;   --px-moon: #fff1b8;
+  /* The room's own pieces (pixel/home.ts, pixel/decor.ts): wallpapers, floors and furniture. */
+  --px-trim-2: #e5dccf;
+  --px-candy: #ffdbe2;      --px-candy-2: #f7bfca;    --px-grove: #d6ecd0;     --px-grove-2: #b7d6b4;
+  --px-board: #eef7f6;      --px-board-2: #cfe4e6;    --px-mortar: #efe0cd;
+  --px-log-1: #d6a577;      --px-log: #c08a5c;        --px-log-2: #9a6840;
+  --px-brick-1: #e69a82;    --px-brick: #d9826a;      --px-brick-2: #c06a54;
+  --px-glass: #dcf3ee;      --px-glass-2: #b9ddd6;    --px-space: #3d426e;     --px-space-2: #2c3056;
+  --px-metal: #c5ccd8;      --px-metal-2: #98a2b3;    --px-tile: #bfe4e6;      --px-tile-2: #a3cfd3;
+  --px-grass: #a9db93;      --px-grass-2: #86c47a;    --px-tatami: #e6da9f;    --px-tatami-2: #d6c884;
+  --px-track: #de7a66;      --px-track-2: #c9634f;    --px-sand: #f5e2b4;      --px-sand-2: #e3c88e;
+  --px-concrete: #d3d4d8;   --px-concrete-2: #b9bbc2; --px-stone: #e3ded4;     --px-stone-2: #bdb6a8;
+  --px-terra-1: #f0b28a;    --px-terra: #e59c70;      --px-terra-2: #cf8258;
+  /* The room's light through the day, laid over it (multiplied), and the shine of lamps at night. */
+  --px-light-dawn: #ffeedd; --px-light-day: #ffffff;  --px-light-dusk: #ffd3b8; --px-light-night: #7e86c4;
+  --px-shine-warm: rgb(255 226 140 / 0.75);
+}
+
+/* A strip of frames as one background; playing it slides the strip. */
+.px-art { display: block; flex: none; background-repeat: no-repeat; background-position-x: var(--px-x, 0); image-rendering: pixelated; }
+.px-art--play { animation: px-art infinite; }
+@keyframes px-art { from { background-position-x: var(--px-x, 0); } to { background-position-x: calc(var(--px-x, 0px) + var(--px-strip)); } }

@@ -1,0 +1,37 @@
+/* The notebook's own colors. The paper stays cream at night, a little dimmer, like a real notebook on a dark desk. */
+:root {
+  --paper: #fdfbf5;          /* cream notebook page */
+  --paper-line: #dcdcd8;     /* grid squares */
+  --paper-margin: #f2c9cf;   /* pink margin rule */
+  --paper-spine: #b7aaf0;    /* lavender bound edge */
+  --ink: #2a2622;            /* pen outlines */
+  --pencil: #b9b4aa;         /* faint marks, empty states */
+  --petal-pink: #e3a1a6;
+  --petal-yellow: #ecce62;
+  --leaf: #8fbf8a;
+  --soil: #c8a98a;
+  --tape: rgba(183, 170, 240, 0.45);
+  --font-hand: "Caveat", "Bradley Hand", "Segoe Print", cursive;
+
+  /* Today's square and row */
+  --nb-today: #36c5cf;
+  --nb-today-line: #19a8b3;
+  /* A rainbow flower runs through these */
+  --nb-rainbow-1: #ff7eb3;  --nb-rainbow-2: #ff8a3d;  --nb-rainbow-3: #ffc93c;
+  --nb-rainbow-4: #5ccf8a;  --nb-rainbow-5: #5bc0f2;  --nb-rainbow-6: #a78bfa;
+
+  /* How it lies on the page */
+  --nb-shadow: 0 4px 14px rgba(31, 80, 88, 0.08), 0 1px 3px rgba(31, 80, 88, 0.06);
+  --nb-shadow-lg: 0 18px 50px rgba(31, 80, 88, 0.18);
+  --nb-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --nb-fast: 140ms;
+}
+:root[data-theme="dark"] {
+  --paper: #f4efe2;
+  --paper-line: #d6d1c4;
+  --paper-spine: #8e7fe0;
+  --nb-today: #3fd0da;
+  --nb-today-line: #6ee0e8;
+  --nb-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  --nb-shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.5);
+}
