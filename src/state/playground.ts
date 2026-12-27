@@ -1,7 +1,7 @@
 import type { AnimId } from "../design-system";
 import { ACCESSORY_ART } from "../design-system/pixel/accessories";
 import { isDrawn } from "../design-system/pixel/decor";
-import { DECOR, KIBBLE, PLACES, SPECIES, THEMES, YARD, decorById, sceneOf, spotOf, type SceneId } from "../data/petCatalog";
+import { DECOR, PLACES, SPECIES, THEMES, YARD, decorById, sceneOf, spotOf, type SceneId } from "../data/petCatalog";
 import type { RaceWeek } from "../lib/yard";
 import { STICKERS, type TraitId } from "../data/petGoals";
 import type { GameId } from "../data/petGames";
@@ -18,7 +18,7 @@ import type { MomentId } from "../lib/petLife";
 import { gameOn, roundItem } from "../lib/petPlays";
 import { PLAN } from "../lib/plan";
 import { birthdayItem, wishItem } from "../lib/birthday";
-import { MAX_GUESTS, type Visit } from "../lib/visits";
+import { MAX_GUESTS, guestFor, plateTimeAt, type Visit } from "../lib/visits";
 import type { WeatherKind } from "../lib/weather";
 import { logStore, persist } from "./log";
 import { clock, mirrorActivity, myId, petDo, setClock, setSteps, worldOf, worldState } from "./pet";
@@ -283,7 +283,7 @@ function visit(friend: string, n: number, at: number, until: number, coins: numb
   const f = friendById(friend)!;
   const room = Object.values(worldState(petStore.get())?.room ?? {});
   const day = iso(addDays(parseISO("2001-01-01"), n));
-  return { key: `${day}m:${friend}`, friend, day, time: "m", at, until, thing: f.likes.find((id) => room.includes(id)), food: f.food, coins, scene: f.group === "rare" ? "yard" : undefined };
+  return { key: `${day}m:${friend}`, friend, day, time: "m", at, until, thing: f.likes.find((id) => room.includes(id)), food: f.food ?? "-", coins, scene: f.group === "rare" ? "yard" : undefined };
 }
 /** It walks in, or out again if it's here. A fourth one sends the first home. */
 export function inviteFriend(friend: string) {
@@ -316,28 +316,40 @@ export function leaveGifts() {
 export function emptyBook() {
   put({ events: petStore.get().events.filter((e) => e.kind !== "plate" && !e.item?.startsWith("visit:")) });
   forgetFriends();
-  setBoost({ visits: [] });
+  setBoost({ visits: [], emptied: clock().getTime() });
 }
-/** Fills the plate if it's empty and goes to the moment somebody walks in. */
-export function nextVisit() {
+/** Goes on, an hour at most at a time, to just before somebody (or this friend) walks in, so you see it happen. */
+function untilSomeone(friend?: string) {
   let t = clock().getTime();
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 200; i++) {
     const g = guestsNow();
     if (!g) return;
-    if (!g.plate) petDo("plate", KIBBLE.id);
-    const next = guestsNow()?.nextAt;
-    // A second before it, so you see it happen.
-    if (next && next - 1500 > t) {
-      t = next - 1500;
-      const comes = !g.here.some((v) => v.until === next);
-      moveClock(new Date(t));
-      if (comes) return;
-      t = next + 1000;
-    } else t += 36e5;
+    const next = g.nextAt && g.nextAt - t < 36e5 ? g.nextAt : undefined;
+    t = next ? next + 500 : t + 36e5;
     moveClock(new Date(t));
+    if (next && guestsNow()?.here.some((v) => v.at === next && (!friend || v.friend === friend))) return moveClock(new Date(next - 1500));
   }
 }
-/** Goes to the moment a rare guest comes, by the real rules: the right day, the dish on the plate or something on its face. */
+/** The next one to walk in, for a toy or for what's on the plate. */
+export const nextVisit = () => untilSomeone();
+/** Its own food on the plate, as if you had just bought it: whatever stood there is gone. */
+export function serve(friend: string) {
+  const food = friendById(friend)!.food;
+  const s = worldState(petStore.get());
+  if (!food || !s) return;
+  const { tz } = petStore.get().home!;
+  const slot = JSON.stringify(s.guests.plateFor);
+  put({ events: petStore.get().events.filter((e) => e.kind !== "plate" || JSON.stringify(plateTimeAt(tz, new Date(e.at).getTime(), "")) !== slot) });
+  petDo("plate", food);
+  untilSomeone(friend);
+}
+/** Who can be called with food right now. */
+export const canServe = (friend: string) => {
+  const s = worldState(petStore.get());
+  const g = s && friendById(friend)!.food ? guestFor(friendById(friend)!.food!, s) : undefined;
+  return !!g && !g.not;
+};
+/** Goes to the moment a rare guest comes, by the real rules: the right day and its dish, or something on the pet's face. */
 export function rareMoment(what: "newyear" | "friday" | "disguise" | "honey") {
   if (what !== "newyear") ownYard(true);
   const t = clock();
@@ -348,7 +360,7 @@ export function rareMoment(what: "newyear" | "friday" | "disguise" | "honey") {
   if (what === "friday") t.setDate(t.getDate() + ((5 - t.getDay() + 7) % 7));
   t.setHours(what === "friday" || what === "disguise" ? 18 : 14, 0, 0, 0);
   moveClock(t);
-  const [friend, food] = { newyear: ["horang", "tteokguk"], friday: ["nacho", "elote"], disguise: ["hana", KIBBLE.id], honey: ["pooh", "honeypot"] }[what];
+  const [friend, food] = { newyear: ["horang", "tteokguk"], friday: ["nacho", "elote"], disguise: ["hana", ""], honey: ["pooh", "honeypot"] }[what];
   // As if it hadn't been here for a while.
   const drop = (e: PetEvent) => (e.kind === "plate" && (e.day === iso(t) || e.item === food)) || (e.kind === "equip" && !!e.item?.startsWith("face:")) || (e.kind === "claim" && pairOf(friend).some((f) => e.item?.startsWith("visit:") && e.item.includes(`:${f.id}:`)));
   put({ events: petStore.get().events.filter((e) => !drop(e)) });
@@ -356,14 +368,8 @@ export function rareMoment(what: "newyear" | "friday" | "disguise" | "honey") {
     setBoost({ owned: [...new Set([...(petStore.get().boost?.owned ?? []), "glasses"])] });
     petDo("equip", "face:glasses");
   }
-  petDo("plate", food);
-  for (let i = 0; i < 12; i++) {
-    const next = guestsNow()?.nextAt;
-    if (!next) return;
-    moveClock(new Date(next + 500));
-    // Back to just before it walks in.
-    if (guestsNow()?.here.some((v) => v.friend === friend)) return moveClock(new Date(next - 1500));
-  }
+  if (food) petDo("plate", food);
+  untilSomeone(friend);
 }
 /** The yard is yours, or for sale again. */
 export function ownYard(on: boolean) {

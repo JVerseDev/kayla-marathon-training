@@ -10,7 +10,7 @@ const Face = ({ id, scale = 2 }: { id: string; scale?: number }) => (
     <PixelStrip strip={guestStill(id)} scale={scale} />
   </span>
 );
-const FOODS = [undefined, "kibble", "melon", "sardines"];
+const FOODS = [undefined, "corn", "melon", "sardines"];
 /** As far as this many stops, and part of the way to the next. */
 export const roadStops = (reached: number, unread: string[] = []) =>
   STOPS.map((s, i) => ({ id: s.id, name: s.name.replace(" Bridge", ""), miles: s.at, reached: i < reached, isNew: i < reached && unread.includes(s.id), art: s.souvenir && <PixelStrip strip={tileStrip(s.souvenir)} scale={1} /> }));
@@ -34,7 +34,7 @@ export function FriendParts() {
       <div className="dg-grid" data-pk-volume="loud">
         <Demo
           name="GuestPlate"
-          rule="The one thing in the room that brings friends. Empty, it shows a plus and asks for nothing: an empty plate is a quiet day, never a loss. Filled, the food stays until the next morning. It sits in the room's own pixels, and its touch target is never under 44px."
+          rule="Each food brings its own friend. Empty, it shows a plus and asks for nothing: an empty plate is a quiet time, never a loss. Filled, the food stays until this visiting time ends. It sits in the room's own pixels, and its touch target is never under 44px."
         >
           <div className="dg-row dg-row--end" style={{ gap: 32 }}>
             <GuestPlate scale={3} food={FOODS[food]} label="Change the food" onPick={() => setFood((food + 1) % FOODS.length)} />

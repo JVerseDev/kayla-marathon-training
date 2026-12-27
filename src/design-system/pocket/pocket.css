@@ -219,7 +219,7 @@ button.pk-stamp::before { content: ""; position: absolute; inset: -7px; }
 .pk-dialog__foot { display: flex; justify-content: flex-end; gap: var(--pk-3); flex-wrap: wrap; }
 @media (max-width: 480px) { .pk-dialog__foot .pk-btn { flex: 1; } }
 .pk-toast { display: inline-flex; align-items: center; gap: var(--pk-2); min-height: 44px; padding: 0 16px; font: var(--pk-hud-m); color: var(--pk-ink); background: var(--pk-panel); border: 3px solid var(--pk-outline); border-radius: var(--pk-r-pill); box-shadow: 0 4px 0 0 var(--pk-outline); animation: pk-pop var(--pk-t-pop) var(--pk-ease-pop); }
-.pk-toast--dock { position: fixed; z-index: var(--pk-z-toast); left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); translate: -50% 0; }
+.pk-toast--dock { position: fixed; z-index: var(--pk-z-toast); left: 50%; bottom: calc(var(--pk-dock) + env(safe-area-inset-bottom, 0px)); translate: -50% 0; }
 
 /* ---- Meter: the pet's own bars, in segments ---- */
 .pk-meter { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: var(--pk-2); font: var(--pk-hud-s); }
@@ -458,6 +458,10 @@ button.pk-save--pill:active { transform: translateY(2px); box-shadow: none; }
 .pk-item--locked { cursor: default; border-style: dashed; border-color: var(--pk-edge); box-shadow: none; color: var(--pk-ink-3); margin-bottom: 4px; }
 .pk-item--locked:active { transform: none; box-shadow: none; }
 .pk-item--locked .pk-item__art > * { filter: brightness(0); opacity: 0.22; }
+.pk-item--wait { cursor: default; border-color: var(--pk-edge); box-shadow: none; color: var(--pk-ink-2); }
+.pk-item--wait:active { transform: none; box-shadow: none; }
+.pk-item--wait .pk-item__art > * { filter: grayscale(1); opacity: 0.45; }
+.pk-item--wait .pk-price { background: none; color: var(--pk-ink-2); }
 .pk-item--selected { outline: 3px solid var(--pk-shell-text); outline-offset: 2px; }
 .pk-item__tag--sale { background: var(--pk-coin); }
 .pk-item--just .pk-item__art > * { animation: pk-off-shelf var(--pk-t-slow) var(--pk-ease) both; }

@@ -2,7 +2,7 @@ import "../../playground.css";
 import { useState, type ReactNode } from "react";
 import { PET_CROP, PixelItem, PixelSprite, type AnimId, type SpeciesId, type StageId } from "../../design-system";
 import { Button, Chip, IconButton, Pix, Sheet } from "../../design-system/pocket";
-import { SPECIES, decorById } from "../../data/petCatalog";
+import { SPECIES, decorById, foodById } from "../../data/petCatalog";
 import { TRAITS, TRICKS, type TraitId } from "../../data/petGoals";
 import { FRIENDS } from "../../data/petFriends";
 import { TOYS } from "../../data/petToys";
@@ -18,7 +18,7 @@ import { replayTour } from "../../state/firstOpen";
 import { usePet } from "../../state/pet";
 import { replayWelcome } from "../../state/welcome";
 import { play, setSound, useSoundOn, wake } from "../../state/sound";
-import { addCoins, addMiles, addRibbons, bringFind, dropRibbons, emptyBook, emptyCloset, askFor, setLevel, setQuests, setStickers, setTrait, fillBasket, fillBook, freshDay, hatchedElsewhere, hearFromPartner, inviteFriend, leaveGifts, leftForGood, nextVisit, ownEverything, ownRoom, partNow, playMove, playToy, rareMoment, restartRoad, openGate, ownYard, petIs, setFlowers, setPart, setPet, setTogether, setWeather, startOver, toNextStop, setArcade, setBirthday, sundayDuet, noTrophies, wonBefore, usePlayground, type Part } from "../../state/playground";
+import { addCoins, addMiles, addRibbons, bringFind, dropRibbons, emptyBook, emptyCloset, askFor, setLevel, setQuests, setStickers, setTrait, fillBasket, fillBook, freshDay, hatchedElsewhere, hearFromPartner, canServe, inviteFriend, serve, leaveGifts, leftForGood, nextVisit, ownEverything, ownRoom, partNow, playMove, playToy, rareMoment, restartRoad, openGate, ownYard, petIs, setFlowers, setPart, setPet, setTogether, setWeather, startOver, toNextStop, setArcade, setBirthday, sundayDuet, noTrophies, wonBefore, usePlayground, type Part } from "../../state/playground";
 
 const MOODS: Array<[TestMood, string]> = [
   ["happy", "Happy"],
@@ -305,7 +305,7 @@ export default function Playground() {
               </Group>
             )}
             {!gone && (
-              <Group title="Friends" note="They come for what's on the plate and in the room. Tap one here to invite it, tap again and it leaves.">
+              <Group title="Friends" note="Each comes for its own food, and maybe to play with something it likes. Tap one here to invite it, tap again and it leaves.">
                 <Chip onClick={onPet(nextVisit)}>Go to the next visit</Chip>
                 <Chip onClick={onPet(leaveGifts)}>Leave three gifts</Chip>
                 <Chip onClick={onPet(fillBook)}>Everyone has been here</Chip>
@@ -313,6 +313,15 @@ export default function Playground() {
                 {FRIENDS.map((f) => (
                   <Chip key={f.id} selected={state.guests.here.some((v) => v.friend === f.id)} onClick={onPet(() => inviteFriend(f.id))}>
                     {f.name}
+                  </Chip>
+                ))}
+              </Group>
+            )}
+            {!gone && (
+              <Group title="Put out its food" note="By the real rules: the food goes on the plate, and the clock moves to just before its friend walks in. Only foods that work right now are here.">
+                {FRIENDS.filter((f) => f.group !== "rare" && canServe(f.id)).map((f) => (
+                  <Chip key={f.id} onClick={onPet(() => serve(f.id))}>
+                    {foodById(f.food!)!.name}
                   </Chip>
                 ))}
               </Group>

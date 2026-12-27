@@ -13,6 +13,18 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: "2026-12-27-own-food",
+    date: "2026-12-27",
+    title: "Every friend has a favorite food",
+    points: [
+      "Each friend comes for its own food now, every time. The shop's Pantry has a shelf for them, called “Brings friends”.",
+      "Who a food brings is a surprise the first time. After that the shop tells you.",
+      "You can fill the little plate three times a day: morning, afternoon and evening. Kibble is just for our pet.",
+      "Some friends also drop by to play with a toy they like, even when the plate is empty.",
+      "Most rare friends only wait for their moment, like fog or a rest day. They don't need food at all.",
+    ],
+  },
+  {
     id: "2026-12-27-birthdays",
     date: "2026-12-27",
     title: "Birthdays, and a tidy tab for you",
@@ -68,8 +80,8 @@ export const UPDATES: Update[] = [
     date: "2026-12-27",
     title: "Our pet has friends now",
     points: [
-      "Put something on the little plate in the pet's room, and friends drop by. Kibble is free, but better food brings more of them.",
-      "There are 18 friends to meet. Each one comes for something it likes, so what's in the room decides who visits.",
+      "Put something on the little plate in the pet's room, and friends drop by.",
+      "There are 18 friends to meet. Each one comes for something it likes.",
       "When they leave, tap the little pouches on the floor: there are coins inside. After five visits a friend leaves something special.",
       "The book button opens the Guest Book: who has been here, what they like, and hints about the ones you haven't met.",
       "The map button opens the road. Our miles together walk the pet around California, and every stop sends a postcard.",

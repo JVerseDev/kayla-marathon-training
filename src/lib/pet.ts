@@ -180,6 +180,8 @@ export interface Boost {
   miles?: number;
   /** Friends who were invited, and when. */
   visits?: Visit[];
+  /** When the Guest Book was emptied. */
+  emptied?: number;
   /** The gate is open, for this race. */
   gate?: RaceWeek["id"];
   /** This many weeks were finished before. */
@@ -702,7 +704,7 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
   const yard = { mine: owned.has(YARD.id), race, open: owned.has(YARD.id) || !!race || birthdays.today.length > 0 || isNewYear(today) };
 
   /* friends: who comes depends on what's yours, and some leave something */
-  const guests = guestsOf({ home, pet: pet.id, species: pet.species, events: all, arrivals: road.arrivals, owned, away: departedAt === undefined ? trips : [...trips, { left: departedAt }], invited: boost?.visits, activity, team: new Set(homeDays.filter((d) => d.team).map((d) => d.date)), gate: !!boost?.gate }, now);
+  const guests = guestsOf({ home, pet: pet.id, species: pet.species, events: all, arrivals: road.arrivals, owned, away: departedAt === undefined ? trips : [...trips, { left: departedAt }], invited: boost?.visits, activity, team: new Set(homeDays.filter((d) => d.team).map((d) => d.date)), gate: !!boost?.gate, playing: !!boost, emptied: boost?.emptied }, now);
   coins += guests.earned;
   guests.plates.forEach((food) => food !== KIBBLE.id && (pantry[food] = Math.max(0, (pantry[food] ?? 0) - 1)));
   const keepsakes = [...new Set([...guests.keepsakes, ...keepsakesFrom(snacksShared(all)).map((f) => f.id)])];

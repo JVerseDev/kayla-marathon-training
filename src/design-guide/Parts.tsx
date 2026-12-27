@@ -512,10 +512,11 @@ export function Game() {
         <ItemTile name="Hidden" art={<PixelItem id="melon" scale={3} />} state="locked" hint="Monterey" />
         <ItemTile name="Play tent" art={<PixelStrip strip={tileStrip("co-tent")} scale={1} />} price={320} trying={tile === "tent"} onPick={() => setTile(tile === "tent" ? "" : "tent")} />
         <ItemTile name="Kibble" art={<PixelItem id="kibble" scale={3} />} state="owned" note="Free today" selected={tile === "free"} onPick={() => setTile("free")} />
+        <ItemTile name="Street corn" art={<PixelItem id="elote" scale={3} />} state="wait" note="Friday evening" />
       </div>
       <p className="dg-note">
-        States, left to right: for sale, new, free, can't afford yet, costs ribbons, yours, on right now, locked (a silhouette, with where on the road it unlocks), being tried (tap it: it stands in the room and nothing is paid yet), and one with a note of its own
-        instead of a price. The tile you picked is outlined.
+        States, left to right: for sale, new, free, can't afford yet, costs ribbons, yours, on right now, locked (a silhouette, with where on the road it unlocks), being tried (tap it: it stands in the room and nothing is paid yet), one with a note of its own
+        instead of a price, and one that's yours but of no use right now (gray, with the reason). The tile you picked is outlined.
       </p>
 
       <ShopParts />

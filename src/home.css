@@ -28,7 +28,7 @@ main:has(> .home) { padding-block: var(--pk-2) var(--home-pad, 100px); }
 .home-pick__tile > .px-art { margin-top: -16px; }
 .home-pick__tile b { font: var(--pk-hud-m); }
 .home-pick__tile small { font: var(--pk-t-small); color: var(--pk-ink-2); }
-.home-take { position: sticky; z-index: 2; bottom: calc(98px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: var(--pk-3); padding: var(--pk-2) var(--pk-3); color: var(--pk-ink); background: var(--pk-panel); border: 3px solid var(--pk-outline); border-radius: var(--pk-r-l); box-shadow: 0 4px 0 0 var(--pk-outline); animation: pk-rise var(--pk-t-move) var(--pk-ease) both; }
+.home-take { position: sticky; z-index: 2; bottom: calc(var(--pk-dock) + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: var(--pk-3); padding: var(--pk-2) var(--pk-3); color: var(--pk-ink); background: var(--pk-panel); border: 3px solid var(--pk-outline); border-radius: var(--pk-r-l); box-shadow: 0 4px 0 0 var(--pk-outline); animation: pk-rise var(--pk-t-move) var(--pk-ease) both; }
 .home-take p { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; }
 .home-take b { font: var(--pk-hud-m); }
 .home-take small { font: var(--pk-t-small); color: var(--pk-ink-2); }
@@ -143,6 +143,11 @@ main:has(> .home) { padding-block: var(--pk-2) var(--home-pad, 100px); }
 .home-pads { display: flex; gap: 6px; }
 .home-pads > .pk-btn { flex: 1; min-width: 0; padding-inline: 8px; }
 .home-deck .pk-callout { font: var(--pk-t-small); }
+/* The shortest phones: everything a little closer together, so the buttons stay clear of the pet's button in the tab bar. */
+@media (max-height: 600px) {
+  main:has(> .home) { padding-top: var(--pk-1); }
+  .home__main, .home-deck { gap: var(--pk-1); }
+}
 
 /* ---- Decorate: the tray lies over the buttons and the front of the floor ---- */
 .home-tray { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 2px; padding: var(--pk-2) var(--pk-3) var(--pk-2); background: var(--pk-panel); color: var(--pk-ink); border: 3px solid var(--pk-outline); border-radius: var(--pk-r-l); box-shadow: 0 4px 0 0 var(--pk-outline); animation: pk-rise var(--pk-t-move) var(--pk-ease) both; }

@@ -96,6 +96,7 @@
   /* ---- Space (4px base) ---- */
   --pk-1: 4px; --pk-2: 8px; --pk-3: 12px; --pk-4: 16px; --pk-5: 20px; --pk-6: 24px; --pk-8: 32px; --pk-10: 40px; --pk-12: 48px;
   --pk-tap: 44px;                        /* smallest touch target */
+  --pk-dock: 114px;                      /* what the pinned tab bar takes at the bottom, with its raised button: anything above it starts here */
   --pk-page: 1120px;                     /* widest a page gets: a wider screen is the same design with more room */
 
   /* ---- Shape ---- */

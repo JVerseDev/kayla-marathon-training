@@ -75,11 +75,13 @@ The saved room keeps its current places, so nothing already bought is lost. New 
 
 **Built (plan 6)**, in `lib/visits.ts`; its numbers are at the top of that file.
 
-- Three visiting times a day: morning (7–12), afternoon (12–5), evening (5–10), in the home's own time zone. Who comes is settled when one begins, or when the plate is first filled during it, so moving a toy later changes nothing. Both phones see the same guests and nothing needs saving.
-- **No food, no guests** (the Neko Atsume rule). Kibble is free, once a day for the two of you, and brings neighbors. Anything from the pantry brings more friends and nicer gifts. The plate lasts until the next morning. An empty plate costs nothing.
-- Each friend likes two or three things in the room. One of them there gives it a good chance; two, a better one. Its favorite food on the plate counts like one more, so nobody depends on an expensive piece.
-- At most three friends at once and one new friend a day. The very first plate brings someone within a minute.
-- They stay one to three hours. Then a pouch lies where they sat: 1–2 coins after kibble, 3–4 after better food. One tap takes them all. What's left there also waits in the wallet, and never expires. Visits never go to the activity feed.
+- Three visiting times a day: morning (7–12), afternoon (12–5), evening (5–10), in the home's own time zone. Both phones see the same guests and nothing needs saving.
+- **Its own food brings a friend, for certain** (plan 12): one food for each of the 18, never shared, 12 to 24 coins. It comes within a quarter of an hour, the very first one within a minute. Kibble and other food bring nobody, and the plate doesn't offer them.
+- **One plate for each visiting time.** The food stays until that ends; in the last half hour it's for the next one. An empty plate costs nothing. The plate only takes food that brings somebody now, and says why for the rest.
+- **Who it is, is a surprise** until that friend has visited once. After that the shop, the plate and the Guest Book say so.
+- **Some come to play.** Each friend likes two or three things at home. One of them there gives it a chance to drop by, two a better one, with or without food. Who comes to play is settled when a visiting time begins, so moving a toy later changes nothing. At most two at a time, and one new one a day.
+- At most three friends at once.
+- They stay one to three hours. Then a pouch lies where they sat: 1–2 coins when it came to play, 3–4 when it came for its food. One tap takes them all. What's left there also waits in the wallet, and never expires. Visits never go to the activity feed.
 - After five visits a friend leaves its **keepsake**: a signed photo for the wall (neighbors), or something of its own for the shelf (road friends).
 - The pet greets friends it knows, watches a new one from a distance, and leaves a toy alone while a friend is on it.
 - While the pet is away (see §6), nobody visits. Friends also visit the egg.
@@ -92,7 +94,7 @@ The saved room keeps its current places, so nothing already bought is lost. New 
 
 They use the eight animals' bodies, each always with its own hat, scarf or glasses, so nobody mistakes one for your pet. The one that shares your pet's species is its **cousin**, and visits a little more often.
 
-| Friend | Animal | Likes | Guest food |
+| Friend | Animal | Likes | Its own food |
 |---|---|---|---|
 | Scout | Golden retriever | ball, kiddie pool | bone biscuit |
 | Rosie | Pig | cardboard box, ball pit | sweet corn |
@@ -105,9 +107,9 @@ They use the eight animals' bodies, each always with its own hat, scarf or glass
 
 ### Road friends (10): met as your miles add up
 
-Each has its own drawing (`pixel/friends.ts`), a small voice you hear when you tap it, and a favorite food from its region, sold in the pantry from its stop on. They all like something in the room, and some also the tree or the pond.
+Each has its own drawing (`pixel/friends.ts`), a small voice you hear when you tap it, and a food of its own from its region, sold in the pantry from its stop on. They all like something in the room, and some also the tree or the pond.
 
-| Friend | Met at | Road miles | Likes | Favorite food |
+| Friend | Met at | Road miles | Likes | Its own food |
 |---|---|---|---|---|
 | Pico the parrot | Golden Gate Bridge | 12 | bunting, window feeder | sunflower seeds |
 | Slowmo the banana slug | The redwoods | 35 | potted fern, redwood wallpaper | mushrooms |
@@ -126,7 +128,7 @@ Each has its own drawing (`pixel/friends.ts`), a small voice you hear when you t
 
 ### Rare guests (12): need something special
 
-**Built (plan 9)**, in `lib/rare.ts`. They come to the yard only, with food on the plate, and don't take a place from the other friends: three as always, and one rare guest at most. When its moment is there a rare guest comes for certain, then not again for six days. Fog and rain are written down for the home by the first phone that sees them (only the word, never a place), so both phones agree. After three weeks without either, a gray sky will do.
+**Built (plan 9)**, in `lib/rare.ts`. They come to the yard only and don't take a place from the other friends: three as always, and one rare guest at most. Most wait for a moment and need no food; three dishes call the others. When its moment is there a rare guest comes for certain, then not again for six days. Fog and rain are written down for the home by the first phone that sees them (only the word, never a place), so both phones agree. After three weeks without either, a gray sky will do.
 
 | Friend | Comes when | Hint in the Guest Book |
 |---|---|---|
@@ -144,7 +146,7 @@ Each has its own drawing (`pixel/friends.ts`), a small voice you hear when you t
 **The last six** (built, plan 11) nod to *Bon Appétit, Your Majesty*, *100 Days of Deception*, *Nacho Libre* and *Winnie-the-Pooh*. The drawings and every line are our own.
 
 - **Couples** arrive, stand and leave together, and count as one rare guest. You meet both on one card. Tap one and the other answers.
-- **Called by a dish** (soup, corn, honey): what you paid for works. They come before a rare guest who's there by chance, also when the dish replaces kibble halfway, and never send away who's already there. Honey and corn are sold once the yard is yours. While Pooh is still resting, the shop says when he's back.
+- **Called by a dish** (soup, corn, honey): what you paid for works. They come before a rare guest who's there by chance, and never send away who's already there. The dish has to be out at the right time: corn on a Friday evening. Honey and corn are sold once the yard is yours. While Pooh is still resting, the shop says when he's back.
 - **New Year** opens the gate for everyone, like race week, but only for the royal couple. The soup is sold on those eight days only. They may come every day, and leave their keepsakes after three visits instead of five.
 
 **Race week** (built, plan 9). From six days before a race the gate is open for everyone, whether the yard is yours or not. The first time you step out, every friend you've met walks in, one after another, under pixel confetti: once on each phone, and a tap skips it. For the rest of the week a dozen stand around, and the Mayor comes every day. It's for show, with no gifts, so nobody who misses it loses anything.
@@ -333,6 +335,6 @@ One plan each, in this order. Each one moves its screens to Pocket and removes t
 - New event kinds only; never change what an old event means.
 - Every number goes at the top of a rules file and into the season test before it goes on a screen.
 - Anything a friend, a find or a ribbon gives must be reachable by a patchy pair. Rare means "later", never "never".
-- A new friend needs: a sprite with its five loops (standing, walking, playing, resting, waving), a voice, a hello, likes, a favorite food, a keepsake, a hint, and a control in the Playground.
+- A new friend needs: a sprite with its five loops (standing, walking, playing, resting, waving), a voice, a hello, likes, a food of its own (sold and drawn, nobody else's), a keepsake, a hint, and a control in the Playground.
 - Each plan builds the movement listed for it in §10 and in the guide, and adds its timings to the Pocket tokens, never as numbers in a view.
 - Keep Jan's body stats out, as always, and never show one person's numbers beside the other's.

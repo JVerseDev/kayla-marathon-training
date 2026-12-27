@@ -77,7 +77,7 @@ function Hello({ text, at, tall }: { text: string; at: { x: number; y: number };
 }
 
 const HOURS: Hour[] = ["morning", "afternoon", "evening"];
-const FOODS: Array<[string, string]> = [["kibble", "Kibble"], ["corn", "Corn"], ["biscuit", "Biscuit"], ["bamboo", "Bamboo"], ["melon", "Melon"], ["carrot", "Carrot"], ["berries", "Berries"]];
+const FOODS: Array<[string, string]> = [["corn", "Corn"], ["biscuit", "Biscuit"], ["bamboo", "Bamboo"], ["melon", "Melon"], ["carrot", "Carrot"], ["berries", "Berries"]];
 const SEASON = [
   { id: "start", label: "Week 2", miles: 0 },
   { id: "middle", label: "Week 12", miles: 440 },
@@ -86,7 +86,7 @@ const SEASON = [
 
 export function Home() {
   const [m, setM] = useState<Moment>({
-    day: 1, hour: "morning", sky: "clear", rest: false, both: false, raceWeek: false, miles: 440, yard: false, food: "kibble",
+    day: 1, hour: "morning", sky: "clear", rest: false, both: false, raceWeek: false, miles: 440, yard: false, food: "corn",
     out: { big1: "tent", big2: "pool", s1: "box", s2: "cushion", win: "feeder", y1: "pool", ys1: "ball", ys2: "cushion" },
   });
   const [visits, setVisits] = useState<Visit[] | null>(null);
@@ -212,7 +212,7 @@ export function Home() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="gp-p">{m.food ? "Nobody this time. Try other things, or come back later." : "Nobody: the guest plate is empty. No food, no guests."}</p>
+                  <p className="gp-p">{m.food ? "Nobody this time. Try other things, or come back later." : "Nobody: the guest plate is empty, and nobody came to play."}</p>
                 )}
                 <Button size="sm" onClick={() => change({})}>
                   Rearrange the room
@@ -275,9 +275,9 @@ export function Home() {
       <h3 className="dg-h3">How a visit is decided</h3>
       <div className="dg-grid dg-rules">
         {[
-          ["No food, no guests.", "The guest plate decides whether anyone comes at all. Kibble works; a favorite food makes its friend more likely. It costs a few coins a day, so coins always have somewhere to go."],
-          ["Friends come for things.", "Each likes two or three. One of them out gives a chance, two a better one, and its favorite food on the plate counts like one more. Small spots hold one friend, large spots two."],
-          ["Three times a day.", "Morning, afternoon and evening are each worked out from the date and the room, so both phones see the same guests. Nothing happens to you for staying away."],
+          ["Its own food brings a friend.", "Every friend has one, and comes for it for certain. Kibble brings nobody. Which food is whose stays a surprise until you've met. A plate costs a few coins, so coins always have somewhere to go."],
+          ["Some come to play.", "Each likes two or three things. One of them out gives it a chance to drop by, two a better one, also with an empty plate. Small spots hold one friend, large spots two."],
+          ["Three times a day.", "Morning, afternoon and evening each have a plate of their own, and are worked out from the date and the room, so both phones see the same guests. Nothing happens to you for staying away."],
           ["They leave something.", "A few coins every time, on the floor where they sat, and in the wallet. After five visits a keepsake: a signed photo from a neighbor, something of its own from a road friend."],
           ["Your pet comes first.", "It greets friends it knows, watches new ones from a distance, and leaves a toy alone while a friend is on it. While it's away, nobody visits."],
           ["Everything stays put.", "Room pieces you already own keep their places. New spots are added beside them."],

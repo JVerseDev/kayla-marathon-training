@@ -59,8 +59,8 @@ export interface ItemTileProps {
   art: ReactNode;
   price?: number;
   currency?: "coin" | "ribbon";
-  /** `locked` shows a silhouette and `hint` says how to unlock it. `on` = worn or placed right now. */
-  state?: "shop" | "short" | "owned" | "on" | "locked";
+  /** `locked` shows a silhouette and `hint` says how to unlock it. `on` = worn or placed right now. `wait` = yours, but of no use right now: `note` says why. */
+  state?: "shop" | "short" | "owned" | "on" | "locked" | "wait";
   /** Being tried on or tried out in the room, not yet chosen: the tile says so. */
   trying?: boolean;
   /** In place of the price, for things that aren't bought here: "3 left", "Free today". */
@@ -78,8 +78,9 @@ export interface ItemTileProps {
 /** One thing in the shop, closet or pantry. */
 export function ItemTile({ name, art, price, currency, state = "shop", hint, isNew, selected, trying, note, tag, just, onPick }: ItemTileProps) {
   const locked = state === "locked";
+  const still = locked || state === "wait";
   return (
-    <button type="button" className={cx("pk-item", `pk-item--${state}`, (selected || trying) && "pk-item--selected", trying && "pk-item--trying", just && "pk-item--just")} onClick={locked ? undefined : onPick} aria-disabled={locked || undefined} aria-pressed={selected || trying || undefined}>
+    <button type="button" className={cx("pk-item", `pk-item--${state}`, (selected || trying) && "pk-item--selected", trying && "pk-item--trying", just && "pk-item--just")} onClick={still ? undefined : onPick} aria-disabled={still || undefined} aria-pressed={selected || trying || undefined}>
       {(isNew || tag || trying || state === "on") && <span className={cx("pk-item__tag", tag && !trying && state !== "on" && "pk-item__tag--sale")}>{trying ? "TRY" : state === "on" ? "ON" : (tag ?? "NEW")}</span>}
       <span className="pk-item__art">{art}</span>
       <span className="pk-item__name">{locked ? "???" : name}</span>

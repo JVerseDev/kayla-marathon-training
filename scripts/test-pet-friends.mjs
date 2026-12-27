@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 process.env.TZ = process.argv[2] || "America/Los_Angeles";
 const srv = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
 const [P, V, FD, FR, RD, CAT, HT, SH, ST, HM, DC, FA, IT, NB, SND, LF, RM] = await Promise.all(["/src/lib/pet.ts", "/src/lib/visits.ts", "/src/lib/finds.ts", "/src/data/petFriends.ts", "/src/data/petRoad.ts", "/src/data/petCatalog.ts", "/src/lib/homeTime.ts", "/src/lib/shop.ts", "/src/lib/seats.ts", "/src/design-system/pixel/home.ts", "/src/design-system/pixel/decor.ts", "/src/design-system/pixel/friends.ts", "/src/design-system/pixel/items.ts", "/src/design-system/pixel/neighbors.ts", "/src/data/petSounds.ts", "/src/lib/petLife.ts", "/src/design-system/pixel/road.ts"].map((p) => srv.ssrLoadModule(p)));
+/** See “before every friend had its own food”. */
+const OLD_VISITS = 28, OLD_HASH = 1375926798;
 let fails = 0;
 const ok = (name, pass, detail = "") => {
   if (!pass) fails++;
@@ -31,28 +33,106 @@ const keys = (g) => g.visits.map((v) => v.key).join();
   ok("the clock at home is right in every timezone, also when the clocks change", zones.every((z) => days.every((d) => [7, 12, 17, 22].every((h) => HT.homeDay(z, HT.homeAt(z, d, h)) === d && Math.abs(HT.localHour(z, HT.homeAt(z, d, h)) - h) < 1e-6))));
 }
 
-/* ---------- the plate ---------- */
+/* ---------- the plate: each food brings its own friend ---------- */
 const plates = (...items) => items.map(([d, h, food, o]) => ev("plate", d, h, food, o));
-let s = st([], t(day(3), 15));
-ok("no food, no friends", s.guests.visits.length === 0 && !s.guests.plate);
-s = st(plates([day(0), 9, "kibble"]), t(day(0), 9) + 60000);
-ok("the very first plate brings someone within a minute", s.guests.here.length === 1 && s.guests.met.length === 1, JSON.stringify(s.guests));
-s = st(plates([day(0), 9, "kibble"]), t(day(0), 9) + 15000);
-ok("…who is on the way before that", s.guests.here.length === 0 && s.guests.nextAt > t(day(0), 9));
-s = st(plates([day(0), 23, "kibble"]), t(day(0), 23.5));
-ok("a plate filled after ten is for tomorrow", s.guests.plateDay === day(1) && s.guests.plate?.food === "kibble");
-s = st(plates([day(0), 23, "kibble"]), t(day(1), 11.9));
-ok("…and works the next morning", s.guests.visits.length > 0 && s.guests.visits.every((v) => v.day === day(1)));
-s = st(plates([day(0), 9, "kibble"]), t(day(1), 9));
-ok("the plate is empty again the next morning", !s.guests.plate && s.guests.visits.every((v) => v.day === day(0)));
 const buy = (food, k = 1) => Array.from({ length: k }, () => ev("buy", day(0), 8, food, { amount: 5 }));
-s = st([...buy("apple", 2), ...buy("corn"), ...plates([day(0), 9, "kibble"], [day(0), 10, "apple"], [day(0), 10.01, "apple"], [day(0), 11, "corn"], [day(0), 12, "kibble"])], t(day(0), 13));
-ok("kibble can be swapped for real food once; filling it twice costs one", s.guests.plate.food === "apple" && s.pantry.apple === 1 && s.pantry.corn === 1, JSON.stringify([s.guests.plate, s.pantry]));
+const REG = FR.FRIENDS.filter((f) => f.group !== "rare");
+const NEAR = REG.filter((f) => f.group === "neighbor");
+const CALLED = FR.FRIENDS.filter((f) => f.called);
+/** Everyone's stop has been reached. */
+const all_ = Array.from({ length: 40 }, (_, i) => act("j", day(i), { result: "bloom", miles: 26 }));
+const came = (g) => g.visits.map((v) => v.friend).join();
+let s = st([], t(day(20), 15));
+ok("an empty plate in an empty room: nobody", s.guests.visits.length === 0 && !s.guests.plate);
+ok("every friend has a food that's only its own, drawn and for sale", REG.every((f) => V.ownersOf(f.food).length === 1 && CAT.foodById(f.food).price > 0 && IT.ITEM_ART[f.food]) && CALLED.every((f) => V.ownersOf(f.food).every((x) => x.id === f.id || x.id === f.with)));
+ok("whoever waits for a moment has no food", FR.FRIENDS.filter((f) => f.group === "rare").every((f) => !!f.food === !!f.called));
+{
+  const bad = [];
+  for (const f of REG) for (const [h, time] of [[6, "m"], [9, "m"], [11.4, "m"], [11.6, "a"], [14, "a"], [16.4, "a"], [16.6, "e"], [19, "e"], [21.4, "e"]]) for (const i of [60, 61, 65]) {
+    const g = st([...buy(f.food), ...plates([day(i), h, f.food])], t(day(i), 23), all_).guests;
+    const v = g.visits[0];
+    if (came(g) !== f.id || v.time !== time || v.at < t(day(i), h) || v.coins < 3 || v.coins > 4 || v.until - v.at < 20 * 60000) bad.push(`${f.id} ${h} ${came(g)}`);
+  }
+  ok("each food brings its friend and nobody else, whenever it's put out, for three or four coins", !bad.length, bad.slice(0, 5).join("; "));
+  const none = [...CAT.FOODS.filter((f) => !V.ownersOf(f.id).length).map((f) => f.id), "kibble"].filter((id) => st(plates([day(60), 9, id], [day(61), 14, id], [day(62), 18, id]), t(day(63), 9), all_).guests.visits.length);
+  ok("kibble, and food that's nobody's, bring no one", !none.length, none.join());
+}
+s = st(plates([day(0), 9, "corn"]), t(day(0), 9) + 60000);
+ok("the very first plate brings its friend within a minute", s.guests.here.length === 1 && came(s.guests) === "rosie", JSON.stringify(s.guests));
+s = st(plates([day(0), 9, "corn"]), t(day(0), 9) + 15000);
+ok("…who is on the way before that", s.guests.here.length === 0 && s.guests.nextAt > t(day(0), 9));
+{
+  const late = st([...plates([day(0), 9, "corn"], [day(1), 13, "melon"])], t(day(1), 23)).guests.visits[1];
+  ok("later ones take three to fifteen minutes", late.friend === "tubs" && late.at >= t(day(1), 13) + 3 * 60000 && late.at <= t(day(1), 13.25));
+  const three = plates([day(3), 8, "corn"], [day(3), 13, "melon"], [day(3), 18, "bamboo"]);
+  ok("three plates a day bring three friends, each in its own time", st(three, t(day(3), 23)).guests.visits.map((v) => v.time + v.friend).join() === "mrosie,atubs,edumpling");
+  s = st(plates([day(0), 9, "corn"]), t(day(0), 13));
+  ok("the food is gone when its visiting time is over", !s.guests.plate && s.guests.plateFor.time === "a" && s.guests.plateFor.day === day(0));
+  s = st(plates([day(0), 11.6, "corn"]), t(day(0), 11.8));
+  ok("in the last half hour the plate is for the next visiting time", s.guests.plateFor.time === "a" && s.guests.plate.food === "corn" && !s.guests.visits.length);
+  s = st(plates([day(0), 23, "corn"]), t(day(0), 23.5));
+  ok("…and late in the evening for tomorrow morning", s.guests.plateFor.day === day(1) && s.guests.plateFor.time === "m" && s.guests.plate?.food === "corn");
+  s = st(plates([day(0), 23, "corn"]), t(day(1), 11.4));
+  ok("…when it works", came(s.guests) === "rosie" && s.guests.visits[0].day === day(1));
+}
+s = st([...buy("melon", 2), ...buy("corn"), ...plates([day(0), 8.5, "kibble"], [day(0), 9, "melon"], [day(0), 9.01, "melon", { userId: "k" }], [day(0), 10, "corn", { userId: "k" }])], t(day(0), 11));
+ok("a full plate stays as it is, also when both fill it, and costs one", s.guests.plate.food === "melon" && s.pantry.melon === 1 && s.pantry.corn === 1 && came(s.guests) === "tubs", JSON.stringify([s.guests.plate, s.pantry]));
+ok("a stop's food works from the day it's sold", (() => { const near = [act("j", day(0), { result: "bloom", miles: 13 })]; const s = st([...buy("seeds"), ...plates([day(1), 9, "seeds"])], t(day(1), 11), near); const d = s.road.arrivals[0].date; return came(st([...buy("seeds"), ...plates([d, 18, "seeds"])], t(d, 23), near).guests) === "parrot"; })());
+
+/* ---------- what the plate offers ---------- */
+{
+  const yard = ev("buy", day(0), 8, "yard", { amount: 1 });
+  const past = [yard, ...plates([day(20), 9, "corn"], [day(40), 9, "honeypot"], [day(41), 14, "melon"], [day(46), 18, "elote"], [day(3), 9, "tteokguk"])];
+  const wrong = [];
+  let yes = 0, no = 0;
+  for (const i of [3, 4, 9, 10, 40, 41, 44, 45, 46, 47, 53, 54]) for (const h of [7.2, 9.3, 11.7, 14.1, 16.8, 18.2, 21.7]) {
+    const now = t(day(i), h);
+    const before = past.filter((e) => new Date(e.at) <= now);
+    const s = st(before, now, all_);
+    if (s.guests.plate) continue;
+    for (const f of CAT.FOODS) {
+      const g = V.guestFor(f.id, s);
+      const next = st([...before, ev("plate", HT.homeDay(TZ, now), h, f.id)], t(day(i + 1), 11.9), all_).guests;
+      const comes = !!g && next.visits.some((v) => v.food === f.id && v.at >= now && g.friends.some((x) => x.id === v.friend));
+      const offered = !!g && !g.not;
+      offered ? yes++ : no++;
+      if (offered !== comes) wrong.push(`${f.id} ${i} ${h} ${offered} ${g?.not}`);
+    }
+  }
+  ok(`what the plate offers brings somebody, and nothing else would (${yes} and ${no} tried)`, !wrong.length && yes > 500 && no > 500, wrong.slice(0, 6).join("; "));
+  const say = (food, d, h, events = past) => V.guestFor(food, st(events.filter((e) => new Date(e.at) <= t(d, h)), t(d, h), all_));
+  ok("it says why not", say("elote", day(47), 9).not === "Friday evening" && say("tteokguk", day(30), 9).not === "Next New Year" && /^Back /.test(say("honeypot", day(42), 9).not) && !say("apple", day(9), 9) && !say("kibble", day(9), 9));
+  // Without a yard nobody comes to play in this empty room.
+  const indoors = past.slice(1);
+  ok("who comes is a surprise until you've met", !say("corn", day(19), 9, indoors).met && say("corn", day(21), 9, indoors).met && say("corn", day(21), 9, indoors).friends[0].id === "rosie");
+  const about = (food, d, events = past) => SH.goodOf(food, st(events.filter((e) => new Date(e.at) <= t(d, 9)), t(d, 9), all_), d, "alpaca").about;
+  ok("…in the shop, too", /^Brings somebody new/.test(about("corn", day(19), indoors)) && /^Brings Rosie/.test(about("corn", day(21))) && /^Brings a guest to the yard$/.test(about("honeypot", day(39))) && /^Brings Pooh/.test(about("honeypot", day(50))) && /^Fills/.test(about("burrito", day(9))), [about("corn", day(19)), about("honeypot", day(39)), about("burrito", day(9))].join(" | "));
+  const [one, two] = SH.shelf("pantry", st([yard], t(day(30), 9), all_), day(30), "alpaca");
+  ok("the pantry keeps friends' food apart from the pet's", one.id === "friends" && one.goods.every((g) => V.ownersOf(g.id).length) && two.goods.every((g) => !V.ownersOf(g.id).length) && one.goods.length + two.goods.length === CAT.FOODS.length - 1);
+}
+
+/* ---------- before every friend had its own food ---------- */
+{
+  // What the app of December 27 made of these days: written down here, so it stays that way.
+  const old = { ...home, id: "old", startedOn: "2026-12-10" };
+  const evs = [ev("buy", "2026-12-10", 8, "ty-ball", { amount: 5 }), ev("place", "2026-12-10", 8.1, "toy1:ty-ball"), ...Array.from({ length: 17 }, (_, i) => ev("plate", HT.nextDay("2026-12-11", i), 7 + (i % 5) * 3, ["kibble", "apple", "corn", "kibble", "melon"][i % 5]))];
+  const g = st(evs, t("2026-12-28", 6), [], old).guests;
+  const line = g.visits.map((v) => `${v.key}:${v.thing ?? "-"}:${v.food}:${v.coins}:${v.at}:${v.until}`).join();
+  let h = 0;
+  for (const c of line) h = (h * 31 + c.charCodeAt(0)) | 0;
+  if (process.env.SHOW) console.log(g.visits.length, h);
+  ok("days before the change keep everyone who came, to the minute and the coin", g.visits.length === OLD_VISITS && h === OLD_HASH, `${g.visits.length} ${h}`);
+  const later = st([...evs, ...plates(["2026-12-28", 9, "bamboo"])], t("2027-01-05", 23), [], old).guests;
+  ok("…also later on, with their gifts", later.visits.slice(0, g.visits.length).map((v) => v.key).join() === keys(g) && later.met.slice(0, g.met.length).join() === g.met.join() && later.gifts.length >= g.gifts.length);
+}
 
 /* ---------- the same on both phones, and settled ---------- */
 const room = [ev("buy", day(0), 8, "ty-ball", { amount: 5 }), ev("buy", day(0), 8, "ty-box", { amount: 5 }), ev("buy", day(0), 8, "ty-cushion", { amount: 5 }), ev("place", day(0), 8.1, "toy1:ty-ball"), ev("place", day(0), 8.1, "toy2:ty-box"), ev("place", day(0), 8.1, "toy3:ty-cushion")];
-const fed = (days, food = "kibble", h = 6.5) => Array.from({ length: days }, (_, i) => ev("plate", day(i), h, food));
-const month = [...room, ...fed(30)];
+/** Corn every morning. */
+const fed = (days, food = "corn", h = 6.5) => Array.from({ length: days }, (_, i) => ev("plate", day(i), h, food));
+/** Three plates a day, with what the neighbors come for. */
+const feast = (days) => Array.from({ length: days * 3 }, (_, i) => ev("plate", day(Math.floor(i / 3)), [6.5, 12.5, 18][i % 3], NEAR[(i * 3 + Math.floor(i / 8)) % 8].food));
+const month = [...room, ...feast(30)];
 const whole = st(month, t(day(29), 23)).guests;
 ok("both phones see the same friends, in whatever order things arrive", keys(st([...month].reverse(), t(day(29), 23)).guests) === keys(whole));
 {
@@ -79,29 +159,39 @@ ok("three visiting times, inside their hours", whole.visits.every((v) => { const
 {
   const firsts = new Map();
   whole.visits.forEach((v) => !firsts.has(v.friend) && firsts.set(v.friend, v.day));
-  ok("at most one new friend a day", new Set(firsts.values()).size === firsts.size, [...firsts].join(" "));
+  const playing = st(room, t(day(29), 23)).guests;
+  const news = new Map();
+  playing.visits.forEach((v) => !news.has(v.friend) && news.set(v.friend, v.day));
+  ok("at most one new friend a day comes to play", news.size > 2 && new Set(news.values()).size === news.size, [...news].join(" "));
   ok("only friends whose stop was reached", whole.visits.every((v) => FR.friendById(v.friend).group === "neighbor"));
 }
 
-/* ---------- how many ---------- */
+/* ---------- how many, and who comes to play ---------- */
 {
   const perDay = (events, days) => st(events, t(day(days - 1), 23)).guests.visits.length / days;
-  const bare = perDay(fed(60), 60);
-  const toys = perDay([...room, ...fed(60)], 60);
-  const good = perDay([...buy("corn", 60), ...room, ...fed(60, "corn")], 60);
-  console.log(`     visits a day: kibble in an empty room ${bare.toFixed(1)}, with three toys ${toys.toFixed(1)}, with toys and good food ${good.toFixed(1)}`);
-  ok("an empty room gets a neighbor now and then", bare >= 0.4 && bare <= 1.6);
-  ok("toys and food bring two to five a day", toys >= 1.7 && toys <= 5 && good > toys && good <= 5);
-  let gap = 0, longest = 0;
-  const g = st(fed(60), t(day(59), 23)).guests;
-  for (let i = 0; i < 60; i++) (gap = g.visits.some((v) => v.day === day(i)) ? 0 : gap + 1), (longest = Math.max(longest, gap));
-  ok("with food out, nobody waits longer than a day", longest <= 1, longest);
+  const toys = perDay(room, 60), one = perDay([...room, ...fed(60)], 60), good = perDay([...room, ...feast(60)], 60);
+  console.log(`     visits a day: three toys ${toys.toFixed(1)}, with one plate ${one.toFixed(1)}, with three plates ${good.toFixed(1)}`);
+  ok("toys alone bring somebody most days, food brings more", toys >= 0.5 && toys <= 2 && one > toys && good > one && good <= 5);
+  const played = (id, spot = "toy1") => new Set(st([ev("buy", day(0), 8, id, { amount: 5 }), ev("place", day(0), 8.1, `${spot}:${id}`)], t(day(100), 23), all_).guests.visits.map((v) => v.friend));
+  ok("a toy brings only friends who like it", [["ty-box"], ["ty-ball"], ["co-tent", "corner"], ["ty-fern"]].every(([id, spot]) => { const who = played(id, spot); return who.size > 0 && [...who].every((f) => FR.friendById(f).likes.includes(id)); }));
+  const g = st(room, t(day(59), 23)).guests;
+  ok("they leave one or two coins, and there are never more than two", g.visits.every((v) => v.coins >= 1 && v.coins <= 2 && v.thing && v.food === "-") && g.visits.every((v) => g.visits.filter((x) => x.day === v.day && x.time === v.time).length <= 2));
+  // Food put out later never changes who already came to play.
+  let same = true, eats = 0;
+  for (let i = 0; i < 30; i++) for (const [h, food] of [[9, "corn"], [14, "biscuit"], [19, "bamboo"]]) {
+    const base = [...room, ...plates([day(0), 8.2, "oats"])];
+    const seen = st(base, t(day(i), h)).guests.visits;
+    const then = st([...base, ...plates([day(i), h, food])], t(day(i), 23)).guests.visits;
+    same &&= seen.every((v) => then.some((x) => x.key === v.key && x.at === v.at && x.until === v.until));
+    eats += Number(then.some((v) => v.food === food));
+  }
+  ok("food put out later sends nobody away, and is eaten", same && eats >= 87, `${same} ${eats}`);
 }
 
 /* ---------- gifts ---------- */
 const collect = (g, d, h, o) => g.gifts.map((v) => ev("claim", d, h, V.giftItem(v), { amount: v.coins, ...o }));
 {
-  const events = [...room, ...fed(10)];
+  const events = [...room, ...feast(10)];
   const g = st(events, t(day(9), 23)).guests;
   const plain = st(events, t(day(9), 23)).coins;
   const sum = g.gifts.reduce((a, v) => a + v.coins, 0);
@@ -120,6 +210,16 @@ const collect = (g, d, h, o) => g.gifts.map((v) => ev("claim", d, h, V.giftItem(
   ok("collecting while a friend is there doesn't send it home", mid > 0 && b.here.map((v) => v.key).join() === a.here.map((v) => v.key).join() && !b.gifts.length);
   const late = st([...events, ...c], t(day(9), 23)).guests;
   ok("…and later gifts are the same as without collecting", late.visits.map((v) => v.key).sort().join() === g.visits.map((v) => v.key).sort().join());
+  // Whenever it's collected, and with a yard and rare guests, too.
+  const out = [...events, ev("buy", day(0), 8, "yard", { amount: 1 }), ...Array.from({ length: 10 }, (_, i) => ev("sky", day(i), 8, `${day(i)}m:fog`))];
+  const plainly = st(out, t(day(9), 23)).guests.visits.map((v) => v.key + v.at).sort().join();
+  const moved = [];
+  for (let i = 0; i < 10; i++) for (const h of [8, 10.5, 13, 16, 19, 21.8, 23]) {
+    const got = st(out, t(day(i), h)).guests.gifts.map((v) => ev("claim", day(i), h + 0.001, V.giftItem(v), { amount: v.coins }));
+    // What was written down has no minute any more: only who came, and when.
+    if (st([...out, ...got], t(day(9), 23)).guests.visits.map((v) => v.key).sort().join() !== plainly.split(",").map((x) => x.replace(/^(\S+?:[a-z]+)\d+$/, "$1")).join()) moved.push(`${i} ${h}`);
+  }
+  ok("…at any hour of any day", !moved.length, moved.join(", "));
   ok("a gift nobody could have left pays nothing", st([ev("claim", day(1), 9, "visit:2026-12-28x:scout:-:kibble", { amount: 4 }), ev("claim", day(1), 9, "visit:2026-12-28m:nobody:-:kibble", { amount: 4 })], t(day(1), 10)).coins === P.WELCOME_COINS);
   ok("a gift is never more than four coins", st([ev("claim", day(1), 9, "visit:2026-12-28m:scout:-:kibble", { amount: 900 })], t(day(1), 10)).coins === P.WELCOME_COINS + 4);
   ok("a gift fits in the database", [...V.giftItem({ key: "2027-01-03m:hummingbird", thing: "co-bookcase", food: "grapejuice" })].length <= 160);
@@ -139,13 +239,13 @@ const collect = (g, d, h, o) => g.gifts.map((v) => ev("claim", d, h, V.giftItem(
 /* ---------- away, and the road ---------- */
 {
   const hatch = ev("evolve", day(0), 9, "baby");
-  const lone = [hatch, ...room, ...fed(12)];
+  const lone = [hatch, ...room, ...feast(12)];
   s = st(lone, t(day(11), 23));
   ok("nobody comes while the pet is away", !!s.awayAt && s.guests.visits.length > 0 && s.guests.visits.every((v) => v.at < s.awayAt + 3 * 36e5), `${s.awayAt}`);
   const far = Array.from({ length: 40 }, (_, i) => act("j", day(i), { result: "bloom", miles: 26 }));
-  s = st([...fed(120), ev("buy", day(0), 8, "ty-fern", { amount: 5 }), ev("place", day(0), 8.1, "toy1:ty-fern")], t(day(119), 23), far);
+  s = st([...fed(120), ...plates([day(80), 14, "sardines"]), ev("buy", day(0), 8, "ty-fern", { amount: 5 }), ev("place", day(0), 8.1, "toy1:ty-fern")], t(day(119), 23), far);
   const when = (id) => s.road.arrivals.find((a) => a.stop.friend === id)?.date;
-  ok("road friends come only after their stop", s.guests.visits.every((v) => FR.friendById(v.friend).group === "neighbor" || when(v.friend) < v.day) && s.guests.met.includes("slug") && s.guests.met.includes("quail"));
+  ok("road friends come only after their stop", s.guests.visits.every((v) => FR.friendById(v.friend).group === "neighbor" || when(v.friend) < v.day) && s.guests.met.includes("pelican") && s.guests.met.includes("slug") && s.guests.met.includes("quail"));
   ok("every friend can come for something that's for sale, or for its food", FR.FRIENDS.filter((f) => f.group !== "rare").every((f) => f.likes.every((l) => CAT.decorById(l)) && f.likes.some((l) => CAT.decorById(l).price) && CAT.foodById(f.food)));
   const near = st([], t(day(0), 12)), gone = st([], t(day(60), 12), far);
   ok("a region's food is sold once the road has been there", !SH.goodOf("sardines", near, day(0), "pig") && !!SH.goodOf("sardines", gone, day(60), "pig") && CAT.FOODS.filter((f) => f.from).every((f) => RD.STOPS.some((x) => x.id === f.from && FR.friendById(x.friend)?.food === f.id)));
@@ -231,7 +331,7 @@ const collect = (g, d, h, o) => g.gifts.map((v) => ev("claim", d, h, V.giftItem(
   const fog = (d, h = 8, who = "j") => ev("sky", d, h, `${d}m:fog`, { userId: who });
   const foggy = [...base, fog(day(3)), fog(day(3), 9, "k")];
   ok("fog on either phone brings Karl, once", rare(at(foggy, day(3), 23).guests).map((v) => v.friend).join() === "karl" && rare(at([...foggy].reverse(), day(3), 23).guests).map((v) => v.key).join() === rare(at(foggy, day(3), 23).guests).map((v) => v.key).join());
-  ok("...only with a yard, and food on the plate", !rare(at(foggy.filter((e) => e !== yard), day(3), 23).guests).length && !rare(at(foggy.filter((e) => e.kind !== "plate"), day(3), 23).guests).length);
+  ok("...only with a yard, and without any food", !rare(at(foggy.filter((e) => e !== yard), day(3), 23).guests).length && rare(at(foggy.filter((e) => e.kind !== "plate"), day(3), 23).guests).map((v) => v.friend).join() === "karl");
   const often = [...base, ...Array.from({ length: 30 }, (_, i) => fog(day(i)))];
   const days = rare(at(often, day(29), 23).guests).map((v) => v.day);
   ok("he leaves at least six days between visits", days.length >= 4 && days.every((d, i) => !i || d >= HT.nextDay(days[i - 1], 6)), days.join());
@@ -265,7 +365,7 @@ const collect = (g, d, h, o) => g.gifts.map((v) => ev("claim", d, h, V.giftItem(
   const mayor = rare(big.guests);
   ok("in a race week the gate is open and the Mayor comes daily, with or without a yard", mayor.length === 7 && mayor.every((v) => v.friend === "mayor") && at(base, day(14), 12, race).yard.race?.date === day(20) && !at(base, day(13), 12, race).yard.race && !at(base, day(21), 12, race).yard.race, `${mayor.map((v) => v.friend + v.day)}`);
   // Seats, gifts, keepsakes.
-  const all = at([...often, stand(12), ev("place", day(4), 12, "lights:li-lantern")], day(29), 23).guests;
+  const all = at([...often, ...room, ...feast(30), stand(12), ev("place", day(4), 12, "lights:li-lantern")], day(29), 23).guests;
   const crowd = all.visits.map((v) => all.visits.filter((x) => x.at <= v.at && x.until > v.at));
   ok("at most three friends and one rare guest", crowd.every((c) => c.filter((v) => FR.friendById(v.friend).group === "rare").length <= 1 && c.filter((v) => FR.friendById(v.friend).group !== "rare").length <= 3));
   ok("a rare guest leaves five or six coins, and is outside", rare(all).every((v) => v.coins >= 5 && v.coins <= 6 && v.scene === "yard"));
@@ -361,25 +461,25 @@ const collect = (g, d, h, o) => g.gifts.map((v) => ev("claim", d, h, V.giftItem(
 
   /* corn on a Friday, honey on any day */
   const plain = [yard];
-  const corn = Array.from({ length: 7 }, (_, i) => day(4 + i)).map((d) => [new Date(d + "T12:00").getDay(), who(at([...plain, dish(d, 9, "elote")], d, 23))]);
+  const corn = Array.from({ length: 7 }, (_, i) => day(4 + i)).map((d) => [new Date(d + "T12:00").getDay(), who(at([...plain, dish(d, 18, "elote")], d, 23))]);
   ok("street corn brings Nacho on a Friday evening, and on no other day", corn.every(([w, g]) => g === (w === 5 ? "nacho" : "")), JSON.stringify(corn));
   const fri = day(4 + corn.findIndex(([w]) => w === 5));
-  ok("...in the evening", rare(at([...plain, dish(fri, 9, "elote")], fri, 23))[0].at >= t(fri, 17));
+  ok("...in the evening", rare(at([...plain, dish(fri, 16.7, "elote")], fri, 23))[0].at >= t(fri, 17) && !who(at([...plain, dish(fri, 9, "elote")], fri, 23)));
   const pooh = rare(at([...plain, dish(day(9), 9, "honeypot")], day(9), 23));
   ok("honey brings Pooh the same morning", pooh.length === 1 && pooh[0].friend === "pooh" && pooh[0].time === "m" && pooh[0].at >= t(day(9), 9));
   const swap = rare(at([...plain, dish(day(9), 8, "kibble"), dish(day(9), 10, "honeypot")], day(9), 23));
-  ok("...also when it replaces kibble halfway, right after that", swap.length === 1 && swap[0].time === "m" && swap[0].at >= t(day(9), 10) && swap[0].food === "honeypot");
+  ok("...also after kibble from an old copy of the app", swap.length === 1 && swap[0].time === "m" && swap[0].at >= t(day(9), 10) && swap[0].food === "honeypot");
   const every = [7, 8.5, 11.8, 12, 15, 16.9, 17, 20, 21.4, 21.6, 23.5].map((h) => who(at([...plain, dish(HT.homeDay(TZ, t(day(9), h)), h, "honeypot")], day(10), 23)));
   ok("...whenever it's put out, so it's never bought for nothing", every.every((x) => x === "pooh"), every.join(" "));
   // Somebody else's moment at the same time.
   const fog = ev("sky", day(9), 7, `${day(9)}m:fog`);
-  const busy = who(at([...plain, fog, dish(day(9), 8, "honeypot")], day(9), 23));
+  const busy = who(at([...plain, fog, dish(day(9), 6.5, "honeypot")], day(9), 23));
   ok("whoever was called by a dish comes before whoever is there by chance", busy === "pooh", busy);
   const both = rare(at([...plain, fog, dish(day(9), 8, "kibble"), dish(day(9), 11, "honeypot")], day(9), 23));
   ok("...and nobody who's already there is sent away", both.map((v) => v.friend).join() === "karl,pooh", JSON.stringify(both));
 
   /* both phones, and nothing that was seen changes */
-  const mix = [...base.filter((e) => e.kind !== "plate"), ...Array.from({ length: 30 }, (_, i) => dish(day(i), 7 + (i % 9), ["tteokguk", "honeypot", "elote", "kibble", "melon"][i % 5])), wear(day(2), 10, "glasses")];
+  const mix = [...base.filter((e) => e.kind !== "plate"), ...Array.from({ length: 30 }, (_, i) => dish(day(i), 7 + ((i * 5) % 14), ["tteokguk", "honeypot", "elote", "corn", "melon"][i % 5])), wear(day(2), 10, "glasses")];
   const end = at(mix, day(29), 23);
   ok("both phones see the same, whatever order it arrives in", keys(at([...mix].sort((a, b) => (a.at < b.at ? -1 : 1)), day(29), 23)) === keys(end) && rare(end).length > 6);
   const last = new Set(end.visits.map((v) => v.key + v.at));

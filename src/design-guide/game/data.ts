@@ -77,7 +77,7 @@ export interface Guest {
   /** What brings them, as toy ids; `tree` and `pond` come with the yard. */
   likes: string[];
   likesText: string;
-  /** Guest food they ask for. */
+  /** Its own food: on the plate it brings this friend for certain. */
   food?: string;
   /** Road miles before they can come. */
   at?: number;
@@ -135,7 +135,7 @@ export const GUESTS: Guest[] = [
 export const guestById = (id: string) => GUESTS.find((g) => g.id === id)!;
 export const GROUPS: Array<{ id: Group; name: string; text: string }> = [
   { id: "neighbor", name: "Neighbors", text: "Can visit from day one. They borrow the eight pets' bodies, with something of their own on, so they need no art of their own." },
-  { id: "road", name: "Road friends", text: "Met at stops as your miles add up. Each has its own drawing, a small voice, and a favorite food from its region." },
+  { id: "road", name: "Road friends", text: "Met at stops as your miles add up. Each has its own drawing, a small voice, and a food of its own from its region." },
   { id: "rare", name: "Rare guests", text: "Need something special: the weather, the hour, a rest day, both of you having a good day, a dish or a disguise. Two couples come as two." },
 ];
 
@@ -176,7 +176,6 @@ const RARE: Record<string, (m: Moment, has: (toy: string) => boolean) => string 
 export const MAX_GUESTS = 4;
 
 export function visitsAt(m: Moment): Visit[] {
-  if (!m.food) return [];
   const spots = SPOTS[m.yard ? "yard" : "room"].filter((s) => m.out[s.id]);
   const has = (toy: string) => spots.some((s) => m.out[s.id] === toy);
   const roll = (what: string) => seeded(`${what} ${m.day} ${m.hour} ${m.yard} ${m.food} ${spots.map((s) => m.out[s.id]).join()}`);
@@ -198,16 +197,23 @@ export function visitsAt(m: Moment): Visit[] {
     free--;
     visits.push({ guest: g, spot: "free", second: free === 0, why });
   });
-  GUESTS.filter((g) => g.group !== "rare" && (g.at ?? 0) <= m.miles)
-    .map((g) => ({ g, liked: g.likes.filter((l) => room.has(l) || has(l)).length, favorite: g.food === m.food }))
-    .filter(({ g, liked, favorite }) => liked && roll(g.id) < (liked > 1 ? 0.75 : 0.5) + (favorite ? 0.25 : 0))
-    .sort((a, b) => roll("order" + a.g.id) - Number(a.favorite) - (roll("order" + b.g.id) - Number(b.favorite)))
-    .forEach(({ g, favorite }) => {
+  // Its own food brings a friend for certain; toys only maybe.
+  const called = GUESTS.find((g) => g.food && g.food === m.food && g.group !== "rare" && (g.at ?? 0) <= m.miles);
+  if (called) {
+    const spot = called.likes.find((l) => room.has(l)) ?? spots.find((s) => called.likes.includes(m.out[s.id]!))?.id;
+    if (spot) sit(called, spot, "came for its own food");
+    else if (free) visits.push({ guest: called, spot: "free", second: --free === 0, why: "came for its own food" });
+  }
+  GUESTS.filter((g) => g !== called && g.group !== "rare" && (g.at ?? 0) <= m.miles)
+    .map((g) => ({ g, liked: g.likes.filter((l) => room.has(l) || has(l)).length }))
+    .filter(({ g, liked }) => liked && roll(g.id) < (liked > 1 ? 0.4 : 0.25))
+    .sort((a, b) => roll("order" + a.g.id) - roll("order" + b.g.id))
+    .forEach(({ g }) => {
       if (visits.length >= MAX_GUESTS) return;
       const spot = g.likes.map((l) => (room.has(l) ? l : spots.find((s) => m.out[s.id] === l && room.get(s.id))?.id)).find((s) => s && room.get(s));
       if (!spot) return;
       const thing = spot === "tree" ? "the tree" : spot === "pond" ? "the pond" : `the ${toyById(m.out[spot]!).name.toLowerCase()}`;
-      sit(g, spot, `likes ${thing}${favorite ? ", and it's their favorite food" : ""}`);
+      sit(g, spot, `came to play: likes ${thing}`);
     });
   return visits;
 }
