@@ -1,14 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { CATEGORY, PET_CROP, PixelItem, PixelSprite, PixelStrip, poseStill, type PetLook } from "../../design-system";
 import { Button, Callout, Field, IconButton, Label, Meter, Panel, Pix, ProgressTrack, Receipt, StageTrack, TrickRow } from "../../design-system/pocket";
-import { foodById, nameOf } from "../../data/petCatalog";
 import { LEVEL_XP, TRAITS, TRICKS, type TraitId } from "../../data/petGoals";
-import { gameById } from "../../data/petGames";
 import { fmtMi, fmtShort, parseISO } from "../../lib/dates";
 import { DEMO } from "../../lib/mode";
-import { STAGES, STEP_GOAL, bought, goalMet, isNamed, myDay, petState, type Activity, type PersonPoints, type PetEvent, type PetRow, type PetState, type World } from "../../lib/pet";
+import { STAGES, STEP_GOAL, goalMet, isNamed, myDay, petState, type Activity, type PersonPoints, type PetRow, type PetState, type World } from "../../lib/pet";
 import { levelProgress } from "../../lib/petGoals";
-import { played } from "../../lib/petPlays";
 import { PLAN } from "../../lib/plan";
 import { canPick, myId, petDo, renamePet } from "../../state/pet";
 import { StepsEntry } from "../Steps";
@@ -149,7 +146,6 @@ export function PetPage({ world, state, look, past, now, today, onPoints, onSett
         </Panel>
       )}
 
-      <Lately world={world} now={now} />
       <Album world={world} past={past} now={now} today={today} />
 
       {!DEMO && !together && (
@@ -259,79 +255,6 @@ function Today({ world, state, today, health, onHealth }: Pick<PetPageProps, "wo
       <StepsEntry key={today} date={today} steps={world.activity.find((a) => a.userId === me && a.date === today)?.steps ?? 0} health={health} onHealth={onHealth} />
       <Label>Points today</Label>
       <Receipt lines={lines} total={{ what: state.stage === "egg" ? "Added to the egg today" : "Added today", points: sum }} />
-    </Panel>
-  );
-}
-
-/* ---------- lately ---------- */
-
-function ago(ms: number) {
-  const m = Math.round(ms / 60000);
-  if (m < 2) return "just now";
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h} hr ago`;
-  const d = Math.round(h / 24);
-  return d === 1 ? "yesterday" : `${d} days ago`;
-}
-const ICON: Partial<Record<PetEvent["kind"], string>> = { pet: "heart", bath: "soap", play: "ball", arcade: "ball", gift: "gift", chest: "chest", cheer: "hand", sitter: "sitter", evolve: "glow", equip: "hanger" };
-
-function sentence(e: PetEvent, w: World, me: string | null, n: number): string | null {
-  const who = e.userId === me ? "You" : (w.home.members.find((m) => m.id === e.userId)?.name ?? "Someone");
-  const pet = isNamed(w.pet) ? w.pet.name : "the pet";
-  switch (e.kind) {
-    case "feed":
-      return `${who} gave ${pet} ${foodById(e.item ?? "")?.name.toLowerCase() ?? "a snack"}`;
-    case "pet":
-      return `${who} cuddled ${pet}${n > 1 ? ` ×${n}` : ""}`;
-    case "bath":
-      return `${who} gave ${pet} a bath`;
-    case "play":
-    case "arcade":
-      return `${who} ${gameById(played(e)?.game ?? "dash")!.did}${e.amount ? ` and won ${e.amount} coins` : ""}`;
-    case "buy":
-    case "trade": {
-      const { id } = bought(e);
-      if (foodById(id)) return null;
-      const name = nameOf(id);
-      return name ? `${who} ${e.kind === "trade" ? "traded ribbons for" : "bought"} the ${name.toLowerCase()}` : null;
-    }
-    case "chest":
-      return `${who} opened a ${w.home.members.length > 1 ? "team" : "goal"} chest`;
-    case "cheer":
-      return `${who} sent ${e.item === me ? "you" : (w.home.members.find((m) => m.id === e.item)?.name ?? "a teammate")} a high-five`;
-    case "sitter":
-      return `${who} booked the pet sitter`;
-    case "evolve":
-      return e.item?.startsWith("baby") ? `${isNamed(w.pet) ? w.pet.name : "The egg"} hatched!` : `${isNamed(w.pet) ? w.pet.name : "It"} became ${e.item?.startsWith("adult") ? "an" : "a"} ${e.item?.split(":")[0]}!`;
-    default:
-      return null;
-  }
-}
-
-function Lately({ world, now }: { world: World; now: number }) {
-  const me = myId();
-  const rows: Array<{ e: PetEvent; n: number }> = [];
-  [...world.events]
-    .filter((e) => e.petId === world.pet.id)
-    .sort((a, b) => (a.at < b.at ? 1 : -1))
-    .forEach((e) => {
-      const last = rows[rows.length - 1];
-      if (last && last.e.kind === e.kind && last.e.userId === e.userId && last.e.day === e.day && e.kind === "pet") last.n++;
-      else if (rows.length < 30 && sentence(e, world, me, 1)) rows.push({ e, n: 1 });
-    });
-  if (!rows.length) return null;
-  return (
-    <Panel title="Lately">
-      <ul className="petpage__lately">
-        {rows.slice(0, 7).map(({ e, n }) => (
-          <li key={e.id}>
-            <PixelItem id={e.kind === "feed" ? (e.item ?? "kibble") : e.kind === "buy" || e.kind === "trade" ? "shop" : (ICON[e.kind] ?? "heart")} scale={1} />
-            <span>{sentence(e, world, me, n)}</span>
-            <small>{ago(now - new Date(e.at).getTime())}</small>
-          </li>
-        ))}
-      </ul>
     </Panel>
   );
 }

@@ -123,9 +123,9 @@ function careOf(pet: PetRow, s: PetState, today: string): CareNote | undefined {
 
 /**
  * `world` and `state` as this phone may see them: before it has watched the hatching they still show an egg (`stillEgg`),
- * which keeps the hatching, and anything said about it, out of the feed too.
+ * which keeps the hatching, and anything said about it, out of the feed too. `all`: from the first day on, for looking back.
  */
-export function feedOf(world: World, state: PetState, pets: PetRow[], me: string, today: string): Feed {
+export function feedOf(world: World, state: PetState, pets: PetRow[], me: string, today: string, all = false): Feed {
   const from = iso(addDays(parseISO(today), 1 - FEED_DAYS));
   const drafts: Draft[] = world.home.members.flatMap((m) => {
     const name = m.id === me ? "You" : m.name;
@@ -152,9 +152,9 @@ export function feedOf(world: World, state: PetState, pets: PetRow[], me: string
     });
 
   const entries = drafts
-    .filter((d) => d.day >= from && d.day <= today)
+    .filter((d) => (all || d.day >= from) && d.day <= today)
     .sort((a, b) => (a.day === b.day ? b.at - a.at || (a.id < b.id ? -1 : 1) : a.day < b.day ? 1 : -1))
-    .slice(0, FEED_MAX)
+    .slice(0, all ? undefined : FEED_MAX)
     .map(({ at: _, ...d }): FeedEntry => ({ ...d, fives: [...(fives.get(d.id) ?? [])], comments: said.get(d.id) ?? [] }));
   return { care: careOf(world.pet, state, today), entries };
 }
@@ -162,8 +162,9 @@ export function feedOf(world: World, state: PetState, pets: PetRow[], me: string
 /** What a comment is saved as. */
 export const commentItem = (entry: string, text: string) => `${entry}|${text.trim().slice(0, COMMENT_MAX)}`;
 
-/** Everything in the feed that is news to me, and the day it's from. */
-export function newsFor(feed: Feed, me: string): Array<{ id: string; day: string }> {
+/** Everything in the feed that is news to me, and the day it's from. With `today`, only what's from the last two weeks: also a new comment on something older. */
+export function newsFor(feed: Feed, me: string, today?: string): Array<{ id: string; day: string }> {
+  const from = today ? iso(addDays(parseISO(today), 1 - FEED_DAYS)) : "";
   return [
     ...(feed.care ? [feed.care] : []),
     ...feed.entries.flatMap((e) => [
@@ -171,5 +172,7 @@ export function newsFor(feed: Feed, me: string): Array<{ id: string; day: string
       ...e.fives.filter((by) => by !== me).map((by) => ({ id: `five:${e.id}:${short(by)}`, day: e.day })),
       ...e.comments.filter((c) => c.by !== me),
     ]),
-  ].map(({ id, day }) => ({ id, day }));
+  ]
+    .filter((x) => x.day >= from)
+    .map(({ id, day }) => ({ id, day }));
 }

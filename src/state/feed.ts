@@ -10,8 +10,8 @@ import { iso } from "../lib/dates";
 export function useFeed({ data, world, state, today }: PetView): { feed: Feed | null; news: string[] } {
   const seen = useSeenFeed();
   const me = myId();
-  const feed = useMemo(() => (world && state && me ? feedOf(world, state, data.pets, me, today) : null), [data, world, state, me, today]);
-  const news = useMemo(() => (feed && me ? newsFor(feed, me).filter((x) => isNews(seen, x)).map((x) => x.id) : []), [feed, me, seen]);
+  const feed = useMemo(() => (world && state && me ? feedOf(world, state, data.pets, me, today, true) : null), [data, world, state, me, today]);
+  const news = useMemo(() => (feed && me ? newsFor(feed, me, today).filter((x) => isNews(seen, x)).map((x) => x.id) : []), [feed, me, seen, today]);
   return { feed, news };
 }
 
