@@ -6,6 +6,8 @@ import { CAKE } from "../../data/petCatalog";
 import { FRIENDS, friendById } from "../../data/petFriends";
 import { BIRTHDAY_COINS, giftKey, giftOf, partyGuests, photoId, type Birthday } from "../../lib/birthday";
 import { isNamed, type PetState, type World } from "../../lib/pet";
+import { personOf } from "../../lib/people";
+import { PLAN } from "../../lib/plan";
 import { partySpots } from "../../lib/seats";
 import { petDo } from "../../state/pet";
 import { markCard, markParty } from "../../state/seenPet";
@@ -13,6 +15,7 @@ import { play, prepare } from "../../state/sound";
 import { Confetti, inCrowd } from "./Gathering";
 import { Guest, useGuests } from "./Guests";
 import { HomeStage, OnFloor } from "./Home";
+import { PEOPLE_ON, PartyPair } from "./People";
 import { Scene } from "./Scene";
 import { hostOf } from "./Away";
 
@@ -30,7 +33,9 @@ const WALK = 60 * 36;
 const WISH = 3200;
 const NEXT = 300;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-type Step = "enter" | "wish" | "party" | "card" | "gift";
+/** From the puff to the dark. */
+const PUFF = 520;
+type Step = "enter" | "wish" | "blow" | "party" | "card" | "gift";
 
 export function Party({ b, mine, world, state, real, look, pieces, replay, onDone }: { b: Birthday; /** It's your day. */ mine: boolean; world: World; state: PetState; /** How the pet is really doing, for what's written down. */ real: PetState; look: PetLook; pieces: RoomPieces; /** Seen before: nothing is given again. */ replay?: boolean; onDone: (hang?: string) => void }) {
   const [step, setStep] = useState<Step>(() => (calm() ? "wish" : "enter"));
@@ -41,7 +46,8 @@ export function Party({ b, mine, world, state, real, look, pieces, replay, onDon
   const [host] = useState(() => (away ? hostOf(state, world.pet.id) : undefined));
   const guests = useMemo(() => partyGuests(b, state.guests.met, NEIGHBORS, host), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [n, setN] = useState(0);
-  const lit = step === "enter" || step === "wish";
+  const lit = step === "enter" || step === "wish" || step === "blow";
+  const star = PEOPLE_ON ? personOf(b.name, personOf(PLAN.athlete)) : undefined;
   const stays = useGuests((lit ? [] : guests.slice(0, n)).map(inCrowd), true);
   const card = mine ? b.card : undefined;
   const writer = card && world.home.members.find((m) => m.id === card.by)?.name;
@@ -55,6 +61,10 @@ export function Party({ b, mine, world, state, real, look, pieces, replay, onDon
 
   const blow = () => {
     sounds.current = play("party", { who });
+    if (star && !calm()) setStep("blow");
+    else dark();
+  };
+  const dark = () => {
     setN(calm() ? guests.length : 0);
     setStep("party");
     // Everybody gets cake, first of all whoever brought it.
@@ -63,6 +73,10 @@ export function Party({ b, mine, world, state, real, look, pieces, replay, onDon
   useEffect(() => {
     if (step === "enter") {
       const t = window.setTimeout(() => setStep("wish"), WALK);
+      return () => window.clearTimeout(t);
+    }
+    if (step === "blow") {
+      const t = window.setTimeout(dark, PUFF);
       return () => window.clearTimeout(t);
     }
     if (step === "wish" && !mine) {
@@ -88,6 +102,7 @@ export function Party({ b, mine, world, state, real, look, pieces, replay, onDon
   const next = () => {
     if (step === "enter") return setStep("wish");
     if (step === "wish") return blow();
+    if (step === "blow") return;
     if (step === "party" && card) {
       markCard(b.key, card.id);
       play("peel", { who });
@@ -100,7 +115,7 @@ export function Party({ b, mine, world, state, real, look, pieces, replay, onDon
 
   const bare = Object.fromEntries(Object.entries(pieces).filter(([p]) => !/^(corner|big|toy)/.test(p))) as RoomPieces;
   const hatted: PetLook = { ...look, mud: false, wear: { ...look.wear, head: "party" } };
-  const anim: AnimId = step === "enter" ? (egg ? "hop" : "walk") : step === "wish" ? (egg ? "wiggle" : "tailwag") : egg ? "hop" : "happy";
+  const anim: AnimId = step === "enter" ? (egg ? "hop" : "walk") : lit ? (egg ? "wiggle" : "tailwag") : egg ? "hop" : "happy";
   const late = b.in < 0;
   const photo = state.photos.find((p) => p.id === photoId(b));
   const shown = partyPhotoId(photoId(b), photo?.look ?? { species: look.species, stage: look.stage, radiant: look.radiant });
@@ -111,8 +126,8 @@ export function Party({ b, mine, world, state, real, look, pieces, replay, onDon
         <HomeStage view="whole" pieces={lit ? bare : { ...bare, lights: "li-bunting" }} light={lit ? "night" : "day"} plain>
           {(room, l) => {
             const s = room.scale;
-            const spots = partySpots(l, guests.length);
-            const seats = stays.stays.map((g) => ({ g, seat: spots[guests.indexOf(g.v.friend)] })).sort((p, q) => p.seat.y - q.seat.y);
+            const spots = partySpots(l, guests.length, PEOPLE_ON);
+            const seats = stays.stays.map((g) => ({ g, seat: spots[guests.indexOf(g.v.friend)] })).filter((q) => q.seat).sort((p, q) => p.seat.y - q.seat.y);
             const folk = (front: boolean) => seats.filter(({ seat }) => seat.y > l.pet.y + 8 === front).map(({ g, seat }) => <Guest key={g.v.key} room={room} s={g} seat={seat} on front={front} play={stays} hat onHello={() => stays.hello(g.v.key)} />);
             return (
               <>
@@ -121,6 +136,7 @@ export function Party({ b, mine, world, state, real, look, pieces, replay, onDon
                     <PixelStrip strip={decorStrip("balloons")} scale={s} />
                   </OnFloor>
                 ))}
+                {PEOPLE_ON && <PartyPair room={room} l={l} star={star} step={step === "enter" ? "wait" : step === "wish" || step === "blow" ? step : "party"} />}
                 {folk(false)}
                 <div className={cx("home-pet", step === "enter" && "is-arriving")} style={{ left: 0, top: 0, width: 0, height: 0, "--_from": `${-(room.w / 2 + 40) * s}px`, "--_n": 60 } as CSSProperties}>
                   <span className="home-thing" style={{ left: (l.pet.x - 19 - MID) * s, top: (l.pet.y + 4 - FEET) * s, width: SPRITE_W * s, height: SPRITE_H * s }}>
@@ -155,12 +171,12 @@ export function Party({ b, mine, world, state, real, look, pieces, replay, onDon
       <div className="party__words" aria-live="polite">
         {step === "enter" ? (
           <h2>Who turned off the lights?</h2>
-        ) : step === "wish" ? (
+        ) : lit ? (
           <>
             <h2>{mine ? `Make a wish, ${b.name === "You" ? "birthday star" : b.name}!` : `${b.name} makes a wish…`}</h2>
             <p>{away && host ? `${friendById(host)!.short} brought ${name} over, just for this.` : egg ? "Even your egg came with a cake." : `${name} carried the cake all by itself.`}</p>
             {mine && (
-              <Button variant="primary" size="lg" block onClick={blow}>
+              <Button variant="primary" size="lg" block disabled={step === "blow"} onClick={blow}>
                 Blow out the candles
               </Button>
             )}

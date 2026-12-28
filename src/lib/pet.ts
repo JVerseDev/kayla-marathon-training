@@ -11,13 +11,13 @@ import { addDays, diffDays, iso, parseISO } from "./dates";
 import { flowersOf, type BedFlower, type VaseWeek } from "./bouquets";
 import { trophiesOf, trophyId, type Trophy } from "./arcade";
 import { findsOf, type Find } from "./finds";
-import { homeDay, localHour } from "./homeTime";
+import { nextDay, homeDay, localHour } from "./homeTime";
 import { keepsakesFrom, mondayOf, roadOf, snacksShared, type Road } from "./petRoad";
 import { countRibbons, ribbonsOf } from "./ribbons";
 import { seeded } from "./seeded";
 import { guestsOf, setPlace, type Guests, type Visit } from "./visits";
 import { isNewYear } from "./rare";
-import { raceWeekOf, type RaceWeek } from "./yard";
+import { finishedRace, raceWeekOf, type RaceWeek } from "./yard";
 import { LATE_DAYS, asEgg, birthdaysOf, giftKey, photoOf, type Birthdays, type PartyPhoto } from "./birthday";
 
 export { localHour, seeded };
@@ -184,6 +184,8 @@ export interface Boost {
   emptied?: number;
   /** The gate is open, for this race. */
   gate?: RaceWeek["id"];
+  /** With that: race day itself, or already run and logged. Without it the race is in three days. */
+  raceDay?: "today" | "done";
   /** This many weeks were finished before. */
   flowers?: number;
   /** The playground only: its level, its personality, how many steps of every sticker are reached, and how far the week's quests are. */
@@ -279,7 +281,7 @@ export interface PetState {
   room: RoomPlaces;
   road: Road;
   /** The yard: whether it's yours, and the race that opens its gate for everyone. It's also open on birthdays and at New Year. */
-  yard: { mine: boolean; race?: RaceWeek; open: boolean };
+  yard: { mine: boolean; race?: RaceWeek; /** Run and logged in the last few days: its finish line can be shown. */ finished?: RaceWeek; open: boolean };
   /** A flower for every week one of you finished, and the weeks to choose from for the vase. */
   flowers: { bed: BedFlower[]; weeks: VaseWeek[] };
   /** What's in the vase: the week somebody chose, else the latest. */
@@ -700,8 +702,8 @@ export function petState({ home, pet, events, activity, boost }: World, now: num
   const picked = all.reduce<string | undefined>((m, e) => (e.kind === "vase" && flowers.weeks.some((w) => w.monday === e.item) ? e.item : m), undefined);
 
   /* the yard, and the race week that opens it for everyone */
-  const race = boost?.gate ? { date: today, id: boost.gate, name: boost.gate === "napa" ? "Napa Valley" : "San Francisco" } : raceWeekOf(activity, today);
-  const yard = { mine: owned.has(YARD.id), race, open: owned.has(YARD.id) || !!race || birthdays.today.length > 0 || isNewYear(today) };
+  const race = boost?.gate ? { date: boost.raceDay ? today : nextDay(today, 3), id: boost.gate, name: boost.gate === "napa" ? "Napa Valley" : "San Francisco", done: boost.raceDay === "done" } : raceWeekOf(activity, today);
+  const yard = { mine: owned.has(YARD.id), race, finished: boost?.gate ? (race?.done ? race : undefined) : finishedRace(activity, today), open: owned.has(YARD.id) || !!race || birthdays.today.length > 0 || isNewYear(today) };
 
   /* friends: who comes depends on what's yours, and some leave something */
   const guests = guestsOf({ home, pet: pet.id, species: pet.species, events: all, arrivals: road.arrivals, owned, away: departedAt === undefined ? trips : [...trips, { left: departedAt }], invited: boost?.visits, activity, team: new Set(homeDays.filter((d) => d.team).map((d) => d.date)), gate: !!boost?.gate, playing: !!boost, emptied: boost?.emptied }, now);

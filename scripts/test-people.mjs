@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 process.env.TZ = process.argv[2] || "America/Los_Angeles";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const srv = await createServer({ root, server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
-const [PP, HA, LP, LN, HT, ST, YD, FW, SH] = await Promise.all(["/src/design-system/pixel/people.ts", "/src/design-system/pixel/hatch.ts", "/src/lib/people.ts", "/src/data/peopleLines.ts", "/src/lib/homeTime.ts", "/src/lib/seats.ts", "/src/design-system/pixel/yard.ts", "/src/design-system/pixel/fireworks.ts", "/src/data/petFriends.ts"].map((p) => srv.ssrLoadModule(p)));
+const [PP, HA, LP, LN, HT, ST, YD, FW, SH, LY, FI, LA] = await Promise.all(["/src/design-system/pixel/people.ts", "/src/design-system/pixel/hatch.ts", "/src/lib/people.ts", "/src/data/peopleLines.ts", "/src/lib/homeTime.ts", "/src/lib/seats.ts", "/src/design-system/pixel/yard.ts", "/src/design-system/pixel/fireworks.ts", "/src/data/petFriends.ts", "/src/lib/yard.ts", "/src/design-system/pixel/finish.ts", "/src/design-system/pixel/home.ts"].map((p) => srv.ssrLoadModule(p)));
 let fails = 0;
 const ok = (name, pass, detail = "") => {
   if (!pass) fails++;
@@ -86,9 +86,42 @@ const ZONES = ["America/Los_Angeles", "Asia/Tokyo", "Pacific/Auckland", "Asia/Ko
   ok("the welcome: from three seconds before midnight at home until January 3, in every timezone and year", !bad.length, list(bad));
 }
 
+/* ---------- races, birthdays, coming home ---------- */
+const NAPA = "2027-03-07", SF = "2027-07-25";
+const members = [{ id: "k", name: "Kayla" }, { id: "j", name: "Jan" }];
+const planned = [{ userId: "j", date: NAPA, plan: "session", cat: "race" }, { userId: "k", date: SF, plan: "session", cat: "race" }];
+const run = (date) => planned.map((a) => (a.date === date ? { ...a, result: "bloom", miles: 26.2 } : a));
+/** As the pet's page asks for it. */
+const on = (day, activity = planned, more = {}) => {
+  const race = LY.raceWeekOf(activity, day);
+  return LP.togetherOn(day, { race: race && { ...race, runner: LP.runnerOf(race, members) }, ...more });
+};
+{
+  const days = Array.from({ length: 300 }, (_, i) => HT.nextDay("2026-12-01", i));
+  const there = days.map((d) => [d, on(d)]).filter(([, t]) => t);
+  const want = days.filter((d) => d === "2026-12-31" || d === "2027-01-01" || (d >= "2027-03-01" && d <= NAPA) || (d >= "2027-07-19" && d <= SF));
+  ok("a whole season: New Year and the two race weeks, and no other day", there.map(([d]) => d).join() === want.join(), there.map(([d]) => d).join());
+  ok("Jan runs Napa, Kayla runs San Francisco", on(NAPA).runner === "jan" && on(SF).runner === "kayla" && LP.otherOf("jan") === "kayla");
+  ok("race week in race kit, both of them; the runner's day is the race itself", there.filter(([, t]) => t.why === "raceweek").length === 12 && there.every(([, t]) => t.why === "newyear" || t.outfit === "race") && on(NAPA).why === "raceday" && !on(NAPA).done && on(NAPA, run(NAPA)).done);
+  const finish = (day, activity) => LY.finishedRace(activity, day)?.id;
+  const after = (n) => HT.nextDay(NAPA, n);
+  ok("the finish line: from the log on, up to three days later", [0, 1, 2, 3].every((n) => finish(after(n), run(NAPA)) === "napa") && !finish(after(4), run(NAPA)) && !finish(after(-1), run(NAPA)) && finish(HT.nextDay(SF, 1), run(SF)) === "sf");
+  ok("a race nobody logged isn't mentioned", days.every((d) => !finish(d, planned)));
+  ok("the day after a race they're gone again", !on(after(1), run(NAPA)) && !on(after(1)));
+  ok("a race that isn't one of the two belongs to whoever planned it, or to nobody", LP.runnerOf({ id: "race", by: "k" }, members) === "kayla" && LP.runnerOf({ id: "race", by: "x" }, members) === undefined);
+  const party = on("2027-02-10", planned, { star: "jan" });
+  ok("on a birthday they're in the room, in party hats", party.why === "birthday" && party.star === "jan" && party.scene === "room" && party.outfit === "photo");
+  const back = on("2027-02-10", planned, { home: true });
+  ok("when the pet came home they stay in the room for the day", back.why === "home" && back.scene === "room");
+  ok("one place at a time: race day, then a birthday, then the pet, then New Year, then race week", on(NAPA, planned, { star: "jan", home: true }).why === "raceday" && on("2027-03-03", planned, { star: "jan", home: true }).why === "birthday" && on("2027-03-03", planned, { home: true }).why === "home" && on("2027-01-01", planned, { home: true }).why === "home" && on("2027-03-03").why === "raceweek");
+  ok("names: Kayla and Jan, however they're written, and nobody else", LP.personOf("Kayla") === "kayla" && LP.personOf(" jan ") === "jan" && LP.personOf("Kayla Z") === "kayla" && !LP.personOf("Janet") && !LP.personOf("You") && LP.personOf("You", "jan") === "jan" && !LP.personOf(undefined));
+}
+
 /* ---------- what they say ---------- */
 {
   const lines = ["2026-12-31", "2027-01-01", "2028-01-01"].flatMap((d) => PP.PEOPLE.flatMap((who) => LN.linesOf(who, LP.togetherOn(d), "Marshmallow Fluff")));
+  for (const t of [on("2027-03-03"), on(NAPA), on(NAPA, run(NAPA)), on(SF), on(SF, run(SF)), on("2027-02-10", planned, { star: "jan" }), on("2027-02-10", planned, { star: "kayla" }), on("2027-02-10", planned, { home: true })]) for (const who of PP.PEOPLE) lines.push(...LN.linesOf(who, t, "Marshmallow Fluff"));
+  ok("before a race the runner's own line, from the side a cheer", LN.linesOf("kayla", on(SF), "x")[0] === "One mile at a time." && LN.linesOf("jan", on(NAPA), "x")[0] === "Easy start, strong finish." && LN.linesOf("jan", on(SF), "x")[0].includes("Kayla") && LN.linesOf("kayla", on(NAPA), "x")[0].includes("Jan"));
   ok("lines are short, and every name is filled in", lines.every((s) => s.length <= 60 && !/[{}]/.test(s)), lines.find((s) => s.length > 60 || /[{}]/.test(s)));
   ok("a line for every new year", [2027, 2028, 2040].every((y) => LN.welcomeLine(y).length > 10));
 }
@@ -125,6 +158,25 @@ const SIZES = [[149, 144], [165, 150], [178, 158], [150, 170], [150, 210], [160,
   ok("both of them fit in the yard on every screen", !off.length, list(off));
   ok("nobody covers their faces: not the pet, not the royal couple, not a full house", !hidden.length, list(hidden));
   ok("and nobody sits on anybody else", !twice.length, list(twice));
+  /* race weeks: a crowd of everybody around them, and room to jog */
+  const crowd = [], laps = [];
+  for (const [w, h] of SIZES) for (const t of [on("2027-03-03"), on(NAPA), on(SF), on(NAPA, run(NAPA))]) {
+    const l = YD.yardLayoutOf(w, h);
+    const at = LP.theirSpotUnder(l);
+    const [ground] = LP.theirGround(t, l);
+    const [right, left] = LP.lapsOf(t, w, at.x);
+    if (at.x + 13 + right > w - 8 || at.x - 14 + left < 8) laps.push(`${t.why} ${w}x${h}: ${left} ${right}`);
+    if (t.why === "raceday" && (t.runner === "jan" ? right : left)) laps.push(`${t.runner} runs into the other one ${w}x${h}`);
+    const faces = { x0: ground.x - ground.w / 2, x1: ground.x + ground.w / 2, y0: at.y - 50, y1: at.y - 24 };
+    for (const n of [1, 7, 12, 30]) {
+      const spots = YD.crowdOf(l, n, [ground]);
+      if (new Set(spots.map((p) => p.x + " " + p.y)).size !== n) crowd.push(`${n} on ${w}x${h} share a place`);
+      // Whoever stands behind them is drawn first.
+      spots.forEach((p) => p.y >= at.y && ST.overlap(faces, ST.bodyBox(p)) > 60 && crowd.push(`${n} on ${w}x${h} hide them`));
+    }
+  }
+  ok("in race week everybody has a place, and nobody stands in front of their faces", !crowd.length, list(crowd));
+  ok("when they jog, they stay on the grass and out of each other's way", !laps.length, list(laps));
   const l = YD.yardLayoutOf(187, 250);
   ok("on other days everybody keeps their usual place", JSON.stringify(ST.seatsFor(l, {}, [{ friend: "horang" }, { friend: "kkachi" }])) === JSON.stringify(ST.seatsFor(l, {}, [{ friend: "horang" }, { friend: "kkachi" }], [])));
 }
@@ -170,10 +222,43 @@ const SIZES = [[149, 144], [165, 150], [178, 158], [150, 170], [150, 210], [160,
   ok("every digit has its own shape", new Set("0123456789".split("").map((d) => JSON.stringify(FW.dotsOf(d)))).size === 10);
 }
 
+/* ---------- in the room, at the party, at the finish line ---------- */
+{
+  const ROOMS = [[149, 150], [150, 180], [150, 210], [160, 200], [172, 230], [187, 250], [187, 303], [201, 280], [220, 300], [260, 240], [340, 260]];
+  const hidden = [], party = [], arch = [];
+  const free = SH.FRIENDS.filter((f) => f.group !== "rare").map((f) => f.id);
+  for (const [w, h] of ROOMS) {
+    const l = LA.layoutOf(w, h);
+    const at = LP.theirSpotUnder(l);
+    const us = { x0: at.x - 28, x1: at.x + 28, y0: at.y - 50, y1: at.y - 24 };
+    if (us.x0 < 0 || us.x1 > w || us.y0 < 26) hidden.push(`no room ${w}x${h}`);
+    if (ST.overlap(us, ST.bodyBox(l.pet)) > 60) hidden.push(`the pet ${w}x${h}`);
+    for (const keep of [[{ ...at, ...LP.THEIR_SIZE }], LP.welcomeSpots(l)])
+      for (const crew of [[free[0]], [free[1], free[2]], [free[3], free[4], free[5]]])
+        for (const s of ST.seatsFor(l, {}, crew.map((friend) => ({ friend })), keep)) if (keep.some((k) => ST.overlap({ x0: k.x - k.w / 2, x1: k.x + k.w / 2, y0: k.y - k.h, y1: k.y - 24 }, ST.bodyBox(s)) > 60)) hidden.push(`a friend ${w}x${h}`);
+    const spots = ST.partySpots(l, 8, true);
+    if (spots.length < 6 || new Set(spots.map((s) => s.x + " " + s.y)).size !== spots.length) party.push(`${spots.length} guests ${w}x${h}`);
+    spots.forEach((s) => (s.x < 10 || s.x > w - 10 || s.y > h - 2 || ST.overlap(us, ST.bodyBox(s)) > 60) && party.push(`${s.x},${s.y} ${w}x${h}`));
+  }
+  ok("in the room they stand by the wall, and nobody covers their faces", !hidden.length, list(hidden));
+  ok("at a party every guest has a place, and the two of them stay in sight", !party.length, list(party));
+  ok("without them a party is as it was", JSON.stringify(ST.partySpots(LA.layoutOf(187, 250), 8)).split("{").length === 9);
+  for (const race of ["napa", "sf", "race"]) {
+    const p = FI.drawArch(race);
+    if (p.w !== FI.ARCH_W || p.h !== FI.ARCH_H || lowest(p) < FI.ARCH_FEET - 2 || p.px.some((k) => k && !known.has(k))) arch.push(race);
+    // Room to jump for joy under it.
+    for (let y = 20; y < FI.ARCH_FEET; y++) for (let x = 16; x < FI.ARCH_W - 16; x++) if (at(p, x, y)) arch.push(`${race} ${x},${y}`);
+  }
+  const cloth = (t) => FI.drawRibbon(t).px.filter(Boolean).length;
+  for (let t = 0; t < FI.RIBBON_TEARS; t++) if (cut(FI.drawRibbon(t)) || FI.drawRibbon(t).px.some((k) => k && !known.has(k))) arch.push(`ribbon ${t}`);
+  if (!at(FI.drawRibbon(0), FI.ARCH_W / 2, 54) || [1, 4, 8].some((t) => at(FI.drawRibbon(t), FI.ARCH_W / 2, 54) && t > 1) || cloth(8) >= cloth(0)) arch.push("the ribbon doesn't tear");
+  ok("the finish arch is tall enough to jump in, and its ribbon tears", !arch.length, list(arch));
+}
+
 /* ---------- only in the app, and who names the pet ---------- */
 {
   const src = (p) => readFileSync(root + "src/" + p, "utf8");
-  ok("never in the public demo", src("components/pet/People.tsx").includes("PEOPLE_ON = !DEMO || PLAYGROUND") && /const year = PEOPLE_ON \?/.test(src("views/PetView.tsx")) && /const them = PEOPLE_ON &&/.test(src("views/PetView.tsx")) && !/HatchPair step/.test(src("components/pet/PetScenes.tsx").replace(/\{PEOPLE_ON && <HatchPair step/g, "")));
+  ok("never in the public demo", src("components/pet/People.tsx").includes("PEOPLE_ON = !DEMO || PLAYGROUND") && /const year = PEOPLE_ON \?/.test(src("views/PetView.tsx")) && /const them = !PEOPLE_ON \? undefined/.test(src("views/PetView.tsx")) && /const finisher = PEOPLE_ON &&/.test(src("views/PetView.tsx")) && /const runner = PEOPLE_ON &&/.test(src("components/TodayScene.tsx")) && /const star = PEOPLE_ON \?/.test(src("components/pet/Party.tsx")) && /\{PEOPLE_ON && <PartyPair/.test(src("components/pet/Party.tsx")) && !/HatchPair step/.test(src("components/pet/PetScenes.tsx").replace(/\{PEOPLE_ON && <HatchPair step/g, "")));
   ok("only Kayla's side names the pet, whatever a screen offers", /export function renamePet\(text: string\) \{\s*if \(!canPick\(\)\) return;/.test(src("state/pet.ts")));
 }
 

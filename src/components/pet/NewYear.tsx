@@ -33,7 +33,7 @@ const FRIENDS_THERE = 7;
 /** Grass in front of the pet, for the friends: the rest of a tall screen is sky. `floor` in pixel/yard.ts, turned around. */
 const GRASS = 116;
 /** On a very low screen the back row of friends stays home, so the year has a sky to stand in. */
-const sunk = (h: number) => h < 190 ? 36 : Math.max(0, Math.min(176 - GRASS, Math.round((h * 0.6 - GRASS) / 0.4)));
+export const sunk = (h: number) => h < 190 ? 36 : Math.max(0, Math.min(176 - GRASS, Math.round((h * 0.6 - GRASS) / 0.4)));
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** What the two of them do after the bang, and for how long. */
 const PARTY: Array<[Act, ms: number]> = [["joy", 2600], ["hug", 5200], ["sparkler", 6000], ["lean", 5600], ["sparkler", 6000], ["hands", 4600], ["hug", 4400]];

@@ -518,7 +518,7 @@ export function drawPerson(look: PersonLook, pose: Partial<PersonPose> = {}): Pa
 
 /* ---------- movements ---------- */
 
-export type PersonAnim = "stand" | "walk" | "run" | "wave" | "cheer" | "clap" | "stretch" | "kneel" | "blow" | "sign" | "sparkler" | "joy" | "back" | "leave";
+export type PersonAnim = "stand" | "walk" | "run" | "wave" | "cheer" | "clap" | "stretch" | "kneel" | "wish" | "blow" | "sign" | "sparkler" | "joy" | "back" | "leave";
 type Beat = Partial<Omit<PersonPose, "t">>;
 const hold = (n: number, b: Beat = {}) => Array.from({ length: n }, () => b);
 const GLAD: Beat = { eyes: "happy" };
@@ -537,7 +537,10 @@ export const PERSON_LOOPS: Record<PersonAnim, { ms: number; beats: Beat[] }> = {
   clap: { ms: 120, beats: [{ ...GLAD, l: [6, 21], r: [6, 21] }, { ...GLAD, l: [3.6, 20], r: [3.6, 20] }, { ...GLAD, l: [1.6, 20], r: [1.6, 20], nod: 1 }, { ...GLAD, l: [3.6, 20], r: [3.6, 20] }] },
   stretch: { ms: 220, beats: [...hold(2), { l: [12, 3], r: [12, 3] }, ...hold(3, { l: [3, -13], r: [3, -13], nod: -1 }), ...hold(4, { l: [10, 27], r: [-1, -11], tilt: -2 }), ...hold(2, { l: [3, -13], r: [3, -13], nod: -1 }), ...hold(4, { l: [-1, -11], r: [10, 27], tilt: 2 }), { l: [12, 3], r: [12, 3] }, ...hold(2), { eyes: "blink" }] },
   kneel: { ms: 200, beats: [...hold(3, side({ kneel: true, ...GLAD, r: [11, 24], l: [10, 25] })), ...[0, 1, 2].flatMap(() => [side({ kneel: true, ...GLAD, r: [12, 22], l: [10, 25] }), side({ kneel: true, ...GLAD, r: [13, 24], l: [10, 25], nod: 1 })]), side({ kneel: true, eyes: "blink", r: [11, 24], l: [10, 25] })] },
-  blow: { ms: 170, beats: [...hold(3, side({ ...GLAD })), ...hold(4, side({ eyes: "blink", nod: -1, tilt: -1 })), ...hold(5, side({ eyes: "blink", mouth: "blow", nod: 1, tilt: 3 })), ...hold(6, side({ ...GLAD, r: [5, 20], l: [7, 20] }))] },
+  // Hands together, eyes closed.
+  wish: { ms: 240, beats: [...hold(6, side({ eyes: "blink", r: [5, 20], l: [7, 20] })), ...hold(5, side({ eyes: "blink", nod: 1, r: [5, 20], l: [7, 20] }))] },
+  // A breath, a long puff, and glad that it worked.
+  blow: { ms: 170, beats: [side({ eyes: "blink", nod: -1, tilt: -1 }), ...hold(5, side({ eyes: "blink", mouth: "blow", nod: 1, tilt: 3 })), ...hold(8, side({ ...GLAD, r: [5, 20], l: [7, 20] }))] },
   sign: { ms: 200, beats: [...hold(3, { hold: "sign", l: [13, -9], r: [13, -9] }), ...hold(2, { hold: "sign", l: [13, -11], r: [13, -11], ...GLAD }), { hold: "sign", l: [13, -9], r: [13, -9], ...GLAD }, ...hold(2, { hold: "sign", l: [13, -11], r: [13, -11], ...GLAD }), { hold: "sign", l: [13, -9], r: [13, -9], eyes: "blink" }] },
   sparkler: { ms: 110, beats: Array.from({ length: 16 }, (_, i): Beat => ({ hold: "sparkler", eyes: i % 16 === 11 ? "blink" : i < 8 ? "happy" : "open", r: [[14, 12], [15, 11], [15.6, 12], [15, 13]][(i >> 1) % 4] as Hand })) },
   joy: { ms: 110, beats: [{ low: 2, ...GLAD, l: [11, 25], r: [11, 25] }, { low: 1, ...GLAD, l: [14, 14], r: [14, 14] }, ...[-4, -7, -8, -7, -4].map((y): Beat => ({ y, ...GLAD, l: [13, 3], r: [13, 3] })), { low: 2, ...GLAD, l: [14, 10], r: [14, 10] }, { low: 1, ...GLAD, l: [12, 20], r: [12, 20] }, ...hold(3, GLAD)] },

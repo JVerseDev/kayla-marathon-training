@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { crowdOf, type YardLayout } from "../../design-system";
 import type { RoomSize } from "../../design-system/pocket";
 import { FRIENDS } from "../../data/petFriends";
@@ -34,10 +34,17 @@ export const Confetti = ({ room }: { room: RoomSize }) => (
   </span>
 );
 
-export function Gathering({ hat, room, l, friends, hour, big, paused, onDone }: { /** Also somebody's birthday. */ hat?: boolean; room: RoomSize; l: YardLayout; /** Everybody who's free: met, and not on a visit of their own. */ friends: string[]; hour: string; /** The first time: they come in one by one. */ big: boolean; paused?: boolean; onDone: () => void }) {
+export function Gathering({ hat, room, l, friends, hour, big, paused, two, onDone }: { /** Also somebody's birthday. */ hat?: boolean; room: RoomSize; l: YardLayout; /** Everybody who's free: met, and not on a visit of their own. */ friends: string[]; hour: string; /** The first time: they come in one by one. */ big: boolean; paused?: boolean; /** Kayla and Jan among them: the line they stand on, and the ground nobody else takes. */ two?: { y: number; keep: Array<{ x: number; y: number; w: number }>; people: ReactNode }; onDone: () => void }) {
   // In the order of the Guest Book, and in the same spot for as long as you look.
   const all = useMemo(() => (big ? FRIENDS.map((f) => f.id).filter((id) => friends.includes(id)) : dozenOf(friends, hour)), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const spots = crowdOf(l, all.length);
+  // The dozen who stay are spread out over all the places, so nobody is left standing in a clump.
+  const order = useMemo(() => {
+    const rest = dozenOf(all, hour);
+    const seat = new Map(rest.map((id, i) => [Math.floor((i * all.length) / rest.length), id]));
+    const others = all.filter((id) => !rest.includes(id));
+    return all.map((_, i) => seat.get(i) ?? others.shift()!);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const spots = crowdOf(l, all.length, two?.keep);
   const [playing, setPlaying] = useState(big && !calm());
   const [n, setN] = useState(playing ? 0 : all.length);
   const [skipped, setSkipped] = useState(false);
@@ -58,15 +65,18 @@ export function Gathering({ hat, room, l, friends, hour, big, paused, onDone }: 
     if (big && !playing && !skipped) onDone();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const folk = stays.stays
+    .map((s) => ({ s, seat: spots[order.indexOf(s.v.friend)] }))
+    .filter((x) => x.seat)
+    .sort((a, b) => a.seat.y - b.seat.y);
+  const guest = ({ s, seat }: (typeof folk)[number]) => (
+    <Guest key={s.v.key} room={room} s={s} seat={seat} on={!paused} front={seat.y > l.pet.y + 8} play={stays} hat={hat} onHello={() => (stays.hello(s.v.key), voiceOf(s.v.friend))} />
+  );
   return (
     <>
-      {stays.stays
-        .map((s) => ({ s, seat: spots[all.indexOf(s.v.friend)] }))
-        .filter((x) => x.seat)
-        .sort((a, b) => a.seat.y - b.seat.y)
-        .map(({ s, seat }) => (
-          <Guest key={s.v.key} room={room} s={s} seat={seat} on={!paused} front={seat.y > l.pet.y + 8} play={stays} hat={hat} onHello={() => (stays.hello(s.v.key), voiceOf(s.v.friend))} />
-        ))}
+      {folk.filter((x) => two && x.seat.y < two.y).map(guest)}
+      {two?.people}
+      {folk.filter((x) => !two || x.seat.y >= two.y).map(guest)}
       {playing && (
         <>
           <Confetti room={room} />

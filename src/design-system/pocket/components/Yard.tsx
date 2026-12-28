@@ -30,9 +30,9 @@ export function YardArt({ room, pieces, look, light = "day", fresh, over, taken,
   const l = yardLayoutOf(w, h);
   const at = (x: number, y: number): CSSProperties => ({ left: x * scale, top: y * scale });
   const placed = placedIn(l, pieces);
-  const life = yardLife(l, look);
+  const life = yardLife(l, look, !!race);
   const fall = yardFall(l, look);
-  const sky = `${look.night} ${look.weather} ${w} ${h}`;
+  const sky = `${look.night} ${look.weather} ${w} ${h} ${!!race}`;
   const last = flowers.slice(0, l.bed.length);
   const grow = last.flatMap((f, i) => (growing.includes(f.key) ? [{ ...f, i }] : []));
   const above = (id: string) => id === "stars" || id === "fireflies";

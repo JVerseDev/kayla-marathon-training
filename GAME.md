@@ -286,6 +286,8 @@ The full animation direction (four kinds of movement, six rules, how much calm a
 | Arcade | Ready, set, go. Treats pop as caught. Stars land one by one at the end, and a new light comes on. The machine plays itself while nobody does | In the app |
 | Hatching | Kayla and Jan stand behind the egg and welcome the little one | Built |
 | New Year | Fireworks write the year over the yard, once on each phone | Built |
+| Finish line | Through the ribbon, a medal and a hug, once on each phone after the race is logged | Built |
+| Home from a friend's | Kayla and Jan wait in the room, the pet runs to them | Built |
 | Growing up, farewell | Unchanged | Exists today |
 | Coming home | The pet walks back in with its bag, and two friends come along | In the app |
 | The yard | The picture wipes in from the side you're going to; clouds drift, rain and fog pass over everything; the pet walks out and in | In the app |
@@ -322,7 +324,12 @@ You two are in the game as pixel people, at special moments only, so it stays sp
 - **The hatching:** both of you stand behind the egg, jump at every knock and go down to the little one with open arms.
 - **New Year's Eve and Day:** you're in the yard in winter coats, with sparklers after dark. A tap gets a wave and a line.
 - **The new year:** from midnight at home, the first visit to the Pet tab counts down and fireworks write the year. The pet (or its egg) and friends you've met watch. Once on each phone, until January 3, every year. It gives nothing.
-- **Next:** birthdays, race week, race day, the finish line, and the pet coming home from a friend's.
+- **Birthdays:** you're both at the party, in party hats. Whose day it is blows out the candles, the other one claps, then a hug. You stay in the room for the rest of the day.
+- **Race week:** you're in the yard in race kit, stretching and jogging among the friends who came.
+- **Race day:** the runner wears the bib and runs, the other one holds up a sign. Jan runs Napa, Kayla runs San Francisco. On Today the runner stands beside the pet.
+- **The finish line:** once the race is logged, through the ribbon, a medal and a hug, once on each phone and for three days. A race that isn't logged isn't mentioned. It gives nothing.
+- **The pet comes home:** you're waiting in the room, it runs to you, and you stay for the rest of the day.
+- **One place at a time:** race day, then a birthday, then the pet coming home, then New Year, then race week.
 
 ## 12. Build order
 
@@ -340,7 +347,7 @@ One plan each, in this order. Each one moves its screens to Pocket and removes t
 10. Birthdays, the Feed, the athlete tabs, the first open; the old design system is gone (built)
 11. Six more rare guests, New Year, and a bigger window in the room (built)
 12. A food of its own for every friend (built)
-13. Kayla and Jan as pixel people: the hatching and New Year (built), then birthdays, races and coming home
+13. Kayla and Jan as pixel people: the hatching, New Year, birthdays, races, the finish line and coming home (built)
 
 ## 13. Rules for every one of those plans
 

@@ -94,7 +94,7 @@ export function Season() {
 
 export function Build() {
   return (
-    <Section id="g-build" title="What gets built, in order" lede="One plan each. The game is plans 4 to 13. All but the second half of the last one is built.">
+    <Section id="g-build" title="What gets built, in order" lede="One plan each. The game is plans 4 to 13. All of them are built.">
       <ol className="gp-plans">
         {PLANS.map((p, i) => (
           <li key={p.name} className={p.game ? "is-game" : undefined}>

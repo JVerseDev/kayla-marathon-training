@@ -6,14 +6,12 @@ import { friendById } from "../../data/petFriends";
 import { HOME_AT, isNamed, myDay, type PetState, type World } from "../../lib/pet";
 import { seeded } from "../../lib/seeded";
 import { myId, petDo } from "../../state/pet";
-import { markPetSeen } from "../../state/seenPet";
+import { markPetSeen, tripKey } from "../../state/seenPet";
 import { play } from "../../state/sound";
 import { FoodTray } from "./FoodTray";
 import { HomeStage } from "./Home";
 import { lookOf } from "./look";
 
-/** This phone has seen the pet gone: when it's back, it walks in once here too. */
-export const tripKey = (petId: string) => "trip:" + petId;
 /** Kept with that mark: who it stayed with, so the same friend brings it to the door. */
 const AWAY = "away";
 export const wasAway = (mark?: string) => !!mark?.startsWith(AWAY);

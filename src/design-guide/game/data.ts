@@ -229,7 +229,7 @@ export const CHAPTERS = [
 ];
 
 /** How many of the plans are built: the next one is "Next" in the list. */
-export const PLANS_BUILT = 12;
+export const PLANS_BUILT = 13;
 export const PLANS: Array<{ name: string; what: string; game?: boolean }> = [
   { name: "App shell", what: "Header, tab bar, sheets, and the setting for your shell color" },
   { name: "Today", what: "The Start Line" },
