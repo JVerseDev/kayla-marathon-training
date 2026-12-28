@@ -57,6 +57,8 @@ export function Arcade({ world, state, today, me, look, name, paused, onBack }: 
   const progress: Progress = { lights: on(game.id), stars: starsOf(world.events, game.id, me, today), best: bestOf(world.events, game.id, me, on(game.id)), metal: trophy.metal };
   const duet = duetOn(world, today);
   const both = world.home.members.length > 1;
+  const singer = (id: string) => (id === me ? "you" : (world.home.members.find((m) => m.id === id)?.name ?? "the other phone"));
+  const missing = duet?.voices.filter((v) => !v.in).map((v) => singer(v.id)).join(" and ");
   const { stars, best, strong, waits } = { ...progress, ...lights.get(game.id)! };
   const met = state.guests.met.join();
   const friend = useMemo(() => partnerOf(met.split(","), look, today), [met, look.species, today]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -129,9 +131,20 @@ export function Arcade({ world, state, today, me, look, name, paused, onBack }: 
               <div className="arcade__duet">
                 <p>
                   <b>Sunday duet</b>
-                  <span>{duet.full ? "Full! A gift waits in the wallet." : `${duet.total} of ${duet.goal} treats${both ? ", together" : ""}`}</span>
+                  <span>{duet.full ? "Full! A gift waits in the wallet." : duet.waits ? `Enough treats! Now one round from ${missing}.` : `${duet.total} of ${duet.goal} treats${both ? ", together" : ""}`}</span>
                 </p>
                 <ProgressTrack value={Math.min(1, duet.total / duet.goal)} color="var(--pk-grape-500)" label={`Sunday duet: ${duet.total} of ${duet.goal} treats`} />
+                {duet.voices.length > 1 && (
+                  <ul className="arcade__voices" aria-label="Who has played today">
+                    {duet.voices.map((v) => (
+                      <li key={v.id} data-in={v.in || undefined}>
+                        <i>{v.in && <Pix name="check" />}</i>
+                        {v.id === me ? "You" : singer(v.id)}
+                        <small>{v.in ? "played" : "not yet"}</small>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <PixelItem id={duet.full ? "chestopen" : "chest"} scale={1} />
               </div>
             )}
@@ -170,7 +183,7 @@ export function Arcade({ world, state, today, me, look, name, paused, onBack }: 
           fun={fun}
           plays={world.events.filter((e) => e.userId === me && e.day === today && played(e)?.game === game.id).length}
           progress={progress}
-          duet={duet}
+          duet={duet && (duet.full ? "The Sunday bar is full. A gift waits in the wallet!" : duet.waits ? `The Sunday bar has enough treats. Now one round from ${missing}!` : `The Sunday bar: ${duet.total} of ${duet.goal} treats.`)}
           tickets={tickets}
           paid={can.paidGames}
           onFinish={onFinish}

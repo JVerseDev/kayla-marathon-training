@@ -407,6 +407,7 @@ export default function Playground() {
                   </Chip>
                 ))}
                 <Chip onClick={onPet(() => (sundayDuet(), setArcade({})))}>Sunday, the bar nearly full</Chip>
+                <Chip onClick={onPet(() => (sundayDuet(true), setArcade({})))}>Sunday, only you have played</Chip>
                 <Chip onClick={() => wonBefore(3)}>Bronze trophies</Chip>
                 <Chip onClick={() => wonBefore(11)}>Silver trophies</Chip>
                 <Chip onClick={() => wonBefore(31)}>Gold trophies</Chip>

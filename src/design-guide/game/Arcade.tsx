@@ -75,9 +75,9 @@ export function Arcade() {
         </Panel>
 
         <Panel title="Sunday duet" volume="loud">
-          <p className="gp-p">Every treat either of you wins on Sunday's machine fills one bar. A good round from each fills it; alone it takes three or four.</p>
+          <p className="gp-p">Every treat either of you wins on Sunday's machine fills one bar. It takes at least one round from each; a good one from both fills it.</p>
           <ProgressTrack value={0.7} label="Shared treats this Sunday" />
-          <p className="dg-note">Full means a gift of 20 coins in the wallet. It never shows who added more.</p>
+          <p className="dg-note">Full means a gift of 20 coins in the wallet. The bar says who has played, never who added more.</p>
         </Panel>
       </div>
 

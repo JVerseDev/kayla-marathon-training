@@ -23,6 +23,11 @@
 .arcade__duet > p { grid-column: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--pk-2); font: var(--pk-t-small); color: var(--pk-ink-2); }
 .arcade__duet b { font: var(--pk-hud-s); color: var(--pk-ink); }
 .arcade__duet > .pk-track { grid-column: 1; background: var(--pk-panel); }
+.arcade__voices { grid-column: 1; display: flex; flex-wrap: wrap; gap: 4px var(--pk-4); margin: 0; padding: 0; list-style: none; font: var(--pk-t-small); font-weight: 700; color: var(--pk-ink); }
+.arcade__voices li { display: inline-flex; align-items: center; gap: 6px; }
+.arcade__voices small { font: var(--pk-t-small); color: var(--pk-ink-2); }
+.arcade__voices i { display: grid; place-items: center; width: 24px; height: 24px; background: var(--pk-panel); border: 2px dashed var(--pk-edge); border-radius: 8px; }
+.arcade__voices li[data-in] i { color: var(--pk-on-shell); background: var(--pk-good); border: 2px solid var(--pk-outline); }
 .arcade__duet > :last-child { grid-column: 2; grid-row: 1 / span 2; }
 .arcade__row { display: flex; gap: 10px; margin-inline: calc(var(--pk-4) * -1); padding: 5px var(--pk-4) 3px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .arcade__row::-webkit-scrollbar { display: none; }
