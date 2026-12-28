@@ -38,6 +38,39 @@ export function ProgressTrack({ value, from, color, label, onFilled }: { value: 
   );
 }
 
+export interface GoalStripProps {
+  icon: ReactNode;
+  value: number;
+  goal: number;
+  /** What is counted: "steps". */
+  unit: string;
+  loading?: boolean;
+  onOpen: () => void;
+}
+/** One daily goal in one slim line: how far you are, and a tap for the rest. Met, it says so and stays quiet. */
+export function GoalStrip({ icon, value, goal, unit, loading, onOpen }: GoalStripProps) {
+  const met = value >= goal;
+  const [now, of] = [value.toLocaleString(), goal.toLocaleString()];
+  const label = loading ? `Getting your ${unit}` : `${now} ${met ? "" : `of ${of} `}${unit} today${met ? ", goal met" : ""}. Open`;
+  return (
+    <button type="button" className="pk-goal" data-met={met || undefined} disabled={loading} aria-label={label} onClick={onOpen}>
+      {icon}
+      <span className="pk-goal__main">
+        <span className="pk-goal__words">
+          <span>
+            <b>{loading ? "…" : now}</b> {met ? unit : `of ${of} ${unit}`}
+          </span>
+          {met && <em>Goal met</em>}
+        </span>
+        <span className="pk-track">
+          <i style={{ width: `${Math.min(1, value / goal) * 100}%` }} />
+        </span>
+      </span>
+      <Pix name={met ? "check" : "next"} />
+    </button>
+  );
+}
+
 /** A number that runs up from `from` when it first shows. After that it just changes. */
 export function CountUp({ value, from, format = String }: { value: number; from?: number; format?: (n: number) => string }) {
   const el = useRef<HTMLSpanElement>(null);

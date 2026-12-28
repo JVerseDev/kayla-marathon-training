@@ -8,7 +8,7 @@ export { Pix, PIX_NAMES, type PixName } from "./icons";
 export { Screen, Panel, ShellBar, Divider, Label, Readout, SHELLS, FREE_SHELLS, SHELL_NAMES, type Shell, type Volume, type PanelProps, type ShellBarProps } from "./components/Foundations";
 export { Button, IconButton, Switch, Segmented, ShellPicker, Chip, Field, Select, TextArea, Stepper, RatingPips, CheckStamp, DoneStamp, type ButtonProps, type StampState, type StepperProps } from "./components/Controls";
 export { TabBar, StepDots, Sheet, Dialog, Toast, type TabItem, type TabBarProps, type SheetProps } from "./components/Overlays";
-export { Meter, ProgressTrack, CountUp, Stat, KeyValue, Legend, DataTable, CategoryTag, StatusPill, DayRow, WeekStrip, Fold, Callout, Loader, SaveLight, catColor, type CatId, type Status, type SaveState, type DayRowProps, type StripDay, type FoldProps } from "./components/Data";
+export { Meter, ProgressTrack, GoalStrip, CountUp, Stat, KeyValue, Legend, DataTable, CategoryTag, StatusPill, DayRow, WeekStrip, Fold, Callout, Loader, SaveLight, catColor, type CatId, type Status, type SaveState, type DayRowProps, type StripDay, type FoldProps } from "./components/Data";
 export { useSheetDrag } from "./useSheetDrag";
 export { useSwipe } from "./useSwipe";
 export { timing } from "./timing";

@@ -10,8 +10,8 @@ import { STAGES, STEP_GOAL, bought, goalMet, isNamed, myDay, petState, type Acti
 import { levelProgress } from "../../lib/petGoals";
 import { played } from "../../lib/petPlays";
 import { PLAN } from "../../lib/plan";
-import { canPick, myId, petDo, renamePet, setSteps } from "../../state/pet";
-import { RUN_SHORTCUT } from "../../state/steps";
+import { canPick, myId, petDo, renamePet } from "../../state/pet";
+import { StepsEntry } from "../Steps";
 import { factsOf, lookOf } from "./look";
 
 /* The pet's page: everything about it that isn't the room. Opens from its name; on a wide window it sits beside the room. */
@@ -256,51 +256,10 @@ function Today({ world, state, today, health, onHealth }: Pick<PetPageProps, "wo
           </div>
         );
       })}
-      <Steps key={today} date={today} steps={world.activity.find((a) => a.userId === me && a.date === today)?.steps ?? 0} health={health} onHealth={onHealth} />
+      <StepsEntry key={today} date={today} steps={world.activity.find((a) => a.userId === me && a.date === today)?.steps ?? 0} health={health} onHealth={onHealth} />
       <Label>Points today</Label>
       <Receipt lines={lines} total={{ what: state.stage === "egg" ? "Added to the egg today" : "Added today", points: sum }} />
     </Panel>
-  );
-}
-
-function Steps({ date, steps, health, onHealth }: { date: string; steps: number; health?: boolean; onHealth?: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [v, setV] = useState("");
-  if (!open)
-    return (
-      <div className="petpage__row">
-        {health !== undefined && (
-          <Button size="sm" icon={<PixelItem id="shoe" scale={1} />} onClick={() => (health ? (window.location.href = RUN_SHORTCUT) : onHealth?.())}>
-            {health ? "Sync steps" : "Connect Apple Health"}
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="quiet"
-          onClick={() => {
-            setV(steps ? String(steps) : "");
-            setOpen(true);
-          }}
-        >
-          {steps ? "Edit steps" : "Add steps"}
-        </Button>
-      </div>
-    );
-  const n = parseInt(v.replace(/\D/g, ""), 10);
-  return (
-    <form
-      className="petpage__form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!isNaN(n)) setSteps(date, n);
-        setOpen(false);
-      }}
-    >
-      <Field label="Steps today" inputMode="numeric" value={v} autoFocus placeholder="From the Health app" onChange={(e) => setV(e.target.value)} />
-      <Button type="submit" variant="primary" disabled={isNaN(n)}>
-        Save
-      </Button>
-    </form>
   );
 }
 

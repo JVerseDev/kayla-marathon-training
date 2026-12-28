@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Flower } from "../design-system/notebook";
 import { EGG_CROP, HOME_MIN, PET_CROP, PixelItem, PixelSprite, PixelStrip, artCrop, layoutOf, tileStrip, type PetLook } from "../design-system";
 import {
-  BayScene, Button, Callout, CategoryTag, CheckStamp, Chip, DataTable, DayRow, Dialog, DoneStamp, Field, Fold, IconButton, ItemTile, KeyValue, Legend, Loader, Meter, MonthGrid, Pager, Panel, Pix, Postcard, PriceTag, ProgressTrack, QuestCard,
+  BayScene, Button, Callout, CategoryTag, CheckStamp, Chip, DataTable, DayRow, Dialog, DoneStamp, Field, Fold, GoalStrip, IconButton, ItemTile, KeyValue, Legend, Loader, Meter, MonthGrid, Pager, Panel, Pix, Postcard, PriceTag, ProgressTrack, QuestCard,
   RatingPips, Receipt, SaveLight, SeasonChart, Segmented, Sheet, SpeechBubble, SpotMarker, StageTrack, Stat, StatusPill, StepDots, Stepper, Switch, TextArea, TicketStub, Toast, VisitorCard, Wallet, WeekStrip,
   PadButton, RoomArt, RoomStage, type CatId, type RoomPieces, type RoomPlace, type RoomView, type SaveState, type StampState,
 } from "../design-system/pocket";
@@ -300,6 +300,7 @@ export function Data() {
   const [month, setMonth] = useState(1);
   const [week, setWeek] = useState(6);
   const [day, setDay] = useState(26);
+  const [steps, setSteps] = useState(6240);
   const [weather, setWeather] = useState<WeatherKind>("partly");
   const [night, setNight] = useState(false);
   return (
@@ -340,6 +341,11 @@ export function Data() {
               mark: i < 4 ? <span style={{ background: "var(--paper)", borderRadius: "var(--pk-r-s)" }}><Flower species="daisy" state="bloom" size={22} /></span> : <i style={{ background: `var(--pk-cat-${cat})` }} />,
             }))}
           />
+        </Demo>
+        <Demo name="GoalStrip" rule="One daily goal in one slim line, for a number people look up often: your steps, on Today. One to a page, above the page's main thing but quieter than it. Tapping it opens the rest. Met, the bar turns green and it says so: no pop-up and no party.">
+          <GoalStrip icon={<PixelItem id="shoe" scale={2} />} value={steps} goal={10000} unit="steps" onOpen={() => setSteps(steps >= 10000 ? 0 : steps ? 10412 : 6240)} />
+          <GoalStrip icon={<PixelItem id="shoe" scale={2} />} value={0} goal={10000} unit="steps" loading onOpen={() => {}} />
+          <p className="dg-note">Tap the first one to go from halfway to met to none yet. The second is still loading.</p>
         </Demo>
         <Demo name="Fold" rule="One line that opens. For things people look up now and then: fuel, extra fields. Never for the main thing on a page. Plain sits inside a panel; row is one of a list, with short facts on the right.">
           <Fold label="Fuel" title="Long run fueling" icon={<PixelItem id="banana" scale={2} />}>
