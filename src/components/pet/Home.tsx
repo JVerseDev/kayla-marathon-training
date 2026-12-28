@@ -95,7 +95,7 @@ export interface HomeStageProps {
   walk?: { ms: number; steps: number };
   /** How much of the room a tray covers, in screen pixels. */
   covered?: number;
-  /** Across the top: who lives here, and the coins. */
+  /** Across the top: who lives here, and the way into the shop. */
   top?: ReactNode;
   /** For the sound switch: whose voice says hello. Without it, no switch. */
   who?: Who;

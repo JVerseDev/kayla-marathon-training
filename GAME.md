@@ -181,7 +181,7 @@ The ribbon shelf costs 3 to 12 each, 75 in total: four things at first, one more
 
 ### The Corner Shop
 
-**Built (plan 5).** A place with a keeper, not a list: the alpaca in a straw hat. Tap the coins in the room to go in. Shelves: Today, Pantry, Toys, Wardrobe, Home, Ribbons. The closet is a tray in the room (**Dress**), like Decorate, and the wallet collects every reward that waits. The pet uses its toys by itself. The pantry also feeds the friends' plate; a region's food is sold once its stop is reached.
+**Built (plan 5).** A place with a keeper, not a list: the alpaca in a straw hat. Tap **Shop** in the room to go in; your coins are on the same button. Shelves: Today, Pantry, Toys, Wardrobe, Home, Ribbons. The closet is a tray in the room (**Dress**), like Decorate, and the wallet collects every reward that waits. The pet uses its toys by itself. The pantry also feeds the friends' plate; a region's food is sold once its stop is reached.
 
 | Shelf | Sells | Changes |
 |---|---|---|

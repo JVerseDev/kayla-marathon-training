@@ -13,7 +13,7 @@ export { useSheetDrag } from "./useSheetDrag";
 export { useSwipe } from "./useSwipe";
 export { timing } from "./timing";
 export { Lights, StarRow, Cabinet, MachineButton, RoundBar, CountIn, PauseCard, RoundEnd, type DayStar, type CabinetProps, type RoundEndProps } from "./components/Arcade";
-export { Wallet, PriceTag, ItemTile, SpeechBubble, Sticker, StickerPage, QuestCard, TrickRow, Receipt, TicketStub, StageTrack, VisitorCard, SpotMarker, PadButton, Postcard, RewardBurst, type ItemTileProps, type PriceState, type StickerProps, type TrickTile } from "./components/Game";
+export { ShopButton, Wallet, PriceTag, ItemTile, SpeechBubble, Sticker, StickerPage, QuestCard, TrickRow, Receipt, TicketStub, StageTrack, VisitorCard, SpotMarker, PadButton, Postcard, RewardBurst, type ItemTileProps, type PriceState, type StickerProps, type TrickTile } from "./components/Game";
 export { YardArt, SceneSwitch, GateSign, type YardArtProps, type SceneSwitchProps, type GateSignProps } from "./components/Yard";
 export { RoomStage, RoomArt, type RoomStageProps, type RoomArtProps, type RoomSize, type RoomView, type RoomPlace, type RoomPieces, type RoomLight } from "./components/Room";
 export { ShopCounter, ShelfTabs, BuyBar, BuyButton, RibbonDrop, KEEPER, type ShopCounterProps, type BuyBarProps } from "./components/Shop";

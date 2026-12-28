@@ -179,7 +179,7 @@ export default function Playground() {
                 ))}
               </Group>
             )}
-            <Group title="Coins" note={state ? `You have ${state.coins.toLocaleString()}. Tap the coins in the room to open the shop.` : undefined}>
+            <Group title="Coins" note={state ? `You have ${state.coins.toLocaleString()}. Tap Shop in the room to spend them.` : undefined}>
               {[100, 1000, 10000].map((n) => (
                 <Chip key={n} onClick={() => addCoins(n)}>
                   <PixelItem id="coin" scale={1} /> +{n.toLocaleString()}
