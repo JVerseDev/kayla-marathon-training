@@ -13,6 +13,15 @@ export interface Update {
 
 export const UPDATES: Update[] = [
   {
+    id: "2026-12-27-steps-today",
+    date: "2026-12-27",
+    title: "Your steps, right on Today",
+    points: [
+      "Your steps are at the top of the Today page now, just under the week. No more looking for them on the pet's page.",
+      "Tap them to sync with Apple Health, or to type them in.",
+    ],
+  },
+  {
     id: "2026-12-27-own-food",
     date: "2026-12-27",
     title: "Every friend has a favorite food",

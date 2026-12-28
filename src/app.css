@@ -15,6 +15,9 @@
 /* ---- Today (Pocket). One column on a phone; the workout beside the rest where there's room. ---- */
 .today { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pk-3); }
 .today p, .pk-sheet .wk p { margin: 0; }
+.steps__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-2); }
+.steps__form { display: flex; align-items: flex-end; gap: var(--pk-3); }
+.steps__form .pk-field { flex: 1; min-width: 0; }
 .today__side { display: flex; flex-direction: column; gap: var(--pk-3); min-width: 0; }
 .today__workout { gap: var(--pk-1); }
 .free { display: flex; flex-direction: column; gap: var(--pk-3); }

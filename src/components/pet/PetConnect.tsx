@@ -97,7 +97,7 @@ export function JoinCard({ leaving }: { leaving?: string }) {
 
 /* ---------- Apple Health ---------- */
 
-const sinceText = (iso: string) => new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+export const sinceText = (iso: string) => new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** Whether the Shortcut is connected. `undefined` while checking. */
 export function useStepKey() {

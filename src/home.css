@@ -302,7 +302,6 @@ main:has(> .home) { padding-block: var(--pk-2) var(--home-pad, 100px); }
 .petpage__title .pk-iconbtn { margin-block: -10px; }
 .petpage__form { display: flex; align-items: flex-end; gap: var(--pk-3); }
 .petpage__form .pk-field { flex: 1; min-width: 0; }
-.petpage__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-2); }
 .petpage__member { display: flex; align-items: center; gap: var(--pk-3); }
 .petpage__member > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .petpage__member b { font: var(--pk-hud-m); }

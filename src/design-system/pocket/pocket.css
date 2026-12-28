@@ -237,6 +237,18 @@ button.pk-stamp::before { content: ""; position: absolute; inset: -7px; }
 .pk-track > i { display: block; height: 100%; min-width: 6px; background: var(--_c, var(--pk-shell)); border-radius: inherit; transition: width var(--pk-t-slow) var(--pk-ease); }
 
 /* Something was just added: the bar waits for the stamp to land, then fills. The number beside it (CountUp) runs along. */
+.pk-goal { appearance: none; display: flex; align-items: center; gap: var(--pk-3); width: 100%; min-width: 0; min-height: 48px; padding: 5px var(--pk-3); font: var(--pk-t-small); color: var(--pk-ink-2); text-align: left; background: var(--pk-panel); border: 2px solid var(--pk-edge); border-radius: var(--pk-r-m); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pk-goal > * { flex: none; }
+.pk-goal > svg { color: var(--pk-ink-3); }
+.pk-goal > .pk-goal__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.pk-goal__words { display: flex; align-items: baseline; justify-content: space-between; gap: var(--pk-2); }
+.pk-goal__words b { font: var(--pk-t-title-s); line-height: 1; color: var(--pk-ink); }
+.pk-goal__words em { font-style: normal; font-weight: 800; color: var(--pk-good-ink); }
+.pk-goal .pk-track { display: block; height: 8px; }
+.pk-goal[data-met] .pk-track > i { background: var(--pk-good); }
+.pk-goal[data-met] > svg { color: var(--pk-good); }
+.pk-goal:active:not(:disabled) { transform: translateY(2px); }
+.pk-goal:disabled { cursor: default; }
 .pk-track > .is-filling { animation: pk-fill var(--pk-t-slow) var(--pk-ease) var(--pk-t-pop) backwards; }
 .pk-count { transition: opacity var(--pk-t-slow) linear var(--pk-t-pop); }
 

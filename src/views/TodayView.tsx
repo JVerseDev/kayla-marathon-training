@@ -8,6 +8,7 @@ import { DayRows } from "../components/DayRows";
 import { FreeWeek } from "../components/FreeWeek";
 import { FuelCard } from "../components/FuelCard";
 import { LogCard } from "../components/LogCard";
+import { StepsToday } from "../components/Steps";
 import { TodayScene } from "../components/TodayScene";
 import { WorkoutDetail } from "../components/WorkoutDetail";
 import type { PlanDay } from "../data/types";
@@ -30,6 +31,7 @@ export function TodayView() {
       <TodayScene cheer={cheer} />
       <BirthdayLine />
       <Week selected={sel} onSelect={setSel} />
+      <StepsToday />
       {todayIdx < 0 && (
         <Callout icon={<Pix name="info" />}>
           <b>
