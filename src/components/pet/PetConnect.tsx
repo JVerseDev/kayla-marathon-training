@@ -231,8 +231,11 @@ function ShortcutGuide({ secret }: { secret?: string }) {
         <li>
           On the <b>Start Date</b> line, change the middle part to <b>is today</b>. No such line? Tap <b>Add Filter</b> first.
         </li>
+        <li>
+          Wear an Apple Watch? Tap <b>Add Filter</b>, choose <b>Source</b>, leave it on <b>is</b>, and pick your Watch. Otherwise steps that your iPhone and your Watch both counted are added twice. No Watch? Skip this one.
+        </li>
       </Part>
-      <Part title="Add them up" from={6}>
+      <Part title="Add them up" from={7}>
         <li>
           Search for <b>Calculate Statistics</b> and tap it.
         </li>
@@ -240,7 +243,7 @@ function ShortcutGuide({ secret }: { secret?: string }) {
           Tap <b>Average</b> and change it to <b>Sum</b>.
         </li>
       </Part>
-      <Part title="Send them to your pet" from={8}>
+      <Part title="Send them to your pet" from={9}>
         <li>
           Search for <b>Get Contents of URL</b> and tap it.
         </li>
@@ -269,7 +272,7 @@ function ShortcutGuide({ secret }: { secret?: string }) {
           Tap <b>Add new field</b>, then <b>Text</b> again. On the left type <b>p_today</b>. Tap the right side, choose <b>Select Variable</b> above the keyboard, and tap the <b>Sum</b> result. It should turn into a colored bubble.
         </li>
       </Part>
-      <Part title="Show that it worked" from={16}>
+      <Part title="Show that it worked" from={17}>
         <li>
           Search for <b>Show Notification</b> and tap it.
         </li>
@@ -277,10 +280,10 @@ function ShortcutGuide({ secret }: { secret?: string }) {
           Clear the text in it, choose <b>Select Variable</b>, and tap <b>Contents of URL</b>.
         </li>
         <li>
-          Tap <b>▶</b> to try it, and <b>Allow</b> everything it asks for. You should see your steps and “steps sent”. Then tap <b>Done</b>.
+          Tap <b>▶</b> to try it, and <b>Allow</b> everything it asks for. You should see your steps and “steps sent”, with about the same number as in the Health app. Then tap <b>Done</b>.
         </li>
       </Part>
-      <Automate from={19} />
+      <Automate from={20} />
     </>
   );
 }
@@ -298,7 +301,7 @@ const HealthHelp = () => (
         <b>0 steps:</b> check that Type is Steps, the date is today, and p_today holds the Sum bubble, not typed words. Shortcuts also needs permission to read Steps in the Health app.
       </li>
       <li>
-        <b>Too many steps:</b> an iPhone and an Apple Watch can both be counted. In Find Health Samples, try setting <b>Group By</b> to <b>Day</b>, and compare with the Health app. Then fix today's number with “Edit steps” on the Pet tab.
+        <b>Too many steps:</b> your iPhone's and your Apple Watch's steps are being added together. In Find Health Samples, tap <b>Add Filter</b>, choose <b>Source</b>, leave it on <b>is</b>, and pick your Watch. If that gives 0 steps, change it to <b>is not</b> and pick your iPhone. Then tap the pet's name, tap “Edit steps”, and type in today's number from the Health app. Syncing never lowers it by itself.
       </li>
       <li>
         <b>Want to start over?</b> Tap the pet's name, then “Reset step sync”.
