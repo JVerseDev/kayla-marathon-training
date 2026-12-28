@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { PixelItem, PixelStrip, artCrop, lengthOf, petStill, tileStrip, type AnimId, type HomeLayout, type PersonId, type YardLayout } from "../design-system";
-import { BuyButton, Button, Callout, GateSign, IconButton, Loader, Meter, Pix, RibbonDrop, SceneSwitch, Sheet, Wallet, type RoomSize } from "../design-system/pocket";
+import { BuyButton, Button, Callout, GateSign, IconButton, Loader, Meter, Pix, RibbonDrop, SceneSwitch, Sheet, ShopButton, type RoomSize } from "../design-system/pocket";
 import { useApp } from "../components/AppContext";
 import { AdoptPet, WaitForPet } from "../components/pet/AdoptPet";
 import { Arcade } from "../components/pet/Arcade";
@@ -906,7 +906,7 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
         <Pix name="next" />
       </button>
       <div className="home-hud__side">
-        <Wallet coins={state.coins} waiting={waiting} onOpen={() => goShop("today")} />
+        <ShopButton coins={state.coins} waiting={waiting} onOpen={() => goShop("today")} />
         <div>
           <IconButton label="The road" badge={newMail} onClick={() => setLeaf("road")}>
             <Pix name="map" />

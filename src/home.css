@@ -43,12 +43,12 @@ main:has(> .home) { padding-block: var(--pk-2) var(--home-pad, 100px); }
 .home-note { margin: 0; font: var(--pk-t-small); color: var(--pk-ink-2); }
 .home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--pk-3); padding-top: 8px; }
 
-/* ---- over the room: who lives here, the coins, sound and the view ---- */
+/* ---- over the room: who lives here, the shop, sound and the view ---- */
 .home-hud { position: absolute; z-index: 3; left: 8px; right: 8px; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--pk-2); pointer-events: none; }
 .home-hud > * { pointer-events: auto; }
 .home-hud--top { top: 8px; }
 .home-hud--bottom { bottom: 8px; align-items: flex-end; }
-.home-tag { appearance: none; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 6px; min-height: var(--pk-tap); max-width: 62%; margin: 0 0 3px; padding: 4px 8px 4px 12px; text-align: left; color: var(--pk-ink); background: var(--pk-panel); border: 2px solid var(--pk-outline); border-radius: var(--pk-r-m); box-shadow: 0 3px 0 0 var(--pk-outline); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.home-tag { appearance: none; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 6px; min-width: 0; min-height: var(--pk-tap); max-width: 62%; margin: 0 0 3px; padding: 4px 8px 4px 12px; text-align: left; color: var(--pk-ink); background: var(--pk-panel); border: 2px solid var(--pk-outline); border-radius: var(--pk-r-m); box-shadow: 0 3px 0 0 var(--pk-outline); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .home-tag:active { transform: translateY(3px); box-shadow: none; }
 .home-tag b { font: var(--pk-hud-m); line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-tag span { grid-column: 1; font: var(--pk-t-label); letter-spacing: var(--pk-track-label); text-transform: uppercase; color: var(--pk-ink-2); white-space: nowrap; }
@@ -95,9 +95,9 @@ main:has(> .home) { padding-block: var(--pk-2) var(--home-pad, 100px); }
 .home-plate { z-index: 1; display: grid; place-items: end center; }
 .home-hud .home-hud__side { pointer-events: none; }
 .home-hud__side > * { pointer-events: auto; }
-.home-hud__side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.home-hud__side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .home-hud__side > div { display: flex; flex-direction: column; gap: 6px; }
-/* On a short screen they lie in a row under the coins, and may reach under the name. */
+/* On a short screen they lie in a row under the Shop button, and may reach under the name. */
 @media (max-height: 640px) {
   .home-hud__side { position: relative; }
   .home-hud__side > div { position: absolute; top: calc(100% + 9px); right: 0; flex-direction: row-reverse; }

@@ -136,7 +136,7 @@ const SIZES = [[149, 144], [165, 150], [178, 158], [150, 170], [150, 210], [160,
     const spot = { ...LP.theirSpotUnder(l), ...LP.THEIR_SIZE };
     const us = { x0: spot.x - spot.w / 2, x1: spot.x + spot.w / 2, y0: spot.y - spot.h, y1: spot.y };
     if (us.x0 < 0 || us.x1 > w || us.y0 < -6) off.push(`${w}x${h}`);
-    // The buttons over the yard: the name on top, and on a low screen also a row under the coins.
+    // The buttons over the yard: the name on top, and on a low screen also a row under the Shop button.
     if (us.y0 < (h < 172 ? 58 : 27)) off.push(`under the buttons ${w}x${h}`);
     // Their faces: the upper half. The pet's own spot is in front of them, below the chin.
     const faces = { ...us, y1: spot.y - 24 };
