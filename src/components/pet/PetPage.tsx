@@ -9,6 +9,7 @@ import { levelProgress } from "../../lib/petGoals";
 import { PLAN } from "../../lib/plan";
 import { canPick, myId, petDo, renamePet } from "../../state/pet";
 import { StepsEntry } from "../Steps";
+import { Lately } from "./Lately";
 import { factsOf, lookOf } from "./look";
 
 /* The pet's page: everything about it that isn't the room. Opens from its name; on a wide window it sits beside the room. */
@@ -25,6 +26,8 @@ export interface PetPageProps {
   onPoints: () => void;
   /** Reminders, Apple Health, the invite code: the pet's settings. */
   onSettings: () => void;
+  /** Everything you two did with it, on a page of its own. */
+  onHistory: () => void;
   /** While it's an egg: how it hatches. */
   onGuide?: () => void;
   /** Apple Health: `true` runs the Shortcut, `false` offers to set it up, `undefined` hides it. */
@@ -41,7 +44,7 @@ export interface PetPageProps {
   titled?: boolean;
 }
 
-export function PetPage({ world, state, look, past, now, today, onPoints, onSettings, onGuide, health, onHealth, onRenamed, trait, onTrick, trickNote, titled }: PetPageProps) {
+export function PetPage({ world, state, look, past, now, today, onPoints, onSettings, onHistory, onGuide, health, onHealth, onRenamed, trait, onTrick, trickNote, titled }: PetPageProps) {
   const pet = world.pet;
   const egg = state.stage === "egg";
   const together = world.home.members.length > 1;
@@ -146,6 +149,7 @@ export function PetPage({ world, state, look, past, now, today, onPoints, onSett
         </Panel>
       )}
 
+      <Lately world={world} past={past} now={now} onAll={onHistory} />
       <Album world={world} past={past} now={now} today={today} />
 
       {!DEMO && !together && (

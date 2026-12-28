@@ -212,16 +212,11 @@
 .tour__shapes b { position: absolute; inset: auto 0 14px; text-align: center; font: var(--pk-hud-l); color: var(--pk-white); }
 
 /* ---------- Activity feed (the bell) ---------- */
-.feed-tabs > .pk-seg { display: flex; }
-.feed-tabs button { flex: 1; }
 .feed-day { display: flex; flex-direction: column; gap: var(--pk-2); }
 .feed-day h3 { margin: 0; }
 .feed-day .pk-panel { padding-block: var(--pk-1); }
 /* The pet's own news: its face, live. */
 .pk-entry__mark > .px-art:only-child { overflow: hidden; }
-.feed-lately { display: flex; flex-direction: column; gap: var(--pk-2); margin: 0; padding: var(--pk-1) 0; list-style: none; }
-.feed-lately li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: var(--pk-2); font: var(--pk-t-small); }
-.feed-lately small { font: var(--pk-t-small); color: var(--pk-ink-2); white-space: nowrap; }
 .feed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-2); margin-top: 2px; }
 .feed-form { display: flex; flex-direction: column; gap: var(--pk-2); margin-top: var(--pk-1); }
 .feed-remove { appearance: none; min-height: 32px; padding: 0 4px; font: inherit; color: var(--pk-ink-2); text-decoration: underline; background: none; border: 0; cursor: pointer; }

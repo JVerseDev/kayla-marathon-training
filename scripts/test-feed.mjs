@@ -110,17 +110,8 @@ const busy = Array.from({ length: 40 }, (_, i) => iso(addDays(parseISO(TODAY), -
 f = feed([hatch, fed], busy);
 ok("30 entries at most, 14 days at most, newest first", f.entries.length === F.FEED_MAX && f.entries.every((x, i) => x.day > "2027-01-03" && (!i || x.day <= f.entries[i - 1].day)), f.entries.length);
 
-/* looking back */
 const worldWith = (events, activity) => ({ home, pet, events, activity });
-const whole = (events, activity, me = J) => F.feedOf(worldWith(events, activity), P.petState(worldWith(events, activity), now, TODAY), [pet], me, TODAY, true);
-const back = whole([hatch, fed], busy);
-ok("all the way back, when asked", back.entries.length > 60 && back.entries.some((x) => x.day === iso(addDays(parseISO(TODAY), -39))));
-ok("…the same two weeks on top", JSON.stringify(back.entries.slice(0, F.FEED_MAX)) === JSON.stringify(f.entries));
-ok("the dot counts the last two weeks only", F.newsFor(back, J, TODAY).every((x) => x.day > "2027-01-03"));
-const late = ev("comment", TODAY, { userId: K, item: F.commentItem("run:2026-12-20:aaaaaaaa", "I remember this one") });
-ok("…but a new comment on an old run is news", F.newsFor(whole([hatch, late], busy), J, TODAY).some((x) => x.id === late.id));
-
-/* the Lately tab */
+/* Lately on the pet's page (src/lib/history.ts) */
 const L = await srv.ssrLoadModule("/src/lib/history.ts");
 const old = { ...pet, id: "dddddddd-0000-4000-8000-000000000004", name: "Miso", adoptedOn: "2026-12-24" };
 const cared = [

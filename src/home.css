@@ -201,6 +201,10 @@ main:has(> .home) { padding-block: var(--pk-2) var(--home-pad, 100px); }
 .leaf { min-height: 0; height: var(--home-h, 70dvh); color: var(--pk-ink); }
 .leaf__page { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; margin-inline: calc(var(--home-side, var(--pk-4)) * -1); padding: 4px var(--home-side, var(--pk-4)) var(--pk-3); }
 .leaf__foot { margin-top: var(--pk-3); text-align: center; }
+.history { display: flex; flex-direction: column; gap: var(--pk-4); }
+.history > * { flex: none; }
+.history section { display: flex; flex-direction: column; gap: var(--pk-2); }
+.history h2 { margin: 0; }
 .book-face { display: block; line-height: 0; margin-top: -24px; }
 .book-pair { display: flex; }
 .book-pair .book-face + .book-face { margin-left: -16px; }
@@ -305,10 +309,13 @@ main:has(> .home) { padding-block: var(--pk-2) var(--home-pad, 100px); }
 .petpage__member { display: flex; align-items: center; gap: var(--pk-3); }
 .petpage__member > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .petpage__member b { font: var(--pk-hud-m); }
-.petpage__member small, .petpage__album small { font: var(--pk-t-small); color: var(--pk-ink-2); }
+.petpage__member small, .petpage__lately small, .petpage__album small { font: var(--pk-t-small); color: var(--pk-ink-2); }
 .petpage__check { flex: none; display: grid; place-items: center; width: 32px; height: 32px; color: transparent; background: var(--pk-inset); border: 2px dashed var(--pk-edge); border-radius: 10px; }
 .petpage__check[data-on] { color: var(--pk-on-shell); background: var(--pk-good); border: 2px solid var(--pk-outline); }
-.petpage__album { list-style: none; margin: 0; padding: 0; }
+.petpage__lately, .petpage__album { list-style: none; margin: 0; padding: 0; }
+.petpage__lately { display: flex; flex-direction: column; gap: var(--pk-2); }
+.petpage__lately li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: var(--pk-2); font: var(--pk-t-small); }
+.petpage__lately small { white-space: nowrap; }
 .petpage__album { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--pk-3); }
 .petpage__album li { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .petpage__album b { font: var(--pk-hud-m); }

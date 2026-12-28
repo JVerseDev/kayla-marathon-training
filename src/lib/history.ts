@@ -4,7 +4,7 @@ import { bought, isNamed, type PetEvent, type PetRow, type World } from "./pet";
 import { played } from "./petPlays";
 
 /**
- * Everything the two of you did with the pet, from the day the first egg came home: the Lately tab behind the bell. Pure, and
+ * Everything the two of you did with the pet, from the day the first egg came home: "Lately" on the pet's page, and its full history. Pure, and
  * worked out from the saved events. Training and the pet's news are in the feed (lib/feed.ts); this is the care, games and shopping.
  */
 export interface Moment {
