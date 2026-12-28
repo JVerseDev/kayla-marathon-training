@@ -66,7 +66,7 @@ export function PetPage({ world, state, look, past, now, today, onPoints, onSett
         </div>
       </header>
       {isNamed(pet) ? (
-        <Rename key={pet.name} name={pet.name} onSaved={onRenamed} />
+        canPick() && <Rename key={pet.name} name={pet.name} onSaved={onRenamed} />
       ) : (
         <p className="petpage__note">
           {canPick() ? "You get" : `${PLAN.partner} gets`} to name it{egg ? " when it hatches" : ""}.{" "}

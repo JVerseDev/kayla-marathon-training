@@ -11,6 +11,12 @@ export interface Update {
   points: string[];
 }
 
+/**
+ * Hidden for now (asked for on 2026-12-27): no pop-up, and no "Notes from Babe" in the Kayla tab. Nothing is deleted and
+ * nothing counts as read, so set this to `true` to bring all of it back.
+ */
+export const SHOW_UPDATES: boolean = false;
+
 export const UPDATES: Update[] = [
   {
     id: "2026-12-27-steps-today",

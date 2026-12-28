@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { KeyValue, LockerCard, Panel, Readout, Sheet, type PixName } from "../design-system/pocket";
-import { UPDATES } from "../data/updates";
+import { SHOW_UPDATES, UPDATES } from "../data/updates";
 import { diffDays, fmtShort, parseISO } from "../lib/dates";
 import { DEMO } from "../lib/mode";
 import { PLAN, RACE_DATE } from "../lib/plan";
@@ -30,7 +30,7 @@ export function Locker({ race, last, playbook }: { race: string; last: { v: stri
   const you: Topic[] = [
     ...(DEMO ? [] : [{ id: "account", icon: "key", title: "Account", sub: "Sign-in & sync", body: () => <Account /> } satisfies Topic]),
     { id: "birthdays", icon: "cake", title: "Birthdays", sub: birthdaySummary(pet), body: () => <BirthdayDates /> },
-    ...(!DEMO && PLAN.devNotes
+    ...(SHOW_UPDATES && !DEMO && PLAN.devNotes
       ? [
           {
             id: "updates",

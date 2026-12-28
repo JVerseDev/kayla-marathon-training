@@ -18,7 +18,7 @@ import { replayTour } from "../../state/firstOpen";
 import { usePet } from "../../state/pet";
 import { replayWelcome } from "../../state/welcome";
 import { play, setSound, useSoundOn, wake } from "../../state/sound";
-import { addCoins, addMiles, addRibbons, bringFind, dropRibbons, emptyBook, emptyCloset, askFor, setLevel, setQuests, setStickers, setTrait, fillBasket, fillBook, freshDay, hatchedElsewhere, hearFromPartner, canServe, inviteFriend, serve, leaveGifts, leftForGood, nextVisit, ownEverything, ownRoom, partNow, playMove, playToy, rareMoment, restartRoad, openGate, ownYard, petIs, setFlowers, setPart, setPet, setTogether, setWeather, startOver, toNextStop, setArcade, setBirthday, sundayDuet, noTrophies, wonBefore, usePlayground, type Part } from "../../state/playground";
+import { newYear, addCoins, addMiles, addRibbons, bringFind, dropRibbons, emptyBook, emptyCloset, askFor, setLevel, setQuests, setStickers, setTrait, fillBasket, fillBook, freshDay, hatchedElsewhere, hearFromPartner, canServe, inviteFriend, serve, leaveGifts, leftForGood, nextVisit, ownEverything, ownRoom, partNow, playMove, playToy, rareMoment, restartRoad, openGate, ownYard, petIs, setFlowers, setPart, setPet, setTogether, setWeather, startOver, toNextStop, setArcade, setBirthday, sundayDuet, noTrophies, wonBefore, usePlayground, type Part } from "../../state/playground";
 
 const MOODS: Array<[TestMood, string]> = [
   ["happy", "Happy"],
@@ -63,8 +63,9 @@ const MOVE_NAME: Partial<Record<AnimId, string>> = {
 /** Every sound there is (data/petSounds.ts): what it's for, and how high up for the ones that climb. */
 const SOUNDS: Array<[title: string, list: Array<[label: string, id: SoundId, step?: number]>]> = [
   ["Its voice", [["Says hello", "voice"], ["Enough cuddles", "hush"], ["No, thanks", "nope"], ["Yawn", "yawn"], ["Stretch", "stretch"], ["Hiccup", "hiccup"], ["Sigh", "sigh"], ["Tummy", "tummy"]]],
-  ["Taking care", [["Eating", "eat"], ["Favorite food", "yum"], ["Bath", "bath"], ["Gift or chest", "gift"], ["Buying", "buy"], ["Put on", "wear"], ["Take off", "takeOff"], ["Pet sitter", "bell"], ["Fill the plate", "plate"], ["Meet someone", "meet"], ["Through the gate", "gate"], ["Everybody comes", "gather"], ["Birthday party", "party"], ["Stick on a sticker", "peel"], ["Finish a quest", "quest"]]],
+  ["Taking care", [["Eating", "eat"], ["Favorite food", "yum"], ["Bath", "bath"], ["Gift or chest", "gift"], ["Buying", "buy"], ["Put on", "wear"], ["Take off", "takeOff"], ["Pet sitter", "bell"], ["Fill the plate", "plate"], ["Meet someone", "meet"], ["Through the gate", "gate"], ["Everybody comes", "gather"], ["Birthday party", "party"], ["Firework", "firework"], ["Midnight", "newyear"], ["Stick on a sticker", "peel"], ["Finish a quest", "quest"]]],
   ["Friends say hello", FRIENDS.filter((f) => f.group !== "neighbor").map((f): [string, SoundId] => [f.short, `f-${f.id}` as SoundId])],
+  ["You two say hello", [["Kayla", "p-kayla"], ["Jan", "p-jan"]]],
   ["Big moments", [["Tap the egg", "knock"], ["Tap from inside", "tap"], ["Egg comes home", "home"], ["Hatching", "hatching"], ["Growing", "growing"], ["Ta-da!", "tune"], ["Gets its name", "named"], ["Goodbye", "bye"]]],
   ["Mini-games", [["Treat 1", "treat", 0], ["Treat 3", "treat", 2], ["Treat 5", "treat", 4], ["On a roll", "roll"], ["Oops", "oops"], ["Round over", "end"], ["New best", "best"], ["Hop", "hop"], ["Pancake", "plop"], ["Perfect drop", "perfect", 1], ["Wind", "wind"], ["Throw", "throw"], ["Catch", "catch", 1], ["Bullseye", "perfect", 4], ["Trail step", "step", 3], ["Map solved", "solved"], ["Dance: hop", "move", 0], ["Dance: spin", "move", 1], ["Dance: bow", "move", 2], ["Dance: shake", "move", 3], ["Ready", "count", 0], ["Go!", "count", 2], ["Star 1", "star", 1], ["Star 3", "star", 3], ["New light", "light"]]],
 ];
@@ -354,6 +355,15 @@ export default function Playground() {
                 {[0, 1, 20, 47].map((n) => (
                   <Chip key={n} selected={(world.boost?.flowers ?? 0) === n} onClick={onPet(() => setFlowers(n))}>
                     {n ? `${n} finished ${n === 1 ? "week" : "weeks"}` : "Only your own weeks"}
+                  </Chip>
+                ))}
+              </Group>
+            )}
+            {!gone && (
+              <Group title="Kayla and Jan" note="You two show up at special moments only: when the egg hatches, and for New Year. Tap either of you in the yard.">
+                {([["count", "Ten seconds to midnight"], ["again", "Welcome the year again"], ["eve", "New Year's Eve, afternoon"], ["night", "New Year's Eve, after dark"], ["day", "New Year's Day"]] as const).map(([id, label]) => (
+                  <Chip key={id} onClick={onPet(() => newYear(id))}>
+                    {label}
                   </Chip>
                 ))}
               </Group>

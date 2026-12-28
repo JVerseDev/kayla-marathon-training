@@ -70,7 +70,7 @@ The notebook has `Flower`, `NotebookPage`, `Hand` and `BouquetWrapArt`: only on 
 
 - **Starting up** — `Handheld` in your shell color, the loading pixels, "Loading your plan…", at least 450 ms. Sign-in and a failed load are on the same screen, so nothing jumps. While you type on a phone its keys give their room to the keyboard.
 - **Saving** — Edits are optimistic: never block input on the network. Status lives next to the thing that changed (`SaveLight`, or a row marked “Not saved”); everything else rolls up into the header's light, hidden when all is saved. Errors always say what happened and offer Retry.
-- **First open** — Never two pop-ups on one visit to a page, in this order: birthday party, welcome guide, tour, one developer note (`state/firstOpen.ts`). A phone that never had the app gets no old notes.
+- **First open** — Never two pop-ups on one visit to a page, in this order: birthday party, the new year (Pet tab), welcome guide, tour, one developer note (`state/firstOpen.ts`; the notes are hidden for now, `SHOW_UPDATES` in `data/updates.ts`). A phone that never had the app gets no old notes.
 - **Today (Pocket)** — top to bottom: scene, week strip, your steps, workout, check-in, fuel, next 7 days, this week. The page answers one question, so the workout's button must be above the tab bar on a 375 × 812 phone for every day of both plans: title, miles, button, and only then the details.
   - **Scene** (`TodayScene` + Pocket's `BayScene`, drawn in `pixel/scene.ts`): the bridge under the real weather. Words live in the upper half, so nothing drifts above `SKY_LINE`, and no star sits between them. The pet stands on the headland and lives quietly (`Life.quiet`); it comes from `usePet()`'s `world` and `state`, never `real`. Loading = hopping pixels + "Checking the weather…"; failure = "Weather unavailable · Retry" over a partly cloudy sky.
   - **After "Mark complete"**: the stamp lands, the miles run up while the week's bar fills, then the pet hops once if it's awake and well. Each step starts when the one before ends (animation events, no timers), only when you just finished, and never with reduced motion. It's all saved from the first tap; every field below is optional, and miles left alone count as planned.
@@ -93,7 +93,7 @@ The notebook has `Flower`, `NotebookPage`, `Hand` and `BouquetWrapArt`: only on 
 
 ### The Locker (Kayla / Jan)
 
-- On top the race, the days to go, the goal and the last result. Then one `LockerCard` per topic, with a line that already says something. Then rows for account, birthdays, notes and backup.
+- On top the race, the days to go, the goal and the last result. Then one `LockerCard` per topic, with a line that already says something. Then rows for account, birthdays and backup (and the developer's notes, hidden for now).
 - A topic is a sheet with an address of its own (`#kayla/fuel`): Back closes it, and so does a swipe. Topics are listed in `views/KaylaView.tsx` and `views/JanView.tsx`; the page itself is `components/Locker.tsx`.
 
 ### Birthdays
@@ -101,6 +101,15 @@ The notebook has `Flower`, `NotebookPage`, `Hand` and `BouquetWrapArt`: only on 
 - The party (`components/pet/Party.tsx`) is a scene in the real room: dark, the pet brings the cake, candles out, guests, the card, the gift. Every step moves on with a tap, and Skip is always there. It never comes before a workout is saved, and never over another pop-up.
 - All day: balloons, bunting and the cake in the room, hats, balloons over the bay on Today, one line on top of the Feed.
 - **The birthday phone never gives the card away:** no hint, no dot, no reminder, no line in the history. No year and no age anywhere.
+
+### Kayla and Jan (pixel people)
+
+- Drawn in `pixel/people.ts` like everyone else: same outline, light and block eyes, a good head taller than a grown pet. Three outfits (`photo`, `race`, `winter`), front, side (left is the side mirrored) and back, and a loop for every movement. Jan: thick straight eyebrows, swept-up hair. Kayla: a white lace bow that shows from every side.
+- **Special moments only,** never an ordinary day (`lib/people.ts`), never in the public demo (`PEOPLE_ON`). So far: the hatching, New Year's Eve and Day in the yard, and the welcome to the new year. The photo they were drawn from never goes into the repo.
+- Side by side, Jan is on the left. They stand behind the pet, by the fence. Nobody covers their faces, and they cover no button, gift or plate: `seatsFor` keeps their place free (`keep`), and the royal couple moves over.
+- A tap: a wave and one short line (`data/peopleLines.ts`), while the pet is quiet.
+- **Hatching:** behind the egg and facing you all the way through. `hatchBeat` has one pose for each of the egg's pictures.
+- **Fireworks** (`pixel/fireworks.ts`, `components/pet/NewYear.tsx`): whole pixels, 12 pictures a second, never a flash over the screen. Three seconds of counting that end on midnight at home, the year in lights, then shells; a tap on the sky adds one. Reduce Motion: one still picture. Nothing is given.
 
 ### Garden (notebook page)
 

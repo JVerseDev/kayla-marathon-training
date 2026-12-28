@@ -44,6 +44,12 @@
   --px-suit-1: #5f93a6;     --px-suit: #37687c;       --px-suit-2: #244756;
   --px-honey-1: #ffe07a;    --px-honey: #fdc53f;      --px-honey-2: #df9728;    --px-shirt: #e23b35;      --px-shirt-2: #b22830;
   --px-pot-1: #a9ad8c;      --px-pot: #878c70;        --px-pot-2: #686c57;
+  /* The two people (pixel/people.ts): skin, hair, and what they wear. */
+  --px-tan-1: #f8cda4;      --px-tan: #ecb488;        --px-tan-2: #cb8c62;
+  --px-skin-1: #ffe2cb;     --px-skin: #f8ccae;       --px-skin-2: #dd9f80;
+  --px-hair-1: #5b4a50;     --px-hair: #35292e;       --px-hair-2: #231a1f;     --px-berry-1: #b04a63;    --px-berry: #8c3049;
+  --px-wove-1: #c9c5bd;     --px-wove: #97938f;       --px-wove-2: #64615f;
+  --px-denim-1: #c3dcf0;    --px-denim: #9cc1e0;      --px-denim-2: #6f98bf;
   /* The pet's room, day and night (-n) */
   --px-wall: #dff1ee;       --px-wall-2: #d2e8e5;     --px-trim: #fffaf1;
   --px-floor: #e9c79b;      --px-floor-2: #d9b182;    --px-rug: #f6b7c1;       --px-rug-2: #fbd7dc;

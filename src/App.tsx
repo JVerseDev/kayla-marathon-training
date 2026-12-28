@@ -7,6 +7,7 @@ import { FeedSheet } from "./components/FeedSheet";
 import { ShellSettings } from "./components/ShellSettings";
 import { SyncIndicator } from "./components/SyncIndicator";
 import { UpdatesDialog } from "./components/UpdatesDialog";
+import { SHOW_UPDATES } from "./data/updates";
 import { Welcome } from "./components/Welcome";
 import { DEMO, PLAYGROUND } from "./lib/mode";
 import { TodayView } from "./views/TodayView";
@@ -185,7 +186,7 @@ export default function App() {
           <Playground />
         </Suspense>
       )}
-      {!DEMO && PLAN.devNotes && <UpdatesDialog route={route} hold={party || welcome.pending || tour.pending} />}
+      {SHOW_UPDATES && !DEMO && PLAN.devNotes && <UpdatesDialog route={route} hold={party || welcome.pending || tour.pending} />}
     </AppContext.Provider>
   );
 }

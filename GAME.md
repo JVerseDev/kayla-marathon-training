@@ -284,7 +284,9 @@ The full animation direction (four kinds of movement, six rules, how much calm a
 | Chests, stickers | A chest opens and coins fly out. A sticker lies loose on its page until a tap presses it on, a little crooked | In the app |
 | Road | The pet walks the map to where it is now; a postcard turns over to its note | In the app |
 | Arcade | Ready, set, go. Treats pop as caught. Stars land one by one at the end, and a new light comes on. The machine plays itself while nobody does | In the app |
-| Hatching, growing up, farewell | Unchanged | Exists today |
+| Hatching | Kayla and Jan stand behind the egg and welcome the little one | Built |
+| New Year | Fireworks write the year over the yard, once on each phone | Built |
+| Growing up, farewell | Unchanged | Exists today |
 | Coming home | The pet walks back in with its bag, and two friends come along | In the app |
 | The yard | The picture wipes in from the side you're going to; clouds drift, rain and fog pass over everything; the pet walks out and in | In the app |
 | The flower bed | New flowers grow in, one after another, once on each phone | In the app |
@@ -313,6 +315,15 @@ Two days a year belong to one of you. The dates are kept with your home in Supab
 - **The gift** is for both of you: a framed photo of your pet as it was that day, and 100 coins. It waits in the wallet for as long as it takes.
 - **All day:** balloons, bunting, hats, the yard's gate open. Missing it costs nothing.
 
+### Kayla and Jan
+
+You two are in the game as pixel people, at special moments only, so it stays special.
+
+- **The hatching:** both of you stand behind the egg, jump at every knock and go down to the little one with open arms.
+- **New Year's Eve and Day:** you're in the yard in winter coats, with sparklers after dark. A tap gets a wave and a line.
+- **The new year:** from midnight at home, the first visit to the Pet tab counts down and fireworks write the year. The pet (or its egg) and friends you've met watch. Once on each phone, until January 3, every year. It gives nothing.
+- **Next:** birthdays, race week, race day, the finish line, and the pet coming home from a friend's.
+
 ## 12. Build order
 
 One plan each, in this order. Each one moves its screens to Pocket and removes the old styles it replaces.
@@ -328,6 +339,8 @@ One plan each, in this order. Each one moves its screens to Pocket and removes t
 9. Yard and Garden: the second screen, rare guests, race week, the flower bed and the vase, the Garden's frame (built)
 10. Birthdays, the Feed, the athlete tabs, the first open; the old design system is gone (built)
 11. Six more rare guests, New Year, and a bigger window in the room (built)
+12. A food of its own for every friend (built)
+13. Kayla and Jan as pixel people: the hatching and New Year (built), then birthdays, races and coming home
 
 ## 13. Rules for every one of those plans
 

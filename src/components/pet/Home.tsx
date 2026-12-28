@@ -10,6 +10,7 @@ import { OWN, type Who } from "../../data/petSounds";
 import type { PetState } from "../../lib/pet";
 import { MAX_GUESTS, type Visit } from "../../lib/visits";
 import { PACE, restingAnim, type Life, type MomentId, type ToySpot } from "../../lib/petLife";
+import type { Spot } from "../../lib/seats";
 import { clock } from "../../state/pet";
 import { play, playOwn, setSound, useSoundOn } from "../../state/sound";
 import { useWeather } from "../../state/useWeather";
@@ -107,14 +108,19 @@ export interface HomeStageProps {
   enter?: "left" | "right";
   /** Another light than the hour's, and nothing over the room at all: for a party. */
   light?: RoomLight;
+  /** Another sky than today's. */
+  sky?: RoomLook["weather"];
   plain?: boolean;
-  children?: (room: RoomSize, l: HomeLayout) => ReactNode;
+  /** The picture goes on below the edge by this much (art pixels, for a stage this high): less floor, more sky. */
+  sunk?: (h: number) => number;
+  children?: (room: RoomSize, l: HomeLayout, /** How much of it lies below the edge (`sunk`). */ below?: number) => ReactNode;
 }
 const layoutFor = (scene: SceneId, w: number, h: number): HomeLayout => (scene === "yard" ? yardLayoutOf(w, h) : layoutOf(w, h));
 
 /** The room or the yard with its light and weather, on the screen. Whoever is in it comes as `children`, placed in art pixels. */
-export function HomeStage({ view, onView, pieces, fresh, paused, at = 0, down = 0, over, taken, walk, covered, top, who, scene = "room", yard, door, onSwipe, enter, light: lamp, plain, children }: HomeStageProps) {
-  const { look: sky, light: hour } = useRoomLook();
+export function HomeStage({ view, onView, pieces, fresh, paused, at = 0, down = 0, over, taken, walk, covered, top, who, scene = "room", yard, door, onSwipe, enter, light: lamp, sky: weather, plain, sunk, children }: HomeStageProps) {
+  const { look: now, light: hour } = useRoomLook();
+  const sky = weather ? { ...now, weather } : now;
   const light = lamp ?? hour;
   const look = lamp === "night" ? { ...sky, night: true } : sky;
   const passer = usePasserBy(!paused && scene === "room");
@@ -148,13 +154,17 @@ export function HomeStage({ view, onView, pieces, fresh, paused, at = 0, down = 
         </>
       }
     >
-      {(room) => {
-        if (scene === "yard")
-          return (
+      {(seen) => {
+        const more = sunk?.(seen.h) ?? 0;
+        const room = more ? { ...seen, h: seen.h + more } : seen;
+        if (scene === "yard") {
+          const art = (
             <YardArt room={room} pieces={pieces} look={look} light={light} fresh={fresh} over={over} taken={taken} {...yard}>
-              {children?.(room, yardLayoutOf(room.w, room.h))}
+              {children?.(room, yardLayoutOf(room.w, room.h), more)}
             </YardArt>
           );
+          return more ? <div style={{ position: "absolute", inset: "0 0 auto", height: room.h * room.scale }}>{art}</div> : art;
+        }
         const l = layoutOf(room.w, room.h);
         return (
           <RoomArt room={room} pieces={pieces} look={look} light={light} fresh={fresh} passer={passer && passerBy(l, look) ? passer : 0} over={over} taken={taken}>
@@ -238,7 +248,10 @@ export interface PetHomeProps extends Pick<HomeStageProps, "view" | "onView" | "
   escorts?: string[];
   /** Do this now: a trick, or (from the playground) a toy to play with. */
   ask?: { moment: MomentId; n: number };
-  /** Behind the pet and its guests: everybody who came for race week. */
+  /** Kept free of friends and gifts: somebody else stands there. `hush`: they're speaking, so the pet listens. */
+  keep?: (l: HomeLayout) => Spot[];
+  hush?: boolean;
+  /** Behind the pet and its guests: everybody who came for race week, or Kayla and Jan. */
   behind?: (room: RoomSize, l: HomeLayout) => ReactNode;
   children?: (room: RoomSize, l: HomeLayout) => ReactNode;
 }
@@ -248,7 +261,7 @@ const stillness = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
  * The pet at home. Left alone it lives its own little life (`life`, see lib/petLife.ts). Tapping it is "petting";
  * `reaction` plays a short performance over whatever it was doing.
  */
-export function PetHome({ look, state, life, name, line, stay, reaction, onPet, onReactionEnd, meal, onMeal, arriving, onArrived, paused, arranging, still, gift, chest, burst, onPlate, onHello, onGifts, escorts, ask, here = true, walksIn, onCame, behind, pieces, children, ...stage }: PetHomeProps) {
+export function PetHome({ look, state, life, name, line, stay, reaction, onPet, onReactionEnd, meal, onMeal, arriving, onArrived, paused, arranging, still, gift, chest, burst, onPlate, onHello, onGifts, escorts, ask, here = true, walksIn, onCame, behind, keep, hush, pieces, children, ...stage }: PetHomeProps) {
   const egg = look.stage === "egg";
   const scene = stage.scene ?? "room";
   const [phase, setPhase] = useState<"here" | "in" | "out" | "gone">(() => (!here ? "gone" : walksIn && !stillness() ? "in" : "here"));
@@ -404,7 +417,7 @@ export function PetHome({ look, state, life, name, line, stay, reaction, onPet, 
         reach.current = l.reach;
         layout.current = l;
         if (l.bowl) bowlAt.current = l.bowl.x - l.pet.x - 14;
-        const { seats, parcels } = placesOf(l, pieces, stays, visiting ? guests.gifts.filter((v) => sceneFor(v, state.yard.open) === scene) : []);
+        const { seats, parcels } = placesOf(l, pieces, stays, visiting ? guests.gifts.filter((v) => sceneFor(v, state.yard.open) === scene) : [], keep?.(l));
         const from = burst && (burst.from === "friends" ? parcelAt.current : l[burst.from]);
         /** Gifts on the floor: the ones behind the pet's line never lie over its bubble. */
         const left = (front: boolean) =>
@@ -483,7 +496,7 @@ export function PetHome({ look, state, life, name, line, stay, reaction, onPet, 
                 </span>
               )}
               {!reaction && look.radiant && rest === "idle" && <Sparkles />}
-              {says && !arranging && !arriving && !crossing && !stays.some((g) => g.says) && (
+              {says && !hush && !arranging && !arriving && !crossing && !stays.some((g) => g.says) && (
                 <div className="home-say" key={says} role="status" data-stay={stay || !!reaction?.line || undefined} style={{ bottom: (SPRITE_H - head + 3) * s }}>
                   <SpeechBubble>{says}</SpeechBubble>
                 </div>

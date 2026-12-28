@@ -331,6 +331,17 @@ main:has(> .home) { padding-block: var(--pk-2) var(--home-pad, 100px); }
 @keyframes home-confetti { from { transform: none; } to { transform: translate(var(--_x), calc(var(--_h) + 8px)); } }
 .home-skip { appearance: none; position: absolute; inset: 0; z-index: 3; padding: 0; border: 0; background: none; cursor: pointer; }
 
+/* ---- Kayla and Jan ---- */
+.home-people { position: absolute; width: 0; }
+
+/* ---- the new year ---- */
+.newyear__sky { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; }
+.newyear__tap { appearance: none; position: absolute; inset: 0 0 auto; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+.party__words .newyear__hint { margin-top: calc(-1 * var(--pk-1)); font: var(--pk-t-small); }
+
+/* As high as it gets, so the yard doesn't change size at midnight. */
+.newyear .party__words { min-height: 204px; }
+
 /* ---- a birthday party ---- */
 .party { position: fixed; inset: 0; z-index: var(--pk-z-scene); display: flex; flex-direction: column; gap: var(--pk-3); padding: calc(var(--pk-3) + env(safe-area-inset-top, 0px)) var(--pk-3) calc(var(--pk-4) + env(safe-area-inset-bottom, 0px)); outline: none; animation: pk-fade var(--pk-t-move) var(--pk-ease); }
 .party > * { width: min(100%, 720px); margin-inline: auto; }
@@ -364,6 +375,7 @@ main:has(> .home) { padding-block: var(--pk-2) var(--home-pad, 100px); }
 .pet-naming { width: 100%; display: flex; flex-direction: column; gap: var(--pk-3); text-align: left; }
 .pet-row { display: flex; flex-wrap: wrap; gap: var(--pk-2); }
 .pet-naming .pk-chip { min-height: 40px; }
+.pet-naming__ideas { margin: 0 0 var(--pk-2); font: var(--pk-t-small); color: var(--pk-ink-2); }
 .pet-inline { display: flex; align-items: flex-end; gap: var(--pk-3); }
 .pet-inline .pk-field { flex: 1; }
 /* Only its shape: what it grows into stays a surprise. */
@@ -412,6 +424,11 @@ main:has(> .home) { padding-block: var(--pk-2) var(--home-pad, 100px); }
 .pet-scene__egg { padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; -webkit-tap-highlight-color: transparent; }
 .pet-scene__shell { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
 .pet-scene__shell ~ * { position: relative; }
+/* Kayla and Jan at the hatching: side by side behind the egg. They walk in from both sides. */
+.hatch-pair { position: absolute; left: 50%; bottom: 0; width: 0; height: 0; pointer-events: none; }
+.hatch-pair__one { position: absolute; bottom: 0; }
+.hatch-pair__one[data-in] { animation: home-walk-in calc(var(--_n) * var(--pk-t-step)) steps(var(--_n)) both; }
+.pet-scene__art[data-people] > :not(.hatch-pair, .pet-confetti) { z-index: 1; }
 .pet-scene__text { display: flex; flex-direction: column; align-items: center; gap: var(--pk-3); text-align: center; min-height: 190px; width: 100%; max-width: 420px; }
 .pet-scene h2 { font: 600 30px/1.15 var(--pk-font-game); }
 .pet-scene__text p { font-weight: 700; }

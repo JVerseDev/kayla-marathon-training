@@ -5,7 +5,7 @@ import { SPRITE_H, SPRITE_TOP, SPRITE_W } from "../../design-system/pixel/specie
 import { SpeechBubble, type RoomPieces, type RoomPlace, type RoomSize } from "../../design-system/pocket";
 import { friendById, talksOf } from "../../data/petFriends";
 import { TOYS } from "../../data/petToys";
-import { seatsFor, type Seat } from "../../lib/seats";
+import { seatsFor, type Seat, type Spot } from "../../lib/seats";
 import type { SceneId } from "../../data/petCatalog";
 import type { Visit } from "../../lib/visits";
 import { OnFloor } from "./Home";
@@ -122,9 +122,9 @@ export function heldBy(stays: Stay[], pieces: RoomPieces) {
 }
 
 /** Everyone's seat: friends first, then the gifts of those who left. */
-export function placesOf(l: HomeLayout, pieces: RoomPieces, stays: Stay[], gifts: Visit[]) {
+export function placesOf(l: HomeLayout, pieces: RoomPieces, stays: Stay[], gifts: Visit[], keep?: Spot[]) {
   const left = gifts.slice(-GIFTS);
-  const seats = seatsFor(l, pieces, [...stays.map((s) => ({ thing: s.v.thing, friend: s.v.friend })), ...left.map((v) => ({ thing: v.thing, friend: v.friend, gift: true }))]);
+  const seats = seatsFor(l, pieces, [...stays.map((s) => ({ thing: s.v.thing, friend: s.v.friend })), ...left.map((v) => ({ thing: v.thing, friend: v.friend, gift: true }))], keep);
   return { seats: seats.slice(0, stays.length), parcels: left.map((v, i) => ({ v, seat: seats[stays.length + i] })) };
 }
 
