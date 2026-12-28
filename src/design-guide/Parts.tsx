@@ -12,6 +12,7 @@ import { Demo, PAL, Section } from "./kit";
 import { ArcadeParts } from "./ArcadeParts";
 import { FriendParts } from "./FriendParts";
 import { YardParts } from "./YardParts";
+import { CoupleParts } from "./CoupleParts";
 import { ShopParts } from "./ShopParts";
 
 const WEATHERS: Array<{ id: WeatherKind; label: string }> = [
@@ -530,6 +531,8 @@ export function Game() {
       <FriendParts />
 
       <YardParts />
+
+      <CoupleParts />
 
       <ArcadeParts />
 

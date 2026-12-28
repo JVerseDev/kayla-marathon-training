@@ -12,7 +12,9 @@ import type { Air, Part, Tone, Voice } from "../lib/synth";
 
 export type PetSound =
   // answers to something you do
-  | "voice" | "hush" | "knock" | "eat" | "yum" | "nope" | "bath" | "gift" | "buy" | "wear" | "takeOff" | "bell" | "home" | "named" | "plate" | "meet" | "peel" | "quest" | "gate" | "gather" | "party"
+  | "voice" | "hush" | "knock" | "eat" | "yum" | "nope" | "bath" | "gift" | "buy" | "wear" | "takeOff" | "bell" | "home" | "named" | "plate" | "meet" | "peel" | "quest" | "gate" | "gather" | "party" | "firework" | "newyear"
+  // Kayla and Jan say hello themselves
+  | "p-kayla" | "p-jan"
   // a friend from the road says hello
   | FriendSound
   // scenes
@@ -259,6 +261,15 @@ export const SOUNDS: Record<SoundId, Sound> = {
       { at: 1.63, len: 0.9, hz: note(5), vol: 0.4 },
     ],
   },
+
+  /** Far away: a soft thump, then a crackle that dies down. Many in a row, so it stays quiet. */
+  firework: { level: LOUD.often + 1, vary: 0.12, takes: 3, parts: () => [{ hz: [430, 280], len: 0.14, wave: "sine" }, { len: 0.1, air: [500, 1800], vol: 0.8 }, ...[0.16, 0.23, 0.29, 0.38, 0.5].map((at, i): Air => ({ at, len: 0.03, air: [2200, 5200], vol: 0.34 - i * 0.05 }))] },
+  /** Midnight: two bells, and the same small brass band as at the parties. */
+  newyear: { level: LOUD.scene + 1, parts: () => [{ len: 1.1, hz: note(5), vol: 0.5 }, { at: 0.02, len: 1.1, hz: note(0), vol: 0.5 }, ...run(0.36, 0.14, [0, 2, 3, 5, 5, 7], 0.24, { wave: "chip" }), { at: 0.78, len: 0.6, hz: note(-2), vol: 0.4 }, { at: 1.06, len: 1, hz: note(0), vol: 0.45 }] },
+  // Hi! Two notes, the second one up. No words, like everybody else here.
+  "p-kayla": { level: LOUD.answer - 1, vary: 0.04, takes: 2, parts: () => [{ say: [420, 470], len: 0.1, mouth: [[420, 1300], [640, 1500]], breath: 0.1 }, { at: 0.13, say: [500, 640, 560], len: 0.2, mouth: [[600, 1500], [760, 1700], [480, 1900]], breath: 0.1 }] },
+  // Hey! One low, one a little higher.
+  "p-jan": { level: LOUD.answer - 1, vary: 0.04, takes: 2, parts: () => [{ say: [215, 240], len: 0.11, mouth: [[380, 950], [560, 1150]], breath: 0.1 }, { at: 0.15, say: [265, 300, 235], len: 0.22, mouth: [[520, 1150], [640, 1350], [420, 1600]], breath: 0.1 }] },
 
   yawn: { level: LOUD.own, vary: 0.05, parts: (who) => say(who, { at: 0.51, say: [290, 400, 330, 190], len: 1, mouth: [[330, 900], [720, 1150], [760, 1150], [380, 850]], breath: 0.3 }) },
   stretch: { level: LOUD.own, vary: 0.05, parts: (who) => say(who, { at: 0.4, say: [260, 370, 240], len: 0.62, mouth: [[300, 900], [420, 1000], [300, 900]], breath: 0.2 }) },

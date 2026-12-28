@@ -7,6 +7,7 @@ import { STAGES, isNamed, seeded, type PetRow } from "../../lib/pet";
 import { PLAN } from "../../lib/plan";
 import { play, prepare } from "../../state/sound";
 import { NamePet } from "./NamePet";
+import { HatchPair, PEOPLE_ON, hatchScale } from "./People";
 import { Scene } from "./Scene";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -105,7 +106,8 @@ const HATCH_LINES: Array<[from: number, line: string]> = [
  */
 export function HatchScene({ pet, radiant, names, onCrack, onLater, onDone }: { pet: PetRow; radiant: boolean; names: boolean; onCrack: () => void; onLater: () => void; onDone: (named?: string) => void }) {
   const { species, name } = pet;
-  const scale = useSceneScale();
+  const alone = useSceneScale();
+  const [scale] = useState(() => (PEOPLE_ON ? hatchScale() : alone));
   const [step, setStep] = useState<"wait" | "open" | "out">("wait");
   const [line, setLine] = useState(0);
   const baby: PetLook = { species, stage: "baby", radiant };
@@ -143,8 +145,9 @@ export function HatchScene({ pet, radiant, names, onCrack, onLater, onDone }: { 
   const out = step === "out";
   return (
     <Scene label="The egg is hatching" canClose={step !== "open"} onClose={() => (out ? onDone() : onLater())} className="pet-scene pet-scene--night">
-      <div className="pet-scene__art">
+      <div className="pet-scene__art" data-people={PEOPLE_ON || undefined} style={PEOPLE_ON ? { minHeight: 76 * scale } : undefined}>
         {(out || line === HATCH_LINES.length - 1) && <Confetti />}
+        {PEOPLE_ON && <HatchPair step={step} scale={scale} />}
         {step === "wait" ? (
           <button type="button" className="pet-scene__egg" onClick={tap} aria-label="Tap the egg to help it hatch">
             <PixelSprite look={{ species, stage: "egg" }} anim="hatching" scale={scale} />
@@ -162,7 +165,7 @@ export function HatchScene({ pet, radiant, names, onCrack, onLater, onDone }: { 
         {step === "wait" ? (
           <>
             <h2>It's time!</h2>
-            <p>Someone wants to come out. Tap the egg to help.</p>
+            <p>{PEOPLE_ON ? "You're both here for it. Tap the egg to help." : "Someone wants to come out. Tap the egg to help."}</p>
             <Button variant="secondary" onClick={onLater}>
               Not now
             </Button>

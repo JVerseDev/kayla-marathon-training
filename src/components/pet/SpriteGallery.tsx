@@ -17,7 +17,7 @@ import type { WeatherKind } from "../../lib/weather";
 import { RoomArt, type RoomPieces, type RoomSize } from "../../design-system/pocket";
 import { WaitForPet } from "./AdoptPet";
 import "../../home.css";
-import { PixelStrip, customStrip, guestStrip, isDrawn, stickerStill, tileStrip } from "../../design-system";
+import { OUTFITS, PAIR_ANIMS, PEOPLE, PERSON_ANIMS, PixelStrip, customStrip, guestStrip, isDrawn, pairStrip, personStrip, stickerStill, tileStrip } from "../../design-system";
 import { FRIEND_ANIMS } from "../../design-system/pixel/friends";
 import { drawCard } from "../../design-system/pixel/road";
 import { FLOWER_KINDS } from "../../design-system/pixel/flowers";
@@ -56,6 +56,24 @@ export function SpriteGallery() {
               </figure>
             )),
           )}
+        </div>
+      </section>
+      <section>
+        <h2>Kayla and Jan</h2>
+        <div>
+          {PEOPLE.flatMap((who) =>
+            OUTFITS.flatMap((outfit) =>
+              PERSON_ANIMS.map((a) => (
+                <figure key={who + outfit + a}>
+                  <PixelStrip strip={personStrip({ who, outfit, bib: outfit === "race" }, a)} scale={2} />
+                  <figcaption>
+                    {outfit} {a}
+                  </figcaption>
+                </figure>
+              )),
+            ),
+          )}
+          {OUTFITS.flatMap((outfit) => PAIR_ANIMS.map((a) => <PixelStrip key={outfit + a} strip={pairStrip({ jan: { outfit }, kayla: { outfit } }, a)} scale={2} />))}
         </div>
       </section>
       <section>

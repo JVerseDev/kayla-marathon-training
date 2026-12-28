@@ -27,6 +27,15 @@ export interface Seat {
 const RARE_SPOT: Record<string, string> = { karl: "fence", duck: "swim", otter: "swim", owl: "branch", tortoise: "grass", mayor: "gate", horang: "pair", kkachi: "pair", hana: "whisper", baek: "whisper", nacho: "lawn", pooh: "lawn" };
 /** The second of two who come together stands in the second place. */
 const SECOND = new Set(["kkachi", "baek"]);
+/** Where the royal couple goes when their place is taken. */
+const INSTEAD: Record<string, string> = { pair: "whisper" };
+/** Room that's taken before anybody sits down: its middle, the line it stands on, and its size. */
+export interface Spot {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 /** Anyone takes about this much room, from the feet up. */
 export const BODY = { w: 34, h: 42 };
 interface Box {
@@ -39,7 +48,7 @@ const box = (x: number, y: number, w: number, h: number): Box => ({ x0: x - w / 
 export const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
 export const bodyBox = (p: { x: number; y: number }) => box(p.x, p.y, BODY.w, BODY.h);
 
-export function seatsFor(l: HomeLayout, room: RoomPlaces, who: Array<{ thing?: string; friend?: string; /** A gift left behind, much smaller. */ gift?: boolean }>): Seat[] {
+export function seatsFor(l: HomeLayout, room: RoomPlaces, who: Array<{ thing?: string; friend?: string; /** A gift left behind, much smaller. */ gift?: boolean }>, keep: Spot[] = []): Seat[] {
   const edge = 17;
   const places = (Object.keys(room) as Place[]).filter((p) => l.places[p]);
   const petBox = box(l.pet.x, l.pet.y, 36, 44);
@@ -52,7 +61,8 @@ export function seatsFor(l: HomeLayout, room: RoomPlaces, who: Array<{ thing?: s
     [19, l.floor + 38], [l.w - 19, l.floor + 38],
     ...(deep ? ([[21, low], [l.w - 21, low], [l.pet.x - 32, l.h - 12], [l.pet.x + 32, l.h - 12], [l.pet.x, l.h - 8]] as Array<[number, number]>) : ([[l.pet.x - 30, l.h - 8], [l.pet.x + 30, l.h - 8]] as Array<[number, number]>)),
   ];
-  const taken: Box[] = [];
+  const taken: Box[] = keep.map((k) => box(k.x, k.y, k.w, k.h));
+  const blocked = (s: { x: number; y: number }) => keep.some((k) => overlap(box(k.x, k.y, k.w, k.h), bodyBox(s)) > 260);
   const out: Seat[] = new Array(who.length);
   const put = (i: number, s: Seat) => {
     out[i] = s;
@@ -64,7 +74,10 @@ export function seatsFor(l: HomeLayout, room: RoomPlaces, who: Array<{ thing?: s
     return { place, b, toy: thing ? TOYS[thing] : undefined };
   });
   who.forEach((w, i) => {
-    const stand = l.stands?.[(w.friend && RARE_SPOT[w.friend]) || w.thing || ""]?.[w.friend && SECOND.has(w.friend) ? 1 : 0];
+    const place = (w.friend && RARE_SPOT[w.friend]) || w.thing || "";
+    const second = w.friend && SECOND.has(w.friend) ? 1 : 0;
+    const usual = l.stands?.[place]?.[second];
+    const stand = usual && !usual.water && !usual.perch && blocked(l.stands![place].length > 1 ? { x: (l.stands![place][0].x + l.stands![place][1].x) / 2, y: usual.y } : usual) ? l.stands?.[INSTEAD[place] ?? ""]?.[second] : usual;
     // A gift is left on the ground below, never in the water or up a tree.
     if (stand && !(w.gift && (stand.water || stand.perch))) put(i, { left: false, ...stand });
   });
@@ -98,6 +111,17 @@ export function seatsFor(l: HomeLayout, room: RoomPlaces, who: Array<{ thing?: s
     put(i, seat);
   });
   return out;
+}
+
+/** Where friends stand to look at the sky: at both sides and in front, so the two by the fence and the pet can be seen. */
+export function watchSpots(l: HomeLayout, n: number): Seat[] {
+  const { w, h, pet } = l;
+  const deep = h - pet.y >= 66;
+  const spots: Array<[number, number]> = [
+    [20, pet.y - 2], [w - 20, pet.y - 2],
+    ...((deep ? [[w * 0.25, pet.y + 30], [w * 0.75, pet.y + 30], [20, pet.y + 46], [w - 20, pet.y + 46], [w * 0.5, pet.y + 48]] : [[w * 0.27, h - 8], [w * 0.73, h - 8]]) as Array<[number, number]>),
+  ];
+  return spots.slice(0, n).map(([x, y]) => ({ x: Math.round(x), y: Math.round(y), left: x > w / 2 }));
 }
 
 /** Where guests stand at a party: a row along the wall, some at the sides, the rest in front. The pet and its cake keep the middle. */

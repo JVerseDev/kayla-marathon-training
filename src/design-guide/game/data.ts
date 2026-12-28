@@ -229,7 +229,7 @@ export const CHAPTERS = [
 ];
 
 /** How many of the plans are built: the next one is "Next" in the list. */
-export const PLANS_BUILT = 10;
+export const PLANS_BUILT = 12;
 export const PLANS: Array<{ name: string; what: string; game?: boolean }> = [
   { name: "App shell", what: "Header, tab bar, sheets, and the setting for your shell color" },
   { name: "Today", what: "The Start Line" },
@@ -241,4 +241,7 @@ export const PLANS: Array<{ name: string; what: string; game?: boolean }> = [
   { name: "Sticker Book, quests, tricks", what: "41 stickers with your own pet on them, three team quests a week, and six tricks it learns", game: true },
   { name: "Yard and Garden", what: "The second screen, twelve rare guests, race week, a flower for every finished week, and the Garden in its new frame", game: true },
   { name: "Birthdays, the Feed, your tabs", what: "A party twice a year, a card from the other one, and a photo of your pet as it was that day", game: true },
+  { name: "Six more rare guests", what: "New Year's royal couple and four more, and a bigger window in the room", game: true },
+  { name: "A food for every friend", what: "Everyone comes for a dish of their own, sold in the shop", game: true },
+  { name: "Kayla and Jan", what: "You two as pixel people. Built: the hatching, New Year's Eve and the fireworks. Then birthdays, races and coming home", game: true },
 ];

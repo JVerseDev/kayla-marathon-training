@@ -18,12 +18,14 @@ import type { MomentId } from "../lib/petLife";
 import { gameOn, roundItem } from "../lib/petPlays";
 import { PLAN } from "../lib/plan";
 import { birthdayItem, wishItem } from "../lib/birthday";
+import { homeDay } from "../lib/homeTime";
+import { midnightOf } from "../lib/people";
 import { MAX_GUESTS, guestFor, plateTimeAt, type Visit } from "../lib/visits";
 import type { WeatherKind } from "../lib/weather";
 import { logStore, persist } from "./log";
 import { clock, mirrorActivity, myId, petDo, setClock, setSteps, worldOf, worldState } from "./pet";
 import { petStore, type PetData } from "./petStore";
-import { forgetFlowers, forgetFriends, forgetGathering, forgetParties, forgetRibbons, forgetRoad, forgetStickers, forgetTricks, markPetSeen, markStickers } from "./seenPet";
+import { forgetFlowers, forgetFriends, forgetGathering, forgetNewYear, forgetParties, forgetRibbons, forgetRoad, forgetStickers, forgetTricks, markNewYear, markPetSeen, markStickers } from "./seenPet";
 import { createStore } from "./store";
 import { pretendWeather } from "./useWeather";
 
@@ -370,6 +372,19 @@ export function rareMoment(what: "newyear" | "friday" | "disguise" | "honey") {
   }
   if (food) petDo("plate", food);
   untilSomeone(friend);
+}
+/** New Year at home: ten seconds before midnight, the welcome once more, or the days with Kayla and Jan in the yard. */
+export function newYear(what: "count" | "again" | "eve" | "night" | "day") {
+  const { tz } = petStore.get().home!;
+  const now = clock().getTime();
+  // On the first days of January it's this one, else the next.
+  const day = homeDay(tz, now);
+  const year = Number(day.slice(0, 4)) + (day.slice(5) <= "01-03" ? 0 : 1);
+  const midnight = midnightOf(tz, year);
+  const H = 36e5;
+  forgetNewYear();
+  if (what !== "count" && what !== "again") markNewYear(year);
+  moveClock(new Date(midnight + { count: -10000, again: 0.2 * H, eve: -9 * H, night: -2.5 * H, day: 14 * H }[what]));
 }
 /** The yard is yours, or for sale again. */
 export function ownYard(on: boolean) {

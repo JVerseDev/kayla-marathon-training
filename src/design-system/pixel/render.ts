@@ -3,6 +3,7 @@ import { friendFrames, type FriendAnim } from "./friends";
 import { drawItem } from "./items";
 import { NEIGHBOR_LOOK } from "./neighbors";
 import { moveOf, type AnimId } from "./motion";
+import { pairFrames, personFrames, personHatch, type PairAnim, type PairLook, type PersonAnim, type PersonLook } from "./people";
 import { Painter } from "./painter";
 import { decorFrames, drawTile } from "./decor";
 import { drawHome, type RoomLayer, type RoomLook } from "./home";
@@ -111,6 +112,10 @@ export const guestStill = (id: string): Strip => {
   const look = NEIGHBOR_LOOK[id];
   return look ? petStill({ stage: "adult", ...look }) : strip("friend:" + id, () => ({ ms: 0, frames: [friendFrames(id, "stand").frames[0]] }));
 };
+/* Kayla and Jan (people.ts): one of them, the two of them in one picture, and at the hatching. From the side they look to the right. */
+export const personStrip = (look: PersonLook, anim: PersonAnim) => strip(`person:${anim}:${JSON.stringify(look)}`, () => personFrames(look, anim));
+export const pairStrip = (look: PairLook, anim: PairAnim) => strip(`pair:${anim}:${JSON.stringify(look)}`, () => pairFrames(look, anim));
+export const personHatchStrip = (look: PersonLook, step: "wait" | "open" | "out") => strip(`person:hatch:${step}:${JSON.stringify(look)}`, () => personHatch(look, step));
 /** The room without its pieces: wall, floor, window and shelf. */
 export const homeStrip = (w: number, h: number, wallpaper: string, floor: string, look: RoomLook) =>
   strip(`home:${w}:${h}:${wallpaper}:${floor}:${look.night}:${look.weather}`, () => ({ ms: 0, frames: [drawHome(w, h, wallpaper, floor, look)] }));

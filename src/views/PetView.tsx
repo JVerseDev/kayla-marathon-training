@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { PixelItem, PixelStrip, artCrop, lengthOf, petStill, tileStrip, type AnimId, type YardLayout } from "../design-system";
+import { PixelItem, PixelStrip, artCrop, lengthOf, petStill, tileStrip, type AnimId, type PersonId, type YardLayout } from "../design-system";
 import { BuyButton, Button, Callout, GateSign, IconButton, Loader, Meter, Pix, RibbonDrop, SceneSwitch, Sheet, Wallet } from "../design-system/pocket";
 import { useApp } from "../components/AppContext";
 import { AdoptPet, WaitForPet } from "../components/pet/AdoptPet";
@@ -10,10 +10,12 @@ import { DressTray, dressed, type Dressing } from "../components/pet/Dress";
 import { EvolveScene, FarewellScene, HatchScene } from "../components/pet/PetScenes";
 import { EggGuide } from "../components/pet/EggGuide";
 import { FoodTray } from "../components/pet/FoodTray";
-import { MeterRow, PadButton, PetHome, type Burst, type Meal, type Reaction } from "../components/pet/Home";
+import { MeterRow, PadButton, PetHome, useRoomLook, type Burst, type Meal, type Reaction } from "../components/pet/Home";
 import { factsOf, lookOf } from "../components/pet/look";
 import { NamePet } from "../components/pet/NamePet";
+import { NewYear } from "../components/pet/NewYear";
 import { Party, PartyThings } from "../components/pet/Party";
+import { PEOPLE_ON, Together } from "../components/pet/People";
 import { ReadCard } from "../components/Birthdays";
 import { Album, PetPage } from "../components/pet/PetPage";
 import { RenameForm } from "../components/pet/PetSheets";
@@ -34,6 +36,8 @@ import { TRAITS, trickById, type Trick } from "../data/petGoals";
 import { OWN, type PetSound } from "../data/petSounds";
 import { BATHED, CLEAN, EVERYONE, YARD_OURS, FAVORITE, FED, FULL, HOME_AGAIN, LINES, NAMED, PETTED_OUT, PLATED, TRICK_INSTEAD } from "../data/petLines";
 import { STAGES, chestCoins, giftCoins, isNamed, localHour, myDay, seeded, type PetState, type World } from "../lib/pet";
+import { THEIR_SIZE, nextCount, theirSpotUnder, togetherOn, yearToWelcome } from "../lib/people";
+import { homeDay } from "../lib/homeTime";
 import type { Life, MomentId } from "../lib/petLife";
 import { basket, inBook, traitOf, tricksAt, type QuestPlace } from "../lib/petGoals";
 import { countRibbons, ribbonsOf } from "../lib/ribbons";
@@ -45,10 +49,10 @@ import { nextTurn, petScene } from "../lib/yard";
 import { DEMO } from "../lib/mode";
 import { PLAN } from "../lib/plan";
 import { setHomeView, useHomeView } from "../state/homeView";
-import { buyThing, canPick, currentPet, loadPet, myId, petDo, usePet } from "../state/pet";
+import { buyThing, canPick, clock, currentPet, loadPet, myId, petDo, usePet } from "../state/pet";
 import { movePlayed, usePlayground } from "../state/playground";
 import { useHatchCalls } from "../state/hatchCall";
-import { firstRibbons, freshRibbons, hasGathered, isIntroduced, knowsEgg, markEggKnown, markFlowers, markGathered, markPetSeen, markRibbons, markCard, markTricks, newFlowers, newsOf, roadSeen, sawCard, sawParty, tricksShown, usePetSeen } from "../state/seenPet";
+import { firstRibbons, freshRibbons, hasGathered, isIntroduced, knowsEgg, markEggKnown, markFlowers, markGathered, markPetSeen, markRibbons, markCard, markThem, markTricks, newFlowers, newsOf, roadSeen, sawCard, sawNewYear, sawParty, sawThem, tricksShown, usePetSeen } from "../state/seenPet";
 import { play, useSounds } from "../state/sound";
 import { isIdle } from "../state/sync";
 import { useMedia } from "../state/useMedia";
@@ -238,12 +242,31 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
     if (partyDue && partyNow && !party && !open && !elsewhere && !sheetOpen) setParty({ b: partyDue });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [partyDue?.key, partyNow, party, open, elsewhere, sheetOpen]);
-  const hatching = egg && state.evolveReady && hatchNow && !party && !(partyDue && partyNow) && !open && !elsewhere && !sheetOpen;
+  /** The new year: after a party, before everything else, once on each phone. A page that's open at midnight sees the count. */
+  const { tz } = world.home;
+  const [, recount] = useState(0);
+  const count = nextCount(tz, clock().getTime());
+  useEffect(() => {
+    const wait = count - clock().getTime();
+    if (!PEOPLE_ON || wait > 864e5) return;
+    const t = window.setTimeout(() => recount((n) => n + 1), Math.max(0, wait) + 10);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count, now]);
+  const year = PEOPLE_ON ? yearToWelcome(tz, clock().getTime()) : undefined;
+  const yearDue = year !== undefined && !sawNewYear(watched, year);
+  const [newYear, setNewYear] = useState<number | null>(null);
+  useEffect(() => {
+    if (yearDue && !newYear && !party && !(partyDue && partyNow) && !open && !elsewhere && !sheetOpen && !decor && !dress && !scene) setNewYear(year!);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yearDue, year, newYear, party, partyDue?.key, partyNow, open, elsewhere, sheetOpen, decor, dress, scene]);
+  const welcoming = yearDue || !!newYear;
+  const hatching = egg && state.evolveReady && hatchNow && !welcoming && !party && !(partyDue && partyNow) && !open && !elsewhere && !sheetOpen;
   const steps = useStepKey();
 
   // A new egg explains itself, a moment after you first see it. One that's ready to hatch goes first.
   const known = knowsEgg(usePetSeen(), pet.id);
-  const newEgg = egg && !state.evolveReady && !known && !sheetOpen && !elsewhere && !party && !partyDue;
+  const newEgg = egg && !state.evolveReady && !known && !sheetOpen && !elsewhere && !party && !partyDue && !welcoming;
   useEffect(() => {
     if (!newEgg) return;
     const t = window.setTimeout(() => setOpen((o) => o ?? "guide"), 700);
@@ -408,9 +431,9 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
   // The other person already watched it grow: play the scene here too.
   const seenIdx = STAGES.findIndex((s) => s.id === (seenStage ?? "egg"));
   useEffect(() => {
-    if (!scene && !party && !sheetOpen && !elsewhere && state.stageIdx > Math.max(0, seenIdx)) setScene({ from: STAGES[state.stageIdx - 1].id, to: state.stage, radiant: state.radiant });
+    if (!scene && !party && !welcoming && !sheetOpen && !elsewhere && state.stageIdx > Math.max(0, seenIdx)) setScene({ from: STAGES[state.stageIdx - 1].id, to: state.stage, radiant: state.radiant });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.stageIdx, seenIdx, sheetOpen, elsewhere, party]);
+  }, [state.stageIdx, seenIdx, sheetOpen, elsewhere, party, welcoming]);
 
   const evolve = () => {
     const to = STAGES[state.stageIdx + 1].id;
@@ -488,7 +511,7 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
     react({ anim: "happy", ms: 1700, line: `${together ? "Team" : "Goal"} chest: +${coins} coins!` }, "gift");
   };
   /** Back from a friend's: it walks in, once on each phone. */
-  const arriving = wasAway(trip) && !away && !egg && !party && !open && !elsewhere && !sheetOpen;
+  const arriving = wasAway(trip) && !away && !egg && !party && !welcoming && !open && !elsewhere && !sheetOpen;
   // Friends bring it to the door, and stay for a moment.
   const [escorts, setEscorts] = useState<string[]>([]);
   if (arriving && !escorts.length && escortOf(trip, state.guests.met).length) setEscorts(escortOf(trip, state.guests.met));
@@ -512,7 +535,7 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
   const seenAll = usePetSeen();
   const allRibbons = useMemo(() => ribbonsOf(world.home, world.activity, today), [world, today]);
   const newRibbons = freshRibbons(seenAll, world.home.id, allRibbons);
-  const inRoom = !party && !cardOpen && !open && !elsewhere && !decor && !dress && !scene && !hatching && !sheetOpen && !away;
+  const inRoom = !party && !welcoming && !cardOpen && !open && !elsewhere && !decor && !dress && !scene && !hatching && !sheetOpen && !away;
   const dropping = inRoom && !arriving && !(egg && !known) && newRibbons.length > 0;
   const takeRibbons = () => {
     markRibbons(world.home.id, allRibbons);
@@ -520,6 +543,18 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
     else play("gift", { who });
   };
   const whyRibbons = firstRibbons(seenAll, world.home.id) && newRibbons.length > 1 ? "From your training so far. The shop has a shelf for them." : [...new Set(newRibbons.map((r) => WHY[r.why]))].join(" · ");
+
+  /* Kayla and Jan themselves, on their days */
+  const them = PEOPLE_ON && !yard.race ? togetherOn(homeDay(tz, now)) : undefined;
+  const themHere = !!them && them.scene === at && !decor && !dress;
+  const { look: outside } = useRoomLook();
+  const dark = outside.night;
+  const [speaker, setSpeaker] = useState<PersonId | undefined>();
+  useEffect(() => {
+    if (!themHere) setSpeaker(undefined);
+    else if (!welcoming && !sawThem(watched, them!.day)) markThem(them!.day);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [themHere, welcoming]);
 
   /* friends */
   const { guests } = state;
@@ -685,6 +720,19 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
   const sheets = (
     <Fragment key="sheets">
       {party && <Party key={party.b.key} b={birthdays.all.find((x) => x.key === party.b.key) ?? party.b} replay={party.replay} mine={party.b.who === me} world={world} state={state} real={real ?? state} look={look} pieces={asTheyLook(state.room, state)} onDone={partyOver} />}
+      {newYear && (
+        <NewYear
+          key={newYear}
+          year={newYear}
+          world={world}
+          state={state}
+          look={look}
+          onDone={() => {
+            setNewYear(null);
+            if (!away) go("yard", true);
+          }}
+        />
+      )}
       {cardOpen && myDayToday && <ReadCard b={myDayToday} onClose={() => setCardOpen(false)} />}
       <Sheet open={open === "page" && !wide} onClose={() => setOpen(null)} eyebrow="The pet's page" title={name} volume="loud">
         {page(true)}
@@ -701,7 +749,11 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
       <PointsSheet open={open === "points"} onClose={() => setOpen(null)} together={together} />
       <Sheet open={open === "settings"} onClose={() => setOpen(null)} title="Pet settings">
         {isNamed(pet) ? (
-          <RenameForm key={pet.name} name={pet.name} onSaved={() => play("voice", { who })} />
+          canPick() ? (
+            <RenameForm key={pet.name} name={pet.name} onSaved={() => play("voice", { who })} />
+          ) : (
+            <p className="pk-second">{PLAN.partner} picked the name {pet.name}, and can change it.</p>
+          )
         ) : canPick() && !egg ? (
           <NamePet
             pet={pet}
@@ -879,7 +931,7 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
       focus={!!enter}
       face={!present && <PixelStrip strip={petStill({ ...look, mud: false })} scale={1} crop={FACE} />}
       who={name}
-      badge={at === "yard" ? giftsOut || can.gift || state.chests.length > 0 : yard.open && (giftsOut || gathers || growing.length > 0)}
+      badge={at === "yard" ? giftsOut || can.gift || state.chests.length > 0 : yard.open && (giftsOut || gathers || growing.length > 0 || (!!them && !sawThem(watched, them.day)))}
       onGo={() => go(at === "yard" ? "room" : "yard")}
     />
   );
@@ -899,8 +951,12 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
           behind={
             at === "yard" && yard.race
               ? (room, l) => <Gathering key={`${yard.race!.date} ${test?.gather ?? 0}`} room={room} l={l as YardLayout} friends={crowd} hat={!!birthday} hour={`${today} ${life.hour}`} big={gathering} paused={!!open || !!scene || sheetOpen || !!meet} onDone={() => markGathered(yard.race!.date)} />
-              : undefined
+              : themHere
+                ? (room, l) => <Together key={them!.day} room={room} l={l} moment={them!} pet={isNamed(pet) ? pet.name : "the little one"} dark={dark} paused={!!open || !!scene || !!party || welcoming || sheetOpen || !!meet} onSpeak={(p) => (setSpeaker(p), p && play(`p-${p}`, { who }))} />
+                : undefined
           }
+          keep={themHere ? (l) => [{ ...theirSpotUnder(l), ...THEIR_SIZE }] : undefined}
+          hush={!!speaker && themHere}
           view={decor || dress ? "whole" : view}
           onView={decor || dress ? undefined : setHomeView}
           pieces={pieces}
@@ -926,7 +982,7 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
           arriving={arriving}
           escorts={escorts}
           onArrived={arrived}
-          paused={!!open || !!scene || !!party || cardOpen || hatching || sheetOpen || !!meet}
+          paused={!!open || !!scene || !!party || welcoming || cardOpen || hatching || sheetOpen || !!meet}
           arranging={!!decor || !!dress}
           still={!!dress}
           ask={ask}

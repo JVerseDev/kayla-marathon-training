@@ -214,7 +214,9 @@ function savePet(id: string) {
   });
 }
 
+/** The name is Kayla's to give and to change (`canPick`), whatever a screen offers. */
 export function renamePet(text: string) {
+  if (!canPick()) return;
   const d = petStore.get();
   const pet = currentPet(d);
   const name = cleanName(text);
@@ -227,8 +229,8 @@ const fail = (e: { message?: string } | null) => {
   if (e) throw new Error(friendlyError(e.message ?? ""));
 };
 
-/** Only Kayla's side chooses a pet, and names it when it hatches. (The public demo has one visitor, who does.) */
-export const canPick = () => DEMO || PLAN.picksPet;
+/** Only Kayla's side chooses a pet, names it when it hatches, and changes its name later. (The public demo has one visitor, who does.) */
+export const canPick = () => (DEMO && !PLAYGROUND) || PLAN.picksPet;
 
 /** Start a new egg (and the home, the first time). It gets its name when it hatches. Throws a readable error. */
 export async function adopt(species: SpeciesId): Promise<void> {
