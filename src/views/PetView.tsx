@@ -23,6 +23,7 @@ import { RenameForm } from "../components/pet/PetSheets";
 import { HealthCard, HealthSheet, InviteCard, JoinCard, RemindersCard, useStepKey } from "../components/pet/PetConnect";
 import { Gathering } from "../components/pet/Gathering";
 import { GuestBook, Meet, voiceOf } from "../components/pet/GuestBook";
+import { History } from "../components/pet/Lately";
 import { sceneFor } from "../components/pet/Guests";
 import { PlateTray } from "../components/pet/PlateTray";
 import { PointsSheet } from "../components/pet/PetPoints";
@@ -201,7 +202,7 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
   /** In the Corner Shop, at this shelf first. */
   const [shop, setShop] = useState<ShelfId | null>(null);
   /** On another page of the tab: the Guest Book, the road, the Sticker Book, or the Arcade. */
-  const [leaf, setLeaf] = useState<"book" | "road" | "stickers" | "arcade" | null>(null);
+  const [leaf, setLeaf] = useState<"book" | "road" | "stickers" | "arcade" | "history" | null>(null);
   const elsewhere = !!shop || !!leaf;
   const goShop = (shelf: ShelfId) => {
     setOpen(null);
@@ -712,6 +713,13 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
       today={today}
       onPoints={() => setOpen("points")}
       onSettings={() => setOpen("settings")}
+      onHistory={() => {
+        setOpen(null);
+        setShop(null);
+        setDecor(null);
+        setDress(null);
+        setLeaf("history");
+      }}
       onGuide={egg ? () => setOpen("guide") : undefined}
       health={!DEMO && steps.key !== undefined ? !!steps.key : undefined}
       onHealth={() => setOpen("health")}
@@ -877,6 +885,18 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
           <StickerBook world={world} state={state} pets={data.pets} today={today} who={who} onBack={() => setLeaf(null)} onGo={goQuest} places={egg ? ["log", "cheer"] : away ? ["log", "cheer", "feed", "room"] : ["log", "cheer", "arcade", "feed", "room", "dress"]} />
         ) : leaf === "arcade" ? (
           <Arcade world={world} state={state} today={today} me={me} look={look} name={name} paused={sheetOpen || !!open} onBack={() => setLeaf(null)} />
+        ) : leaf === "history" ? (
+          <History
+            world={world}
+            past={past}
+            today={today}
+            onLeave={() => setLeaf(null)}
+            onBack={() => {
+              setLeaf(null);
+              // On a phone you came from the sheet; on a wide window the page is still there beside it.
+              if (!wide) setOpen("page");
+            }}
+          />
         ) : (
           <Road state={state} look={look} name={isNamed(pet) ? pet.name : "your egg"} two={together} onBack={() => setLeaf(null)} onSee={away ? undefined : putUp} />
         )}
