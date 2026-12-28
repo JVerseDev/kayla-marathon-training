@@ -4,7 +4,7 @@ import { Flower } from "../design-system/notebook";
 import { EGG_CROP, HOME_MIN, PET_CROP, PixelItem, PixelSprite, PixelStrip, artCrop, layoutOf, tileStrip, type PetLook } from "../design-system";
 import {
   BayScene, Button, Callout, CategoryTag, CheckStamp, Chip, DataTable, DayRow, Dialog, DoneStamp, Field, Fold, GoalStrip, IconButton, ItemTile, KeyValue, Legend, Loader, Meter, MonthGrid, Pager, Panel, Pix, Postcard, PriceTag, ProgressTrack, QuestCard,
-  RatingPips, Receipt, SaveLight, SeasonChart, Segmented, Sheet, SpeechBubble, SpotMarker, StageTrack, Stat, StatusPill, StepDots, Stepper, Switch, TextArea, TicketStub, Toast, VisitorCard, Wallet, WeekStrip,
+  RatingPips, Receipt, SaveLight, SeasonChart, Segmented, Sheet, SpeechBubble, SpotMarker, ShopButton, StageTrack, Stat, StatusPill, StepDots, Stepper, Switch, TextArea, TicketStub, Toast, VisitorCard, Wallet, WeekStrip,
   PadButton, RoomArt, RoomStage, type CatId, type RoomPieces, type RoomPlace, type RoomView, type SaveState, type StampState,
 } from "../design-system/pocket";
 import type { WeatherKind } from "../lib/weather";
@@ -465,6 +465,13 @@ export function Game() {
   return (
     <Section id="game" title="Game pieces" lede="The pet, the shop, friends and rewards. Always in a loud part of the screen.">
       <div className="dg-grid" data-pk-volume="loud">
+        <Demo name="ShopButton" rule="The way into the shop, at the top right of the room and the yard: its name, and what there is to spend. The dot means a reward or a gift is waiting. Only there; in the shop it's the Wallet.">
+          <div className="dg-row">
+            <ShopButton coins={5} />
+            <ShopButton coins={340} waiting />
+            <ShopButton coins={12345} />
+          </div>
+        </Demo>
         <Demo name="Wallet and PriceTag" rule="Coins for everyday things; ribbons come only from training. A price you can't afford yet is still shown, dashed, never hidden.">
           <Wallet coins={1280} ribbons={4} />
           <div className="dg-row">

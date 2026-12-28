@@ -113,7 +113,7 @@ export function Shop() {
         </div>
       </div>
       <p className="dg-note">
-        This is the sketch. The real shop is built: open the Pet tab and tap your coins; its parts are under <a href="#game">Game pieces</a>. Prices here are the real ones, the yard's too. The same pantry feeds your pet and the plate for friends.
+        This is the sketch. The real shop is built: open the Pet tab and tap Shop; its parts are under <a href="#game">Game pieces</a>. Prices here are the real ones, the yard's too. The same pantry feeds your pet and the plate for friends.
       </p>
     </Section>
   );

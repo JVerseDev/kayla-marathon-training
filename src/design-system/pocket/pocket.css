@@ -449,6 +449,11 @@ button.pk-save--pill:active { transform: translateY(2px); box-shadow: none; }
 
 .pk-wallet { position: relative; }
 .pk-wallet::after { content: ""; position: absolute; inset: -4px 0; }
+.pk-shopbtn { appearance: none; position: relative; flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: var(--pk-tap); margin: 0 0 3px; padding: 3px 12px; color: var(--pk-ink); background: var(--pk-panel); border: 2px solid var(--pk-outline); border-radius: var(--pk-r-m); box-shadow: 0 3px 0 0 var(--pk-outline); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--pk-t-press) var(--pk-ease), box-shadow var(--pk-t-press) var(--pk-ease); }
+.pk-shopbtn:active { transform: translateY(3px); box-shadow: none; }
+.pk-shopbtn b, .pk-shopbtn span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pk-shopbtn b { font: var(--pk-hud-m); line-height: 1; }
+.pk-shopbtn span { font: 700 14px/1 var(--pk-font-readout); }
 .pk-wallet__dot { position: absolute; top: -5px; right: 2px; width: 13px; height: 13px; background: var(--pk-new); border: 2px solid var(--pk-outline); border-radius: 5px; animation: pk-pop var(--pk-t-pop) var(--pk-ease-pop); }
 
 /* ---- Price tag ---- */

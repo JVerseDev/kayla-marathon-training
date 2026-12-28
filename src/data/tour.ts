@@ -37,7 +37,7 @@ export const TOUR: Array<{ art: TourArt; title: string; text: string; foot?: str
   {
     art: "shop",
     title: "The Corner Shop",
-    text: "Tap your coins to walk in. There are toys, outfits and things for every wall, and you can try them on first.",
+    text: "Tap Shop in the pet's room to walk in. There are toys, outfits and things for every wall, and you can try them on first.",
     foot: "Ribbons are new. Only training earns them, and rest days count.",
   },
   {

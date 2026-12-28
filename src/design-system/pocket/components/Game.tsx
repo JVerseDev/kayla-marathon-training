@@ -6,8 +6,25 @@ import { CountUp } from "./Data";
 
 /* Game pieces: the pet, the shop, friends and rewards. Always inside a loud part of the screen. */
 
+/** The way into the Corner Shop, over the room: its name, and under it what there is to spend. `waiting` as in `Wallet`. */
+export function ShopButton({ coins, waiting, onOpen }: { coins: number; waiting?: boolean; onOpen?: () => void }) {
+  return (
+    <button type="button" className="pk-shopbtn" onClick={onOpen} aria-label={`Shop. You have ${coins.toLocaleString()} ${coins === 1 ? "coin" : "coins"}.${waiting ? " Something is waiting for you." : ""}`}>
+      {waiting && <i className="pk-wallet__dot" />}
+      <b>
+        <Pix name="shop" />
+        Shop
+      </b>
+      <span>
+        <PixelItem id="coin" scale={1} />
+        {coins.toLocaleString()}
+      </span>
+    </button>
+  );
+}
+
 /**
- * Coins and ribbons. A button: in the room it opens the shop, in the shop it says where they come from (`opens`).
+ * Coins and ribbons. A button: in the shop it says where they come from (`opens`). The way into the shop is `ShopButton`.
  * `bump` makes a number hop when it just changed. `waiting`: something earned is ready to be collected.
  */
 export function Wallet({ coins, ribbons, onOpen, bump, opens = "the shop", waiting, count }: { coins: number; ribbons?: number; onOpen?: () => void; bump?: "coins" | "ribbons"; opens?: string; waiting?: boolean; /** Numbers count to their new value after spending or earning. */ count?: boolean }) {
