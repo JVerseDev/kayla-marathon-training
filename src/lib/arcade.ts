@@ -7,7 +7,7 @@ import { mondayOf } from "./petRoad";
 
 /**
  * The Arcade: lights, stars, trophies, the week's twist and the Sunday duet. Pure, and worked out from the rounds that were
- * played, never stored. House rules: a light never goes out, nobody sees the other person's, and stars and duets never say who.
+ * played, never stored. House rules: a light never goes out, nobody sees the other person's, and stars and duets never say who won how many.
  */
 
 /* ---------- tuning ---------- */
@@ -23,6 +23,8 @@ export const STAR_TREATS = 25;
 export const TROPHY_STARS = [5, 30, 90];
 /** Treats that fill the Sunday bar, with two and alone. */
 export const DUET_TREATS = { pair: 80, solo: 45 };
+/** From this day on a duet takes a round from each of you. Sundays before it keep the old rule (one could fill it alone): never change this date. */
+const BOTH_FROM = "2026-12-28";
 
 /* ---------- lights ---------- */
 
@@ -123,18 +125,28 @@ export interface Duet {
   /** Everyone's treats together. It never says who won how many. */
   total: number;
   goal: number;
+  /** Everyone who sings along, and whether they've played a round yet. Only that, never how many treats. */
+  voices: { id: string; in: boolean }[];
+  /** Enough treats, but someone hasn't played yet. */
+  waits: boolean;
   full: boolean;
 }
 const isSunday = (day: string) => parseISO(day).getDay() === 0;
 /** One Sunday's bar, or nothing on other days. */
 export function duetOn({ home, events }: { home: Home; events: PetEvent[] }, day: string): Duet | undefined {
   if (!isSunday(day)) return;
-  const goal = home.members.filter((m) => m.joinedOn <= day).length > 1 ? DUET_TREATS.pair : DUET_TREATS.solo;
+  const members = home.members.filter((m) => m.joinedOn <= day);
+  const goal = members.length > 1 ? DUET_TREATS.pair : DUET_TREATS.solo;
+  const came = new Set<string>();
   const total = events.reduce((n, e) => {
     const r = e.day === day ? played(e) : undefined;
-    return n + (r && !r.fun ? (r.treats ?? 0) : 0);
+    if (!r || r.fun) return n;
+    came.add(e.userId);
+    return n + (r.treats ?? 0);
   }, 0);
-  return { day, total, goal, full: total >= goal };
+  const voices = members.map((m) => ({ id: m.id, in: came.has(m.id) }));
+  const waits = day >= BOTH_FROM && total >= goal && voices.some((v) => !v.in);
+  return { day, total, goal, voices, waits, full: total >= goal && !waits };
 }
 /** Every Sunday someone played, oldest first. */
 export const duets = (world: { home: Home; events: PetEvent[] }): Duet[] =>

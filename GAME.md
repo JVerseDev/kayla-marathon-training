@@ -228,7 +228,7 @@ Built (plan 7). Seven games, one per weekday, the same layout for both of you. I
 | **Trophies** | Both people's stars fill one trophy per game: bronze at 5, silver at 30, gold at 90. They stand on the shelf and turn to the next metal by themselves | Say whose stars they were |
 | **A weekly twist** | The first week of a month is plain, then wind, golden snacks and night take turns. It comes from the date | Depend on sound |
 | **Longer rounds** | Pancake Stack, Fetch and Trail Map got a second part | Put a clock on Trail Map |
-| **Sunday duet** | Every treat either of you wins on Sunday's machine fills one bar: 80 for two, 45 for one. Full means 20 coins, once. It replaces the relay: same claim, same sticker and quest | Show who added more |
+| **Sunday duet** | Every treat either of you wins on Sunday's machine fills one bar: 80 for two, 45 for one. With two it needs at least one round from each, and shows who has played. Full means 20 coins, once. It replaces the relay: same claim, same sticker and quest | Show who added more |
 
 `npm test` has computer players for every game at every light and twist: a beginner earns 3 to 6 coins at one light, a practiced player 8 to 10 there and about 7 to 8 at five.
 

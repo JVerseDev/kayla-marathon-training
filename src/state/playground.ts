@@ -226,8 +226,8 @@ export function wonBefore(weeks: number) {
   addCoins(had - (worldState(petStore.get())?.coins ?? 0));
 }
 export const noTrophies = () => (put({ events: petStore.get().events.filter((e) => e.kind !== "play" && e.kind !== "arcade") }), save());
-/** Goes to the coming Sunday, with the bar one good round from full. */
-export function sundayDuet() {
+/** Goes to the coming Sunday, with the bar one good round from full. `alone`: you filled it, and the other one hasn't played yet. */
+export function sundayDuet(alone = false) {
   const now = clock();
   const sunday = addDays(now, (7 - now.getDay()) % 7);
   sunday.setHours(14, 0, 0, 0);
@@ -235,8 +235,8 @@ export function sundayDuet() {
   const d = petStore.get();
   const world = worldOf(d);
   const bar = world && duetOn(world, iso(clock()));
-  const need = bar ? bar.goal - bar.total - 12 : 0;
-  if (need > 0) put({ events: [...d.events, { id: `test-duet-${now.getTime()}`, petId: d.pets[0].id, userId: d.home!.members.length > 1 ? OTHER : myId()!, kind: "play", item: roundItem("trail", need, 1, false), at: clock().toISOString(), day: iso(clock()) }] });
+  const need = bar ? bar.goal - bar.total - (alone ? 0 : 12) : 0;
+  if (need > 0) put({ events: [...d.events, { id: `test-duet-${now.getTime()}`, petId: d.pets[0].id, userId: d.home!.members.length > 1 && !alone ? OTHER : myId()!, kind: "play", item: roundItem("trail", need, 1, false), at: clock().toISOString(), day: iso(clock()) }] });
   save();
 }
 

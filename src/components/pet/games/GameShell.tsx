@@ -5,7 +5,7 @@ import { Button, CountIn, IconButton, PauseCard, Pix, RoundBar, RoundEnd } from 
 import { METALS, speciesInfo } from "../../../data/petCatalog";
 import type { GameId, GameInfo } from "../../../data/petGames";
 import { GAME_SOUNDS } from "../../../data/petSounds";
-import { STAR_TREATS, addStars, starsFor, type Duet, type Stars } from "../../../lib/arcade";
+import { STAR_TREATS, addStars, starsFor, type Stars } from "../../../lib/arcade";
 import { RULES, layoutOf } from "../../../lib/games";
 import { FIELD, HEARTS, STEP, idle, rolling, type Base, type Game, type Input, type Pop, type Setup, type Twist } from "../../../lib/games/core";
 import { coinsFor } from "../../../lib/petPlays";
@@ -58,8 +58,8 @@ export interface GameProps {
   /** Times this game was played today: the Trail Map has new maps each time. */
   plays: number;
   progress: Progress;
-  /** The Sunday bar, on Sundays. */
-  duet?: Duet;
+  /** How the Sunday bar is doing, on Sundays. */
+  duet?: string;
   /** Tickets left. Leave out where no ticket is needed. */
   tickets?: number;
   /** Games left today that pay coins. */
@@ -386,7 +386,7 @@ export function GameShell(props: GameProps) {
             {result.record ? "That's your best yet! " : fun ? `${props.name} had a great time. ` : ""}
             {fun ? "This one was just for fun." : !result.paid ? "Today's coins are won already. Stars and lights still count." : !result.record && !metal && `${props.name} had a great time.`}
           </p>
-          {duet && !fun && <p>{duet.full ? "The Sunday bar is full. A gift waits in the wallet!" : `The Sunday bar: ${duet.total} of ${duet.goal} treats.`}</p>}
+          {duet && !fun && <p>{duet}</p>}
         </RoundEnd>
       )}
     </div>,
