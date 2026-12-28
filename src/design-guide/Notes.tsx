@@ -14,7 +14,7 @@ const NOTES: Array<[string, string, string]> = [
   ["The Sticker Book", "Stickers, quests", "An album of your pet growing up: every sticker keeps it as it was that day. The week's three team quests on top. Built."],
   ["The Yard Notebook", "Garden", "The hand-drawn notebook, unchanged, inside a Pocket frame. Every finished week also plants a flower in the yard and fills the vase on the shelf. Built."],
   ["The Party", "Birthdays", "The pet brings a cake, your friends come in, and the other one's card opens. Then the day stays dressed up: balloons, hats, and the yard's gate open. Built."],
-  ["Kayla and Jan", "Pet", "You two as pixel people, at special moments only: behind the egg when it hatches, in the yard on New Year's Eve and Day, and under the fireworks that welcome the new year. Built."],
+  ["Kayla and Jan", "Pet", "You two as pixel people, at special moments only: behind the egg when it hatches, under the fireworks of the new year, at birthday parties, around both races, at the finish line, and when the pet comes home. Built."],
   ["The Locker", "Kayla / Jan", "The race on top, then one card per topic that opens as a sheet, so nothing scrolls sideways. Under it: account, birthdays and the backup. Built."],
 ];
 

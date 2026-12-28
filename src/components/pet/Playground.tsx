@@ -18,7 +18,7 @@ import { replayTour } from "../../state/firstOpen";
 import { usePet } from "../../state/pet";
 import { replayWelcome } from "../../state/welcome";
 import { play, setSound, useSoundOn, wake } from "../../state/sound";
-import { newYear, addCoins, addMiles, addRibbons, bringFind, dropRibbons, emptyBook, emptyCloset, askFor, setLevel, setQuests, setStickers, setTrait, fillBasket, fillBook, freshDay, hatchedElsewhere, hearFromPartner, canServe, inviteFriend, serve, leaveGifts, leftForGood, nextVisit, ownEverything, ownRoom, partNow, playMove, playToy, rareMoment, restartRoad, openGate, ownYard, petIs, setFlowers, setPart, setPet, setTogether, setWeather, startOver, toNextStop, setArcade, setBirthday, sundayDuet, noTrophies, wonBefore, usePlayground, type Part } from "../../state/playground";
+import { comeHome, newYear, addCoins, addMiles, addRibbons, bringFind, dropRibbons, emptyBook, emptyCloset, askFor, setLevel, setQuests, setStickers, setTrait, fillBasket, fillBook, freshDay, hatchedElsewhere, hearFromPartner, canServe, inviteFriend, serve, leaveGifts, leftForGood, nextVisit, ownEverything, ownRoom, partNow, playMove, playToy, rareMoment, restartRoad, openGate, ownYard, petIs, setFlowers, setPart, setPet, setTogether, setWeather, startOver, toNextStop, setArcade, setBirthday, sundayDuet, noTrophies, wonBefore, usePlayground, type Part } from "../../state/playground";
 
 const MOODS: Array<[TestMood, string]> = [
   ["happy", "Happy"],
@@ -63,7 +63,7 @@ const MOVE_NAME: Partial<Record<AnimId, string>> = {
 /** Every sound there is (data/petSounds.ts): what it's for, and how high up for the ones that climb. */
 const SOUNDS: Array<[title: string, list: Array<[label: string, id: SoundId, step?: number]>]> = [
   ["Its voice", [["Says hello", "voice"], ["Enough cuddles", "hush"], ["No, thanks", "nope"], ["Yawn", "yawn"], ["Stretch", "stretch"], ["Hiccup", "hiccup"], ["Sigh", "sigh"], ["Tummy", "tummy"]]],
-  ["Taking care", [["Eating", "eat"], ["Favorite food", "yum"], ["Bath", "bath"], ["Gift or chest", "gift"], ["Buying", "buy"], ["Put on", "wear"], ["Take off", "takeOff"], ["Pet sitter", "bell"], ["Fill the plate", "plate"], ["Meet someone", "meet"], ["Through the gate", "gate"], ["Everybody comes", "gather"], ["Birthday party", "party"], ["Firework", "firework"], ["Midnight", "newyear"], ["Stick on a sticker", "peel"], ["Finish a quest", "quest"]]],
+  ["Taking care", [["Eating", "eat"], ["Favorite food", "yum"], ["Bath", "bath"], ["Gift or chest", "gift"], ["Buying", "buy"], ["Put on", "wear"], ["Take off", "takeOff"], ["Pet sitter", "bell"], ["Fill the plate", "plate"], ["Meet someone", "meet"], ["Through the gate", "gate"], ["Everybody comes", "gather"], ["Birthday party", "party"], ["Firework", "firework"], ["Midnight", "newyear"], ["Through the ribbon", "finish"], ["Stick on a sticker", "peel"], ["Finish a quest", "quest"]]],
   ["Friends say hello", FRIENDS.filter((f) => f.group !== "neighbor").map((f): [string, SoundId] => [f.short, `f-${f.id}` as SoundId])],
   ["You two say hello", [["Kayla", "p-kayla"], ["Jan", "p-jan"]]],
   ["Big moments", [["Tap the egg", "knock"], ["Tap from inside", "tap"], ["Egg comes home", "home"], ["Hatching", "hatching"], ["Growing", "growing"], ["Ta-da!", "tune"], ["Gets its name", "named"], ["Goodbye", "bye"]]],
@@ -360,12 +360,21 @@ export default function Playground() {
               </Group>
             )}
             {!gone && (
-              <Group title="Kayla and Jan" note="You two show up at special moments only: when the egg hatches, and for New Year. Tap either of you in the yard.">
+              <Group title="Kayla and Jan" note="You two show up at special moments only: when the egg hatches, for New Year, on birthdays (their buttons are below), around races and when the pet comes home. Tap either of you.">
                 {([["count", "Ten seconds to midnight"], ["again", "Welcome the year again"], ["eve", "New Year's Eve, afternoon"], ["night", "New Year's Eve, after dark"], ["day", "New Year's Day"]] as const).map(([id, label]) => (
                   <Chip key={id} onClick={onPet(() => newYear(id))}>
                     {label}
                   </Chip>
                 ))}
+                {([["napa", "Jan's race"], ["sf", "Kayla's race"]] as const).flatMap(([id, whose]) =>
+                  ([[undefined, "in three days"], ["today", "is today"], ["done", "is run: finish line"]] as const).map(([day, label]) => (
+                    <Chip key={id + label} selected={world.boost?.gate === id && world.boost?.raceDay === day} onClick={onPet(() => openGate(id, day))}>
+                      {whose} {label}
+                    </Chip>
+                  )),
+                )}
+                <Chip onClick={onPet(() => openGate())}>No race</Chip>
+                {!egg && <Chip onClick={onPet(comeHome)}>The pet comes home to you</Chip>}
               </Group>
             )}
             {!gone && (

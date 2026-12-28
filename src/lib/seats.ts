@@ -124,13 +124,17 @@ export function watchSpots(l: HomeLayout, n: number): Seat[] {
   return spots.slice(0, n).map(([x, y]) => ({ x: Math.round(x), y: Math.round(y), left: x > w / 2 }));
 }
 
-/** Where guests stand at a party: a row along the wall, some at the sides, the rest in front. The pet and its cake keep the middle. */
-export function partySpots(l: HomeLayout, n: number): Seat[] {
+/** Where guests stand at a party: a row along the wall, some at the sides, the rest in front. The pet and its cake keep the middle, and `two` people the wall behind them. */
+export function partySpots(l: HomeLayout, n: number, two?: boolean): Seat[] {
   const { w, h, floor } = l;
   const front = Math.min(h - 6, floor + 72);
+  const wall: Array<[number, number]> = two ? [] : [[w * 0.31, floor + 9], [w * 0.63, floor + 10]];
   const spots: Array<[number, number]> = [
-    [w * 0.13, floor + 14], [w * 0.87, floor + 14], [w * 0.31, floor + 9], [w * 0.63, floor + 10],
+    [w * 0.13, floor + 14], [w * 0.87, floor + 14], ...wall,
     [18, floor + 38], [w - 18, floor + 38], [w * 0.3, front], [w * 0.72, front],
+    // On a tall screen the two who stood by the wall find a place in front instead.
+    ...((two && h - front >= 26 ? [[w * 0.13, front + 22], [w * 0.87, front + 22]] : []) as Array<[number, number]>),
   ];
+  if (two) n = Math.min(n, spots.length);
   return Array.from({ length: n }, (_, i) => spots[i % spots.length]).map(([x, y]) => ({ x: Math.round(x), y: Math.round(y), left: x > w / 2 }));
 }

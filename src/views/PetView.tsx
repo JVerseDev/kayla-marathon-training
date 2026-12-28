@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { PixelItem, PixelStrip, artCrop, lengthOf, petStill, tileStrip, type AnimId, type PersonId, type YardLayout } from "../design-system";
-import { BuyButton, Button, Callout, GateSign, IconButton, Loader, Meter, Pix, RibbonDrop, SceneSwitch, Sheet, ShopButton } from "../design-system/pocket";
+import { PixelItem, PixelStrip, artCrop, lengthOf, petStill, tileStrip, type AnimId, type HomeLayout, type PersonId, type YardLayout } from "../design-system";
+import { BuyButton, Button, Callout, GateSign, IconButton, Loader, Meter, Pix, RibbonDrop, SceneSwitch, Sheet, ShopButton, type RoomSize } from "../design-system/pocket";
 import { useApp } from "../components/AppContext";
 import { AdoptPet, WaitForPet } from "../components/pet/AdoptPet";
 import { Arcade } from "../components/pet/Arcade";
-import { Away, escortOf, tripKey, wasAway } from "../components/pet/Away";
+import { Away, escortOf, wasAway } from "../components/pet/Away";
 import { DecorMarkers, DecorTray, placeFor, asTheyLook, previewOf, type Decorating } from "../components/pet/Decorate";
 import { DressTray, dressed, type Dressing } from "../components/pet/Dress";
 import { EvolveScene, FarewellScene, HatchScene } from "../components/pet/PetScenes";
@@ -13,9 +13,10 @@ import { FoodTray } from "../components/pet/FoodTray";
 import { MeterRow, PadButton, PetHome, useRoomLook, type Burst, type Meal, type Reaction } from "../components/pet/Home";
 import { factsOf, lookOf } from "../components/pet/look";
 import { NamePet } from "../components/pet/NamePet";
+import { FinishLine } from "../components/pet/FinishLine";
 import { NewYear } from "../components/pet/NewYear";
 import { Party, PartyThings } from "../components/pet/Party";
-import { PEOPLE_ON, Together } from "../components/pet/People";
+import { PEOPLE_ON, Together, WELCOMED } from "../components/pet/People";
 import { ReadCard } from "../components/Birthdays";
 import { Album, PetPage } from "../components/pet/PetPage";
 import { RenameForm } from "../components/pet/PetSheets";
@@ -36,7 +37,7 @@ import { TRAITS, trickById, type Trick } from "../data/petGoals";
 import { OWN, type PetSound } from "../data/petSounds";
 import { BATHED, CLEAN, EVERYONE, YARD_OURS, FAVORITE, FED, FULL, HOME_AGAIN, LINES, NAMED, PETTED_OUT, PLATED, TRICK_INSTEAD } from "../data/petLines";
 import { STAGES, chestCoins, giftCoins, isNamed, localHour, myDay, seeded, type PetState, type World } from "../lib/pet";
-import { THEIR_SIZE, nextCount, theirSpotUnder, togetherOn, yearToWelcome } from "../lib/people";
+import { nextCount, personOf, runnerOf, theirGround, theirSpotUnder, togetherOn, welcomeSpots, yearToWelcome, type Together as TheirMoment } from "../lib/people";
 import { homeDay } from "../lib/homeTime";
 import type { Life, MomentId } from "../lib/petLife";
 import { basket, inBook, traitOf, tricksAt, type QuestPlace } from "../lib/petGoals";
@@ -45,14 +46,14 @@ import { skyItem, skyKind } from "../lib/rare";
 import { goodOf, missingFor, type ShelfId } from "../lib/shop";
 import { TOYS } from "../data/petToys";
 import { giftItem } from "../lib/visits";
-import { nextTurn, petScene } from "../lib/yard";
+import { nextTurn, petScene, type RaceWeek } from "../lib/yard";
 import { DEMO } from "../lib/mode";
 import { PLAN } from "../lib/plan";
 import { setHomeView, useHomeView } from "../state/homeView";
 import { buyThing, canPick, clock, currentPet, loadPet, myId, petDo, usePet } from "../state/pet";
 import { movePlayed, usePlayground } from "../state/playground";
 import { useHatchCalls } from "../state/hatchCall";
-import { firstRibbons, freshRibbons, hasGathered, isIntroduced, knowsEgg, markEggKnown, markFlowers, markGathered, markPetSeen, markRibbons, markCard, markThem, markTricks, newFlowers, newsOf, roadSeen, sawCard, sawNewYear, sawParty, sawThem, tricksShown, usePetSeen } from "../state/seenPet";
+import { firstRibbons, freshRibbons, hasGathered, isIntroduced, knowsEgg, markEggKnown, markFlowers, markGathered, markPetSeen, markRibbons, markCard, markThem, markTricks, newFlowers, newsOf, roadSeen, sawCard, sawFinish, sawNewYear, sawParty, sawThem, tricksShown, tripKey, usePetSeen } from "../state/seenPet";
 import { play, useSounds } from "../state/sound";
 import { isIdle } from "../state/sync";
 import { useMedia } from "../state/useMedia";
@@ -227,6 +228,7 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
   /** The one that's playing, until it's over: it counts as seen before its end. */
   const [party, setParty] = useState<{ b: Birthday; replay?: boolean } | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
+  const [finish, setFinish] = useState<{ race: RaceWeek; runner: PersonId } | null>(null);
   const calls = useHatchCalls();
   const heard = useRef(calls);
   useEffect(() => {
@@ -239,7 +241,7 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
     if (!state.evolveReady) setHatchNow(false);
   }, [state.evolveReady]);
   useEffect(() => {
-    if (partyDue && partyNow && !party && !open && !elsewhere && !sheetOpen) setParty({ b: partyDue });
+    if (partyDue && partyNow && !party && !finish && !open && !elsewhere && !sheetOpen) setParty({ b: partyDue });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [partyDue?.key, partyNow, party, open, elsewhere, sheetOpen]);
   /** The new year: after a party, before everything else, once on each phone. A page that's open at midnight sees the count. */
@@ -260,7 +262,16 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
     if (yearDue && !newYear && !party && !(partyDue && partyNow) && !open && !elsewhere && !sheetOpen && !decor && !dress && !scene) setNewYear(year!);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [yearDue, year, newYear, party, partyDue?.key, partyNow, open, elsewhere, sheetOpen, decor, dress, scene]);
-  const welcoming = yearDue || !!newYear;
+  /** A race was run and logged: the finish line, after those two, once on each phone. */
+  const person = personOf(PLAN.athlete);
+  const { finished } = state.yard;
+  const finisher = PEOPLE_ON && finished ? runnerOf(finished, world.home.members, person) : undefined;
+  const finishDue = !!finisher && !sawFinish(watched, finished!.date);
+  useEffect(() => {
+    if (finishDue && !finish && !yearDue && !newYear && !party && !(partyDue && partyNow) && !open && !elsewhere && !sheetOpen && !decor && !dress && !scene) setFinish({ race: finished!, runner: finisher! });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finishDue, finish, yearDue, newYear, party, partyDue?.key, partyNow, open, elsewhere, sheetOpen, decor, dress, scene]);
+  const welcoming = yearDue || !!newYear || finishDue || !!finish;
   const hatching = egg && state.evolveReady && hatchNow && !welcoming && !party && !(partyDue && partyNow) && !open && !elsewhere && !sheetOpen;
   const steps = useStepKey();
 
@@ -521,10 +532,18 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
     const t = window.setTimeout(() => setEscorts([]), 9000);
     return () => window.clearTimeout(t);
   }, [alone]);
+  /** The pet runs to them, wherever they'd be otherwise; and they stay for as long as you look. */
+  const [greeting, setGreeting] = useState<"no" | "hug" | "stay">("no");
+  useEffect(() => {
+    if (greeting !== "hug") return;
+    const t = window.setTimeout(() => setGreeting("stay"), WELCOMED);
+    return () => window.clearTimeout(t);
+  }, [greeting]);
   const arrived = () => {
     setCalled({ to: "room", until: nextTurn(world.home, now) });
     markPetSeen(tripKey(pet.id), "home");
     react({ anim: "happy", ms: 2600, fx: "hearts", line: HOME_AGAIN }, "home");
+    if (PEOPLE_ON) setGreeting("hug");
   };
 
   // Earned and not collected yet: a dot where it's kept. Stickers and quests are in the Sticker Book, the rest in the wallet.
@@ -535,7 +554,7 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
   const seenAll = usePetSeen();
   const allRibbons = useMemo(() => ribbonsOf(world.home, world.activity, today), [world, today]);
   const newRibbons = freshRibbons(seenAll, world.home.id, allRibbons);
-  const inRoom = !party && !welcoming && !cardOpen && !open && !elsewhere && !decor && !dress && !scene && !hatching && !sheetOpen && !away;
+  const inRoom = !party && !welcoming && greeting !== "hug" && !cardOpen && !open && !elsewhere && !decor && !dress && !scene && !hatching && !sheetOpen && !away;
   const dropping = inRoom && !arriving && !(egg && !known) && newRibbons.length > 0;
   const takeRibbons = () => {
     markRibbons(world.home.id, allRibbons);
@@ -545,16 +564,22 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
   const whyRibbons = firstRibbons(seenAll, world.home.id) && newRibbons.length > 1 ? "From your training so far. The shop has a shelf for them." : [...new Set(newRibbons.map((r) => WHY[r.why]))].join(" · ");
 
   /* Kayla and Jan themselves, on their days */
-  const them = PEOPLE_ON && !yard.race ? togetherOn(homeDay(tz, now)) : undefined;
+  const theirDay = homeDay(tz, now);
+  const runner = yard.race && runnerOf(yard.race, world.home.members, person);
+  const backToday = state.trips.some((t) => t.back !== undefined && homeDay(tz, t.back) === theirDay);
+  const home: TheirMoment = { why: "home", day: `home ${theirDay}`, scene: "room", outfit: "photo", year: 0, eve: false };
+  const welcome = arriving ? "wait" : greeting === "hug" ? "hug" : undefined;
+  const special = togetherOn(theirDay, { race: yard.race && { ...yard.race, runner }, star: birthdays.today.map((b) => personOf(b.name, person)).find(Boolean), home: backToday || greeting === "stay" });
+  const them = !PEOPLE_ON ? undefined : welcome ? home : special;
   const themHere = !!them && them.scene === at && !decor && !dress;
   const { look: outside } = useRoomLook();
   const dark = outside.night;
   const [speaker, setSpeaker] = useState<PersonId | undefined>();
   useEffect(() => {
     if (!themHere) setSpeaker(undefined);
-    else if (!welcoming && !sawThem(watched, them!.day)) markThem(them!.day);
+    else if (!welcoming && !arriving && !sawThem(watched, them!.day)) markThem(them!.day);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [themHere, welcoming]);
+  }, [themHere, welcoming, them?.day]);
 
   /* friends */
   const { guests } = state;
@@ -730,6 +755,21 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
           onDone={() => {
             setNewYear(null);
             if (!away) go("yard", true);
+          }}
+        />
+      )}
+      {finish && (
+        <FinishLine
+          key={finish.race.date}
+          race={finish.race}
+          runner={finish.runner}
+          mine={finish.runner === person}
+          world={world}
+          state={state}
+          look={look}
+          onDone={() => {
+            setFinish(null);
+            if (!away && them?.scene === "yard") go("yard", true);
           }}
         />
       )}
@@ -931,9 +971,12 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
       focus={!!enter}
       face={!present && <PixelStrip strip={petStill({ ...look, mud: false })} scale={1} crop={FACE} />}
       who={name}
-      badge={at === "yard" ? giftsOut || can.gift || state.chests.length > 0 : yard.open && (giftsOut || gathers || growing.length > 0 || (!!them && !sawThem(watched, them.day)))}
+      badge={(!!them && them.scene !== at && !sawThem(watched, them.day)) || (at === "yard" ? giftsOut || can.gift || state.chests.length > 0 : yard.open && (giftsOut || gathers || growing.length > 0))}
       onGo={() => go(at === "yard" ? "room" : "yard")}
     />
+  );
+  const people = (room: RoomSize, l: HomeLayout) => (
+    <Together key={them!.day} room={room} l={l} moment={them!} welcome={welcome} pet={isNamed(pet) ? pet.name : "the little one"} dark={dark} paused={!!open || !!scene || !!party || welcoming || sheetOpen || !!meet} onSpeak={(p) => (setSpeaker(p), p && play(`p-${p}`, { who }))} />
   );
   return (
     <section className="home" ref={root} data-wide={wide || undefined}>
@@ -950,13 +993,14 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
           onCame={came}
           behind={
             at === "yard" && yard.race
-              ? (room, l) => <Gathering key={`${yard.race!.date} ${test?.gather ?? 0}`} room={room} l={l as YardLayout} friends={crowd} hat={!!birthday} hour={`${today} ${life.hour}`} big={gathering} paused={!!open || !!scene || sheetOpen || !!meet} onDone={() => markGathered(yard.race!.date)} />
+              ? (room, l) => <Gathering key={`${yard.race!.date} ${test?.gather ?? 0}`} room={room} l={l as YardLayout} friends={crowd} hat={!!birthday} hour={`${today} ${life.hour}`} big={gathering} two={themHere ? { y: theirSpotUnder(l).y, keep: theirGround(them!, l), people: people(room, l) } : undefined} paused={!!open || !!scene || sheetOpen || !!meet} onDone={() => markGathered(yard.race!.date)} />
               : themHere
-                ? (room, l) => <Together key={them!.day} room={room} l={l} moment={them!} pet={isNamed(pet) ? pet.name : "the little one"} dark={dark} paused={!!open || !!scene || !!party || welcoming || sheetOpen || !!meet} onSpeak={(p) => (setSpeaker(p), p && play(`p-${p}`, { who }))} />
+                ? people
                 : undefined
           }
-          keep={themHere ? (l) => [{ ...theirSpotUnder(l), ...THEIR_SIZE }] : undefined}
-          hush={!!speaker && themHere}
+          keep={themHere ? (l) => (welcome ? welcomeSpots(l) : theirGround(them!, l)) : undefined}
+          hush={themHere && (!!speaker || (!reaction && !said && !urgent))}
+          sayUp={welcome === "hug" ? 16 : 0}
           view={decor || dress ? "whole" : view}
           onView={decor || dress ? undefined : setHomeView}
           pieces={pieces}
@@ -980,6 +1024,7 @@ function Living({ world, state, now, today, seenStage, trip }: { world: World; s
           meal={meal}
           onMeal={onMeal}
           arriving={arriving}
+          runsIn={arriving && PEOPLE_ON}
           escorts={escorts}
           onArrived={arrived}
           paused={!!open || !!scene || !!party || welcoming || cardOpen || hatching || sheetOpen || !!meet}

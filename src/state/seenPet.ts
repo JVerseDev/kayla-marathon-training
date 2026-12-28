@@ -102,6 +102,12 @@ export const sawNewYear = (seen: Record<string, string>, year: number) => Number
 export const markNewYear = (year: number) => markPetSeen(NEW_YEAR, String(year));
 export const sawThem = (seen: Record<string, string>, day: string) => seen[THEM] === day;
 export const markThem = (day: string) => markPetSeen(THEM, day);
+/** This phone has seen the pet gone: when it's back, it walks in once here too (`Away`). */
+export const tripKey = (petId: string) => "trip:" + petId;
+/** The last race whose finish line this phone has watched, by its day. */
+const FINISH = "finish";
+export const sawFinish = (seen: Record<string, string>, race: string) => (seen[FINISH] ?? "") >= race;
+export const markFinish = (race: string) => markPetSeen(FINISH, race);
 /** How many of its tricks a pet has shown off on this phone. */
 const tricksOf = (petId: string) => "tricks:" + petId;
 export const tricksShown = (seen: Record<string, string>, petId: string) => Number(seen[tricksOf(petId)]) || 0;
@@ -115,6 +121,8 @@ export const forgetFriends = () => forget(FRIENDS);
 export const forgetRoad = () => forget(ROAD);
 export const forgetGathering = () => forget(GATHERED);
 export const forgetNewYear = () => (forget(NEW_YEAR), forget(THEM));
+export const forgetFinish = () => (forget(FINISH), forget(THEM));
+export const forgetThem = () => forget(THEM);
 export const forgetFlowers = (homeId: string) => forget(bedOf(homeId));
 export const forgetStickers = () => forget(STICKERS);
 export const forgetTricks = (petId: string) => forget(tricksOf(petId));

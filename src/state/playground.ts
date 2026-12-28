@@ -25,7 +25,7 @@ import type { WeatherKind } from "../lib/weather";
 import { logStore, persist } from "./log";
 import { clock, mirrorActivity, myId, petDo, setClock, setSteps, worldOf, worldState } from "./pet";
 import { petStore, type PetData } from "./petStore";
-import { forgetFlowers, forgetFriends, forgetGathering, forgetNewYear, forgetParties, forgetRibbons, forgetRoad, forgetStickers, forgetTricks, markNewYear, markPetSeen, markStickers } from "./seenPet";
+import { forgetFinish, forgetFlowers, forgetFriends, forgetGathering, forgetNewYear, forgetParties, forgetRibbons, forgetRoad, forgetStickers, forgetThem, forgetTricks, markNewYear, markPetSeen, markStickers, tripKey } from "./seenPet";
 import { createStore } from "./store";
 import { pretendWeather } from "./useWeather";
 
@@ -393,10 +393,18 @@ export function ownYard(on: boolean) {
   setBoost({ owned: [...(boost?.owned ?? []).filter((id) => id !== YARD.id), ...(on ? [YARD.id] : [])] });
 }
 /** Race week: the gate is open, bought or not. Another race shows the gathering again. */
-export function openGate(gate?: RaceWeek["id"]) {
+export function openGate(gate?: RaceWeek["id"], raceDay?: "today" | "done") {
   forgetGathering();
-  setBoost({ gate });
+  forgetFinish();
+  setBoost({ gate, raceDay });
   if (gate) store.set({ ...store.get(), gather: (store.get().gather ?? 0) + 1 });
+}
+/** The pet is on its way home from a friend: it runs in, and Kayla and Jan are there. */
+export function comeHome() {
+  setPet({ mood: "happy" });
+  const [host] = worldState(petStore.get())!.guests.met;
+  forgetThem();
+  markPetSeen(tripKey(petStore.get().pets[0].id), host ? `away:${host}` : "away");
 }
 /** Whose birthday it is, how many days from now, and whether the other one wrote a card. Without `who` there's none. */
 export function setBirthday(who?: "me" | "other", days = 0, card = false) {

@@ -72,6 +72,8 @@ const GAME: ReactNode[][] = [
   ["Big scenes", "Growing up and the farewell stay as they are", "Celebrate", now],
   ["Big scenes", "Hatching: Kayla and Jan stand behind the egg, jump at every knock, cheer when it looks out and go down to it with open arms", "Celebrate", done("In the app")],
   ["New Year", "Three, two, one, then fireworks write the year over the yard. Kayla, Jan, the pet and its friends watch. A tap on the sky sets off another one", "Celebrate", done("In the app")],
+  ["The finish line", "The runner comes through the ribbon and gets the medal, the one who cheered runs over for a hug. Confetti, the pet and its friends", "Celebrate", done("In the app")],
+  ["Home from a friend's", "Kayla and Jan wait on both sides. The pet runs in, and they go down to it", "Celebrate", done("In the app")],
   ["Home", "Switching between the whole room and the close-up: the view steps in or out around the pet. In the close-up it follows the pet, one art pixel at a time", "Answer", done("In the app")],
   ["Big scenes", "Coming home after being away: the pet walks back in with its bag, once on each phone", "Celebrate", done("In the app")],
   ["Big scenes", "…and two friends walk it to the door: whoever it stayed with, and one more", "Celebrate", done("In the app")],

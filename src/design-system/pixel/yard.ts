@@ -100,9 +100,10 @@ function bedOf(w: number, floor: number, gate: number, tree: Point, pond: { x: n
 
 /**
  * Where a crowd stands when everybody comes: in two rows along the fence, then beside the pet, then in front of it. The more
- * there are, the closer they stand. Nobody stands on the pet or under the buttons in the corners.
+ * there are, the closer they stand. Nobody stands on the pet or under the buttons in the corners, or in front of the people
+ * whose places are in `keep`.
  */
-export function crowdOf(l: YardLayout, n: number): Array<Point & { left: boolean }> {
+export function crowdOf(l: YardLayout, n: number, keep: Array<Point & { w: number }> = []): Array<Point & { left: boolean }> {
   const { w, floor, pet } = l;
   const out: Point[] = [];
   const row = (y: number, gap: number, from: number, shift = 0) => {
@@ -110,16 +111,22 @@ export function crowdOf(l: YardLayout, n: number): Array<Point & { left: boolean
     const step = (w - 2 * from) / k;
     for (let i = 0; i <= k - (shift ? 1 : 0); i++) out.push({ x: Math.round(from + (i + shift) * step), y });
   };
-  for (let gap = 32; out.length < n && gap > 11; gap--) {
+  // With people among them there are fewer places left, so a full house stands even closer.
+  for (let gap = 32; out.length < n && gap > (keep.length ? 4 : 11); gap--) {
     out.length = 0;
     row(floor + 14, gap, 18);
     row(floor + 30, gap, 18, 0.5);
-    if (n <= 12) continue;
-    [-1, 1].forEach((s) => out.push({ x: pet.x + s * Math.min(60, pet.x - 18), y: pet.y + 6 }));
-    // A small screen has no room in front of the pet: a third row behind it instead.
-    if (l.h - pet.y >= 66) row(pet.y + 47, gap, 18);
-    else row(floor + 45, gap, 18);
-    if (l.h - pet.y >= 90) row(pet.y + 68, gap, 46);
+    // A dozen fit along the fence. With people in the middle of it, some come forward.
+    if (n > 12 || keep.length) {
+      const beside = Math.min(60, pet.x - 18);
+      [-1, 1].forEach((s) => out.push({ x: pet.x + s * beside, y: pet.y + 6 }, ...(keep.length && n > 24 ? [{ x: pet.x + s * beside, y: pet.y + 25 }] : [])));
+      // A small screen has no room in front of the pet: a third row behind it instead.
+      if (l.h - pet.y >= 66) row(pet.y + 47, gap, 18);
+      else row(floor + 45, gap, 18);
+      if (l.h - pet.y >= 90) row(pet.y + 68, gap, 46);
+    }
+    const free = out.filter((p, i) => out.findIndex((q) => q.x === p.x && q.y === p.y) === i && !keep.some((k) => Math.abs(p.x - k.x) < k.w / 2 + 15 && p.y > k.y - 34 && p.y < k.y + 26));
+    out.splice(0, out.length, ...free);
   }
   // Never fewer places than friends, however small the screen.
   return Array.from({ length: n }, (_, i) => out[i % out.length]).map((p) => ({ ...p, left: p.x > w / 2 }));
@@ -153,6 +160,9 @@ export function drawYardSky(w: number, h: number, look: RoomLook): Painter {
   } else [x0 + 6, x0 + 34].forEach((x) => (p.box(x, by - 8, 2, 5, red), p.box(x + 3, by - 8, 2, 5, red)));
   return p;
 }
+
+/** The gate's posts in race week hold a banner, high enough for Kayla and Jan (and a sign) to stand under it. */
+const raceGate = (floor: number) => Math.max(34, Math.min(60, floor - 8));
 
 /** Everything on the ground: fence, gate, grass, the empty bed, the tree and the pond. */
 export function drawYardGround(w: number, h: number, look: RoomLook, race?: "napa" | "sf" | "race", open = true): Painter {
@@ -194,7 +204,7 @@ export function drawYardGround(w: number, h: number, look: RoomLook, race?: "nap
     [-6, -1, 4].forEach((x) => p.vline(cx + x, floor - 16, 16, "white-2"));
     p.part(p.rect(cx + 5, floor - 7, 3, 3), "yellow", { shade: "yellow-2" });
   }
-  const tall = race ? 34 : 22;
+  const tall = race ? raceGate(floor) : 22;
   [cx - 14, cx + 10].forEach((x) => p.part(p.rect(x, floor - tall, 4, tall + 3), "bark"));
   if (race) {
     // The banner over it.
@@ -220,10 +230,16 @@ export function drawYardGround(w: number, h: number, look: RoomLook, race?: "nap
 }
 
 const LETTERS: Record<string, string[]> = {
-  N: ["x.x", "xxx", "xxx", "x.x", "x.x"], A: [".x.", "x.x", "xxx", "x.x", "x.x"], P: ["xx.", "x.x", "xx.", "x..", "x.."],
+  N: ["x..x", "xx.x", "x.xx", "x..x", "x..x"], A: [".x.", "x.x", "xxx", "x.x", "x.x"], P: ["xx.", "x.x", "xx.", "x..", "x.."],
   S: [".xx", "x..", ".x.", "..x", "xx."], F: ["xxx", "x..", "xx.", "x..", "x.."], R: ["xx.", "x.x", "xx.", "x.x", "x.x"], C: [".xx", "x..", "x..", "x..", ".xx"], E: ["xxx", "x..", "xx.", "x..", "xxx"],
 };
-const letters = (p: Painter, text: string, cx: number, y: number) => [...text].forEach((c, i) => p.stamp(cx - text.length * 2 + i * 4, y, LETTERS[c], { x: "white" }));
+const letters = (p: Painter, text: string, cx: number, y: number) => {
+  let x = cx - Math.floor([...text].reduce((n, c) => n + LETTERS[c][0].length + 1, -1) / 2);
+  for (const c of text) {
+    p.stamp(x, y, LETTERS[c], { x: "white" });
+    x += LETTERS[c][0].length + 1;
+  }
+};
 
 /** All the flowers of the bed in one picture, back to front. `null`: that one grows in by itself. */
 export function drawBed(l: YardLayout, flowers: Array<{ kind: Species; gold: boolean } | null>): Painter {
@@ -257,7 +273,7 @@ const strip = (n: number, w: number, h: number, draw: (p: Painter, t: number) =>
   });
 
 /** In the scene itself, under whoever is there: ripples, stars and the moon, butterflies by day and fireflies by night. */
-export function yardLife(l: YardLayout, look: RoomLook): RoomLayer[] {
+export function yardLife(l: YardLayout, look: RoomLook, /** The banner is up: the sky keeps clear of it. */ race?: boolean): RoomLayer[] {
   const { pond } = l;
   const wet = look.weather === "rain" || look.weather === "storm";
   const layers: RoomLayer[] = [
@@ -283,10 +299,12 @@ export function yardLife(l: YardLayout, look: RoomLook): RoomLayer[] {
           for (let i = 0; i < l.w / 7; i++) {
             const [x, y] = [Math.floor(rnd(i, 4) * l.w), Math.floor(rnd(i, 5) * (l.floor - 30))];
             // Not in the crown of the tree.
+            if (race && Math.abs(x - l.gate.x) < 21 && y > l.floor - raceGate(l.floor) - 5) continue;
             if (Math.hypot(x - l.tree.x, (y - l.floor + 42) * 1.2) > 30 && (t + i * 5) % 6) p.dot(x, y, "moon");
           }
-          const m = p.ell(l.w * 0.56, l.floor * 0.4, 7, 7);
-          p.patch(p.minus(m, p.ell(l.w * 0.56 + 3.4, l.floor * 0.4 - 2, 6, 6)), "moon");
+          const y = race ? Math.min(l.floor * 0.4, l.floor - raceGate(l.floor) - 13) : l.floor * 0.4;
+          if (y < 7) return;
+          p.patch(p.minus(p.ell(l.w * 0.56, y, 7, 7), p.ell(l.w * 0.56 + 3.4, y - 2, 6, 6)), "moon");
         }),
       });
     if (!wet)

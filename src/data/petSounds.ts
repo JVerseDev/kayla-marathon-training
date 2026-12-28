@@ -12,7 +12,7 @@ import type { Air, Part, Tone, Voice } from "../lib/synth";
 
 export type PetSound =
   // answers to something you do
-  | "voice" | "hush" | "knock" | "eat" | "yum" | "nope" | "bath" | "gift" | "buy" | "wear" | "takeOff" | "bell" | "home" | "named" | "plate" | "meet" | "peel" | "quest" | "gate" | "gather" | "party" | "firework" | "newyear"
+  | "voice" | "hush" | "knock" | "eat" | "yum" | "nope" | "bath" | "gift" | "buy" | "wear" | "takeOff" | "bell" | "home" | "named" | "plate" | "meet" | "peel" | "quest" | "gate" | "gather" | "party" | "finish" | "firework" | "newyear"
   // Kayla and Jan say hello themselves
   | "p-kayla" | "p-jan"
   // a friend from the road says hello
@@ -259,6 +259,20 @@ export const SOUNDS: Record<SoundId, Sound> = {
       ...run(0.72, 0.13, [0, 2, 3, 3, 5, 4, 5, 7], 0.24, { wave: "chip" }),
       ...run(0.98, 0.26, [-5, -2, 0], 0.4, { vol: 0.45 }),
       { at: 1.63, len: 0.9, hz: note(5), vol: 0.4 },
+    ],
+  },
+
+  /** Through the ribbon: a snap, a crowd that roars and claps, and the fanfare over it. */
+  finish: {
+    level: LOUD.scene + 1,
+    parts: () => [
+      { len: 0.05, air: [1800, 5200], vol: 0.7 },
+      { at: 0.04, len: 1.5, air: [520, 1900], swell: true, vol: 0.42 },
+      ...Array.from({ length: 12 }, (_, i): Air => ({ at: 0.3 + i * 0.1 + (i % 3) * 0.02, len: 0.03, air: [1300, 3600], vol: 0.3 - i * 0.012 })),
+      ...run(0.16, 0.12, [0, 2, 3, 5], 0.24, { wave: "chip" }),
+      { at: 0.7, len: 0.16, hz: note(3), wave: "chip" },
+      { at: 0.86, len: 0.7, hz: note(5), wave: "chip" },
+      { at: 0.86, len: 0.8, hz: note(2), vol: 0.45 },
     ],
   },
 

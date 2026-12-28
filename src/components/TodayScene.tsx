@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from "react";
-import { PixelSprite, PixelStrip, decorStrip, type PetLook } from "../design-system";
+import { PERSON_FEET, PERSON_H, PERSON_MID, PixelSprite, PixelStrip, decorStrip, personStrip, type PetLook, type PersonId } from "../design-system";
 import { SPRITE_H, SPRITE_TOP, anchorsOf } from "../design-system/pixel/species";
 import { BayScene, Loader } from "../design-system/pocket";
 import { diffDays, greeting } from "../lib/dates";
@@ -9,6 +9,8 @@ import { PLAN, RACE_DATE } from "../lib/plan";
 import { clock, myId, usePet } from "../state/pet";
 import { useWeather } from "../state/useWeather";
 import { useApp } from "./AppContext";
+import { runnerOf, personOf } from "../lib/people";
+import { PEOPLE_ON } from "./pet/People";
 import { lookOf } from "./pet/look";
 import { useHop } from "./pet/useHop";
 import { usePetLife } from "./pet/usePetLife";
@@ -25,17 +27,21 @@ export function TodayScene({ cheer }: { /** Goes up when a workout was just fini
   const { world, state } = pet;
   const here = world && state && !world.pet.departedAt && !state.departedAt && state.awayAt === undefined;
   const party = state?.birthdays.today.length ? state.birthdays.today : undefined;
+  /** Race day: whoever runs it is out there too, loosening up before and with a medal after. */
+  const race = state?.yard.race;
+  const runner = PEOPLE_ON && race?.date === pet.today ? runnerOf(race, world!.home.members, personOf(PLAN.athlete)) : undefined;
   return (
     <BayScene
       night={night}
       weather={w?.kind ?? "partly"}
       paused={sheetOpen}
       actor={
-        here || party
+        here || party || runner
           ? (scale) => (
               <span className="bday-bay">
                 {party && <PixelStrip strip={decorStrip("balloons")} scale={scale} />}
                 {here && <Out world={world} state={state} now={pet.now} today={pet.today} scale={scale} still={sheetOpen} cheer={cheer} />}
+                {runner && <Runner who={runner} done={!!race!.done} scale={scale} still={sheetOpen} />}
               </span>
             )
           : undefined
@@ -67,6 +73,16 @@ export function TodayScene({ cheer }: { /** Goes up when a workout was just fini
         )}
       </p>
     </BayScene>
+  );
+}
+
+/** Only as wide as they are, so the pet has its place beside them. */
+const RUNNER = { x: PERSON_MID - 16, y: PERSON_FEET - 64, w: 32, h: 66 };
+function Runner({ who, done, scale, still }: { who: PersonId; done: boolean; scale: number; still: boolean }) {
+  return (
+    <span className="bay-runner" style={{ marginBottom: (RUNNER.y + RUNNER.h - PERSON_H + 2) * scale }}>
+      <PixelStrip strip={personStrip({ who, outfit: "race", bib: true, medal: done }, done ? "wave" : "stretch")} crop={RUNNER} scale={scale} still={still} />
+    </span>
   );
 }
 

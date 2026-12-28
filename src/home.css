@@ -333,6 +333,10 @@ main:has(> .home) { padding-block: var(--pk-2) var(--home-pad, 100px); }
 
 /* ---- Kayla and Jan ---- */
 .home-people { position: absolute; width: 0; }
+.home-people__one { position: absolute; top: 0; }
+@keyframes people-in { from { translate: var(--_from) var(--_down); } }
+/* Out to the side, around, and back. */
+@keyframes people-lap { 0% { translate: 0; scale: var(--_s) 1; } 50% { translate: var(--_out) 0; scale: var(--_s) 1; } 50.01% { translate: var(--_out) 0; scale: calc(var(--_s) * -1) 1; } 100% { translate: 0; scale: calc(var(--_s) * -1) 1; } }
 
 /* ---- the new year ---- */
 .newyear__sky { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; }
@@ -341,6 +345,10 @@ main:has(> .home) { padding-block: var(--pk-2) var(--home-pad, 100px); }
 
 /* As high as it gets, so the yard doesn't change size at midnight. */
 .newyear .party__words { min-height: 204px; }
+
+/* ---- the finish line: the words keep their height, so the yard keeps its size ---- */
+.finish .party__words { min-height: 176px; }
+.finish__arch { pointer-events: none; }
 
 /* ---- a birthday party ---- */
 .party { position: fixed; inset: 0; z-index: var(--pk-z-scene); display: flex; flex-direction: column; gap: var(--pk-3); padding: calc(var(--pk-3) + env(safe-area-inset-top, 0px)) var(--pk-3) calc(var(--pk-4) + env(safe-area-inset-bottom, 0px)); outline: none; animation: pk-fade var(--pk-t-move) var(--pk-ease); }

@@ -214,6 +214,8 @@ export interface PetHomeProps extends Pick<HomeStageProps, "view" | "onView" | "
   state: PetState;
   life: Life;
   name: string;
+  /** Its bubble hangs this much higher (in art pixels), over the heads of whoever kneels beside it. */
+  sayUp?: number;
   /** What it says. `stay`: it matters, so the bubble doesn't fade. */
   line: string;
   stay?: boolean;
@@ -230,6 +232,8 @@ export interface PetHomeProps extends Pick<HomeStageProps, "view" | "onView" | "
   onCame?: () => void;
   /** It just came home: it walks in from the side once, then `onArrived`. */
   arriving?: boolean;
+  /** Somebody it missed is waiting: it runs. */
+  runsIn?: boolean;
   onArrived?: () => void;
   paused?: boolean;
   /** Arranging the room: the pet stays, but only the places can be tapped. */
@@ -261,7 +265,7 @@ const stillness = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
  * The pet at home. Left alone it lives its own little life (`life`, see lib/petLife.ts). Tapping it is "petting";
  * `reaction` plays a short performance over whatever it was doing.
  */
-export function PetHome({ look, state, life, name, line, stay, reaction, onPet, onReactionEnd, meal, onMeal, arriving, onArrived, paused, arranging, still, gift, chest, burst, onPlate, onHello, onGifts, escorts, ask, here = true, walksIn, onCame, behind, keep, hush, pieces, children, ...stage }: PetHomeProps) {
+export function PetHome({ look, state, life, name, line, stay, reaction, onPet, onReactionEnd, meal, onMeal, arriving, runsIn, onArrived, paused, arranging, still, gift, chest, burst, onPlate, onHello, onGifts, escorts, ask, here = true, walksIn, onCame, behind, keep, hush, sayUp = 0, pieces, children, ...stage }: PetHomeProps) {
   const egg = look.stage === "egg";
   const scene = stage.scene ?? "room";
   const [phase, setPhase] = useState<"here" | "in" | "out" | "gone">(() => (!here ? "gone" : walksIn && !stillness() ? "in" : "here"));
@@ -399,7 +403,7 @@ export function PetHome({ look, state, life, name, line, stay, reaction, onPet, 
 
   const walking = meal?.step === "walk" && !!stand?.dist;
   const going = !reaction && !walking && !crossing && act.dist > 0;
-  const anim: AnimId = reaction?.anim ?? (walking || arriving || crossing ? "walk" : (act.anim ?? rest));
+  const anim: AnimId = reaction?.anim ?? (arriving && runsIn ? "run" : walking || arriving || crossing ? "walk" : (act.anim ?? rest));
   // The door is on the right of the room and on the left of the yard.
   const mirrored = crossing ? (scene === "room") === (phase === "in") : walking ? stand!.left : !reaction && act.left;
   const inside = stand ? undefined : act.inside;
@@ -458,7 +462,7 @@ export function PetHome({ look, state, life, name, line, stay, reaction, onPet, 
                   zIndex: y > 10 ? 1 : undefined,
                   transition: move ? `transform ${move.ms}ms steps(${move.dist})` : phase === "out" && stand?.dist ? `transform ${stand.ms}ms steps(${stand.dist})` : "none",
                   "--_from": crossing ? `${(scene === "room" ? door : -door) * s}px` : `${-(l.pet.x + 30) * s}px`,
-                  "--_n": crossing ? door : l.pet.x + 30,
+                  "--_n": crossing ? door : Math.round((l.pet.x + 30) / (runsIn ? 2 : 1)),
                 } as CSSProperties
               }
               onAnimationEnd={(e) => {
@@ -497,7 +501,7 @@ export function PetHome({ look, state, life, name, line, stay, reaction, onPet, 
               )}
               {!reaction && look.radiant && rest === "idle" && <Sparkles />}
               {says && !hush && !arranging && !arriving && !crossing && !stays.some((g) => g.says) && (
-                <div className="home-say" key={says} role="status" data-stay={stay || !!reaction?.line || undefined} style={{ bottom: (SPRITE_H - head + 3) * s }}>
+                <div className="home-say" key={says} role="status" data-stay={stay || !!reaction?.line || undefined} style={{ bottom: (SPRITE_H - head + 3 + sayUp) * s }}>
                   <SpeechBubble>{says}</SpeechBubble>
                 </div>
               )}
